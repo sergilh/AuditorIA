@@ -41,6 +41,11 @@ for ruta in rutas:
         sys.exit(f"{ruta.name}: no se leyó el nombre o la versión del sistema")
     if equipo.cortafuegos_ok is None:
         sys.exit(f"{ruta.name}: no se leyó el cortafuegos")
+    if "--red" in sys.argv:
+        red = datos.get("red")
+        if not isinstance(red, dict) or not red.get("segmento"):
+            sys.exit(f"{ruta.name}: no se revisó la red local (red = {red!r}, errores = {datos.get('errores')})")
+        print(f"  red: {red['segmento']} por {red.get('tarjeta')}, {len(red.get('dispositivos') or [])} dispositivos")
 if "--sonda-leida" in sys.argv and not sondas:
     sys.exit("Falta el resumen de la sonda (sonda.json).")
 print("Ficheros válidos.")

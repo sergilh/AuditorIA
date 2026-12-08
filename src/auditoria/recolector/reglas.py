@@ -29,10 +29,20 @@ def _cuantos(n: int, uno: str, varios: str, todos: bool = False) -> str:
     return f"Los {n} {varios}" if todos else f"{n} {varios}"
 
 
+def _los(n: int, uno: str, varios: str) -> str:
+    """«los 3 equipos» o «el único equipo» (en minúscula; se capitaliza donde haga falta)."""
+    return f"el único {uno}" if n == 1 else f"los {n} {varios}"
+
+
+def _ninguno(n: int, uno: str, varios: str) -> str:
+    """«Ninguno de los 3 puestos» o «El único puesto no» (el verbo va detrás, en singular)."""
+    return f"El único {uno} no" if n == 1 else f"Ninguno de los {n} {varios}"
+
+
 def _singular(frase: str) -> str:
     """Pasa a singular los verbos habituales de las frases de los equipos ("tienen" → "tiene")."""
     for pl, sg in (("tienen", "tiene"), ("se actualizan", "se actualiza"), ("están", "está"), ("usan", "usa"),
-                   ("cifran", "cifra"), ("bloquean", "bloquea"), ("piden", "pide"), ("hacen", "hace")):
+                   ("cifran", "cifra"), ("bloquean", "bloquea"), ("piden", "pide"), ("hacen", "hace"), ("bloquean", "bloquea"), ("solos", "solo")):
         frase = re.sub(rf"\b{pl}\b", sg, frase)
     return frase
 
@@ -119,8 +129,8 @@ def macros(eqs, _inst):
                          detalles, evidencia)
     if permitidas and len(permitidas) == len(windows):
         return Resultado(Estado.NO_CUMPLE, "Las macros están permitidas en todos los equipos.", detalles, evidencia)
-    return Resultado(Estado.PARCIAL, f"{len(windows) - len(directiva)} de {len(windows)} equipos sin directiva "
-                     "que bloquee las macros de internet.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, (f"{len(windows) - len(directiva)} de {len(windows)} equipos sin directiva " if len(windows) > 1 else
+                      "El equipo no tiene directiva ") + "que bloquee las macros de internet.", detalles, evidencia)
 
 
 def usb(eqs, _inst):
@@ -265,7 +275,7 @@ def protocolos_en_claro(eqs, inst):
     evidencia = {"dispositivos": len(disp), "con_protocolos_en_claro": len(hallados)}
     detalles = [f"Servicios sin cifrar: {'; '.join(hallados)}"] if hallados else []
     if not hallados:
-        return Resultado(Estado.CUMPLE, f"Ninguno de los {len(disp)} dispositivos de la red ofrece Telnet, FTP ni "
+        return Resultado(Estado.CUMPLE, f"{_ninguno(len(disp), 'dispositivo', 'dispositivos')} de la red ofrece Telnet, FTP ni "
                          "VNC.", detalles, evidencia)
     if telnet or len(hallados) > 1:
         return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(hallados), 'dispositivo', 'dispositivos')} de la red con servicios que envían las "
@@ -296,7 +306,8 @@ def panel_sin_cifrar(eqs, inst):
     evidencia = {"con_panel_web": len(con_web), "solo_http": len(solo_http)}
     detalles = [f"Panel web sin HTTPS: {', '.join(_nombre_disp(d) for d in solo_http)}"] if solo_http else []
     if not solo_http:
-        return Resultado(Estado.CUMPLE, f"Los {len(con_web)} dispositivos con panel web lo ofrecen por HTTPS.",
+        return Resultado(Estado.CUMPLE, f"{_los(len(con_web), 'dispositivo', 'dispositivos').capitalize()} con panel web "
+                         f"{'lo ofrece' if len(con_web) == 1 else 'lo ofrecen'} por HTTPS.",
                          detalles, evidencia)
     if graves:
         return Resultado(Estado.NO_CUMPLE, "El router o el NAS solo se administran por HTTP, sin cifrar.", detalles,
@@ -322,7 +333,8 @@ def equipos_sin_revisar(eqs, inst):
                      "leidos_por_sonda": sum(1 for o in objetivos if o.get("estado") == "leido")}
         detalles = [f"Ordenadores sin revisar: {', '.join(faltan)}"] if faltan else []
         if not faltan:
-            return Resultado(Estado.CUMPLE, f"Los {total} ordenadores conocidos (directorio y red) están revisados.",
+            return Resultado(Estado.CUMPLE, f"{_los(total, 'ordenador conocido', 'ordenadores conocidos').capitalize()} (directorio y red) "
+                             f"{'está revisado' if total == 1 else 'están revisados'}.",
                              detalles, evidencia)
         return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
                          f"{len(faltan)} de {total} ordenadores sin revisar.", detalles, evidencia)
@@ -335,8 +347,8 @@ def equipos_sin_revisar(eqs, inst):
     evidencia = {"ordenadores_en_red": len(ordenadores), "revisados": len(eqs), "sin_revisar": len(faltan)}
     detalles = [f"Ordenadores en la red sin revisar: {', '.join(faltan)}"] if faltan else []
     if not faltan:
-        return Resultado(Estado.CUMPLE, f"Los {len(ordenadores)} ordenadores Windows vistos en la red están "
-                         "revisados.", detalles, evidencia)
+        return Resultado(Estado.CUMPLE, f"{_los(len(ordenadores), 'ordenador Windows visto', 'ordenadores Windows vistos').capitalize()} "
+                         f"en la red {'está revisado' if len(ordenadores) == 1 else 'están revisados'}.", detalles, evidencia)
     return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
                      f"{_cuantos(len(faltan), 'ordenador', 'ordenadores')} de la red sin revisar con el recolector.", detalles, evidencia)
 
@@ -370,7 +382,7 @@ def smb1(eqs, _inst):
         return None
     activos = [e for e in windows if e["servicios"].get("smb1_servidor")]
     r = _por_numero([e["nombre"] for e in activos], len(windows), "Equipos con SMBv1 activo",
-                    f"SMBv1 desactivado en los {len(windows)} equipos Windows revisados.")
+                    f"SMBv1 desactivado en {_los(len(windows), 'equipo Windows revisado', 'equipos Windows revisados')}.")
     if any(e["tipo"] == "servidor" for e in activos):
         r.estado = Estado.NO_CUMPLE
     return r
@@ -384,7 +396,7 @@ def compartir_en_puestos(eqs, _inst):
     malos = [f"{e['nombre']} ({'; '.join(x for x in e['servicios_riesgo'] if any(t in x for t in textos))})"
              for e in puestos if any(any(t in x for t in textos) for x in e["servicios_riesgo"])]
     return _por_numero(malos, len(puestos), "Puestos con servicios para entrar en ellos",
-                       f"Ninguno de los {len(puestos)} puestos tiene activado compartir pantalla, archivos ni SSH.")
+                       f"{_ninguno(len(puestos), 'puesto', 'puestos')} tiene activado compartir pantalla, archivos ni SSH.")
 
 
 # --- Equipos ----------------------------------------------------------------------------------------------
@@ -396,7 +408,8 @@ def uac(eqs, _inst):
     # Sin valor en el registro, Windows lo deja activado.
     malos = [e["nombre"] for e in windows if str(e["original"].get("uac")) == "0"]
     return _por_numero(malos, len(windows), "Control de cuentas de usuario desactivado",
-                       f"El control de cuentas de usuario está activado en los {len(windows)} equipos Windows.")
+                       f"El control de cuentas de usuario está activado en "
+                    f"{_los(len(windows), 'equipo Windows', 'equipos Windows')}.")
 
 
 def protecciones_mac(eqs, _inst):
@@ -479,7 +492,7 @@ def software_sin_soporte(eqs, _inst):
         if problemas:
             malos.append(f"{e['nombre']}: {'; '.join(problemas)}")
     r = _por_numero(malos, len(con_lista), "Equipos con programas sin soporte o con fallos graves conocidos",
-                    f"Ninguno de los {len(con_lista)} equipos tiene programas sin soporte conocidos.")
+                    f"{_ninguno(len(con_lista), 'equipo', 'equipos')} tiene programas sin soporte conocidos.")
     r.detalles = [f"Sin soporte o vulnerable: {m}" for m in malos]
     return r
 

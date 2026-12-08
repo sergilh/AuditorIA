@@ -760,6 +760,13 @@ def _cmd_recolector(args) -> int:
         for d in h.detalles[:3]:
             print(f"       - {d}")
     _guardar_hallazgos(base / f"{args.dominio}.recolector.json", hallazgos)
+    red = next(iter(inst.buscar(tipo="descubrimiento_red")), None)
+    if red is None:
+        print("\nAviso: no hay datos de la red local. Pasa la sonda (o el recolector con -Red) en un equipo "
+              "de la oficina para revisar router, NAS, cámaras e impresoras.")
+    elif not red.datos.get("dispositivos"):
+        print(f"\nAviso: la revisión de la red ({red.datos.get('segmento')}, tarjeta "
+              f"{red.datos.get('tarjeta') or '?'}) no encontró ningún dispositivo.")
     print(f"\nInstantánea guardada en {ruta}")
     _mostrar_instantanea(inst)
     return 0

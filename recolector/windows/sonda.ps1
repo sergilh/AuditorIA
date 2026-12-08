@@ -68,6 +68,12 @@ if (-not $SinRed) { $argumentos += "-Red" }
 $local = Get-ChildItem $carpetaEquipos -Filter "auditoria-*.json" | Select-Object -First 1
 if (-not $local) { throw "El recolector no ha generado su fichero en este equipo." }
 $datosLocal = [IO.File]::ReadAllText($local.FullName) | ConvertFrom-Json
+if ($datosLocal.red) {
+    Write-Host ("    Red {0} (tarjeta {1}): {2} dispositivos encontrados." -f $datosLocal.red.segmento,
+        $datosLocal.red.tarjeta, @($datosLocal.red.dispositivos).Count)
+} elseif (-not $SinRed) {
+    Write-Host ("    No se pudo revisar la red: {0}" -f $datosLocal.errores.red)
+}
 
 # --- 2. Lista de ordenadores ----------------------------------------------------------------------------
 $objetivos = [ordered]@{}
