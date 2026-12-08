@@ -184,7 +184,9 @@ def _windows(d: dict, inst: Instantanea) -> Equipo:
 
     c = d.get("copias") or {}
     e.copias = [str(x) for x in _lista(c.get("software"))]
-    e.copias += [f"Tarea programada: {t.get('nombre')}" for t in _lista(c.get("tareas_programadas"))]
+    # Las tareas propias de Windows (\\Microsoft\\...) no son copias de los datos de la empresa.
+    e.copias += [f"Tarea programada: {t.get('nombre')}" for t in _lista(c.get("tareas_programadas"))
+                 if not str(t.get("ruta") or "").startswith("\\Microsoft\\")]
     if c.get("historial_archivos"):
         e.copias.append("Historial de archivos de Windows")
     if c.get("onedrive_carpetas"):

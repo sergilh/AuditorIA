@@ -257,7 +257,7 @@ $copias = Intentar "copias" {
     $tareas = @()
     try {
         $tareas = @(Get-ScheduledTask -ErrorAction SilentlyContinue |
-            Where-Object { $_.TaskName -match "backup|copia|respaldo" -or $_.TaskPath -match "Backup" } |
+            Where-Object { $_.TaskPath -notlike "\Microsoft\*" -and ($_.TaskName -match "backup|copia|respaldo" -or $_.TaskPath -match "Backup") } |
             ForEach-Object { [ordered]@{ nombre = $_.TaskName; ruta = $_.TaskPath; estado = "$($_.State)" } })
     } catch { }
     [ordered]@{

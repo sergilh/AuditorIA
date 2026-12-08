@@ -115,3 +115,10 @@ def test_cli_recolector_ficheros_reales(tmp_path):
     malo = tmp_path / "malo.json"
     malo.write_text("{}", encoding="utf-8")
     assert main(["recolector", "cliente.es", str(malo), "--carpeta", str(carpeta)]) == 2
+
+
+def test_tareas_de_windows_no_cuentan_como_copias():
+    datos = _demo("pc-recepcion")
+    datos["copias"]["tareas_programadas"] = [{"nombre": "RegIdleBackup", "ruta": "\\Microsoft\\Windows\\Registry\\",
+                                              "estado": "Ready"}]
+    assert normalizar(datos, Instantanea(dominio="x.es")).copias == []
