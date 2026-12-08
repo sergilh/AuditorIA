@@ -97,20 +97,21 @@ class Sesion:
     creada: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     controles: dict[str, dict] = field(default_factory=dict)
     perfil: dict | None = None  # perfil.Perfil serializado; se rellena en el alta
+    revision: dict | None = None  # revisión y firma del consultor (auditoria.revision)
 
     @classmethod
     def abrir(cls, ruta: Path, empresa: str) -> Sesion:
         if ruta.exists():
             datos = json.loads(ruta.read_text(encoding="utf-8"))
             return cls(empresa=datos["empresa"], ruta=ruta, creada=datos["creada"], controles=datos["controles"],
-                       perfil=datos.get("perfil"))
+                       perfil=datos.get("perfil"), revision=datos.get("revision"))
         return cls(empresa=empresa, ruta=ruta)
 
     def guardar(self) -> None:
         if self.ruta is None:
             return
         datos = {"version": __version__, "empresa": self.empresa, "creada": self.creada, "perfil": self.perfil,
-                 "controles": self.controles}
+                 "controles": self.controles, "revision": self.revision}
         self.ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = self.ruta.with_suffix(self.ruta.suffix + ".tmp")
         temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")

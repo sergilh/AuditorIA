@@ -68,6 +68,17 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 
 `auditoria prueba` revisa una captura, PDF o documento para un control y `auditoria politica` revisa un documento (normas de uso, teletrabajo, contraseñas, incidentes, contrato de encargado, registro de tratamientos) contra una lista de puntos mínimos basada en INCIBE y el RGPD. Con IA o, sin créditos, por el consultor (`--sin-ia`). Lo que se prueba pasa de declarado a verificado. Detalles: [docs/pruebas.md](docs/pruebas.md).
 
+### Revisión, firma y evolución
+
+```bash
+auditoria revisar empresa.es                       # lo revisado por IA pendiente de confirmar y los ajustes
+auditoria revisar empresa.es --control COP-03 --estado cumple --consultor "Nombre" --nota "Visto el registro"
+auditoria firmar empresa.es --consultor "Nombre"   # regenera el informe como definitivo
+auditoria firmar empresa.es --consultor "Nombre" --anterior informes/2025/empresa.es.hallazgos.json
+```
+
+El consultor tiene la última palabra sobre cada control. No se puede firmar mientras quede algo revisado por IA sin confirmar, y cualquier cambio posterior (un ajuste o una prueba nueva) anula la firma. Cada informe guarda una instantánea `.hallazgos.json`; pasándola con `--anterior` el informe del año siguiente incluye la evolución por área y los controles que mejoran o empeoran.
+
 ### Riesgos e informe
 
 ```bash
