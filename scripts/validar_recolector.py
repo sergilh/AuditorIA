@@ -7,7 +7,7 @@ from pathlib import Path
 from auditoria.instantanea import Instantanea
 import tempfile
 
-from auditoria.recolector.importar import FORMATO_SONDA, extraer_zip, leer, normalizar
+from auditoria.recolector.importar import FORMATO_RESTAURACION, FORMATO_SONDA, extraer_zip, leer, normalizar
 
 OBLIGATORIAS = ("equipo", "sistema", "parches", "antivirus", "cortafuegos", "administradores", "bloqueo",
                 "servicios", "copias", "software", "errores")
@@ -29,6 +29,11 @@ for ruta in rutas:
             print(f"  {o.get('equipo')}: {o.get('estado')} {o.get('motivo') or ''}")
         if "--sonda-leida" in sys.argv and not any(o.get("estado") == "leido" for o in datos["objetivos"]):
             sys.exit("La sonda no pudo leer ningún equipo a distancia.")
+        continue
+    if datos.get("formato") == FORMATO_RESTAURACION:
+        print(f"{ruta.name}: restauración {datos}")
+        if "--restauracion" in sys.argv and (datos["comparados"] != 13 or datos["coinciden"] != 13):
+            sys.exit("La prueba de restauración no ha comparado bien los 13 ficheros de ejemplo.")
         continue
     faltan = [k for k in OBLIGATORIAS if k not in datos]
     if faltan:

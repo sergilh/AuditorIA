@@ -57,14 +57,34 @@ MARCAS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"zyxel", re.I), "Zyxel", "router"),
     (re.compile(r"mikrotik|RouterOS", re.I), "MikroTik", "router"),
     (re.compile(r"UniFi|Ubiquiti", re.I), "Ubiquiti", "router"),
-    (re.compile(r"huawei|HG8\d{3}", re.I), "Huawei", "router"),
-    (re.compile(r"\bZTE\b|ZXHN", re.I), "ZTE", "router"),
-    (re.compile(r"askey|sagemcom|livebox|Movistar|router", re.I), "", "router"),
+    # Routers de operadora en España: la marca que importa es la operadora, que es quien actualiza el firmware.
+    (re.compile(r"movistar|\bHGU\b|smart ?wi-?fi|mitrastar|GPT-\d{4}|askey|RTF\d{4}", re.I), "Movistar", "router"),
+    (re.compile(r"vodafone|\bVOX\b|sercomm.*vodafone", re.I), "Vodafone", "router"),
+    (re.compile(r"livebox|orange|jazztel", re.I), "Orange / Jazztel", "router"),
+    (re.compile(r"\bdigi\b", re.I), "Digi", "router"),
+    (re.compile(r"m[aá]sm[oó]vil|yoigo|pepephone", re.I), "MásMóvil / Yoigo", "router"),
+    (re.compile(r"\bO2\b|lowi|simyo", re.I), "Operadora (O2 / Lowi / Simyo)", "router"),
+    (re.compile(r"huawei|HG8\d{3}|EchoLife", re.I), "Huawei", "router"),
+    (re.compile(r"\bZTE\b|ZXHN|\bF6\d{2,3}[A-Z]?\b", re.I), "ZTE", "router"),
+    (re.compile(r"nokia|G-\d{3,4}[A-Z]{0,2}-?\w*", re.I), "Nokia", "router"),
+    (re.compile(r"sercomm", re.I), "Sercomm", "router"),
+    (re.compile(r"arcadyan", re.I), "Arcadyan", "router"),
+    (re.compile(r"sagemcom", re.I), "Sagemcom", "router"),
+    (re.compile(r"ASUS|RT-AX\d+|RT-AC\d+", re.I), "ASUS", "router"),
+    (re.compile(r"netgear|nighthawk|orbi", re.I), "Netgear", "router"),
+    (re.compile(r"linksys", re.I), "Linksys", "router"),
+    (re.compile(r"d-?link", re.I), "D-Link", "router"),
+    (re.compile(r"teltonika|RUT\d{3}", re.I), "Teltonika", "router"),
+    (re.compile(r"router|gateway|pasarela", re.I), "", "router"),
     (re.compile(r"LaserJet|OfficeJet|HP-ChaiSOE|HP HTTP Server|\bHP\b", re.I), "HP", "impresora"),
     (re.compile(r"Brother", re.I), "Brother", "impresora"),
     (re.compile(r"EPSON", re.I), "Epson", "impresora"),
     (re.compile(r"KYOCERA|RICOH|Canon|Lexmark|Xerox", re.I), "", "impresora"),
 ]
+
+# Códigos de modelo habituales en la página de acceso de los routers
+MODELO = re.compile(r"\b(?:GPT-\d{4}\w*|RTF\d{4}\w*|HG\d{4}\w*|ZXHN ?[A-Z]?\d+\w*|F\d{3,4}[A-Z]?|G-\d{3,4}\w*(?:-\w+)?|"
+                    r"Archer ?[A-Z]+\d+\w*|FRITZ!Box \d+\w*|RT-A[CX]\d+\w*|PRV\d{4}\w*|Livebox ?\d?\w*)\b", re.I)
 
 CVSS_CRITICO = 9.0
 CVSS_ALTO = 7.0
@@ -80,7 +100,8 @@ def _textos(dispositivo: dict) -> list[str]:
     salida = []
     for s in (dispositivo.get("servicios") or {}).values():
         if isinstance(s, dict):
-            salida += [str(v) for k, v in s.items() if k in ("server", "realm", "titulo", "banner", "certificado") and v]
+            salida += [str(v) for k, v in s.items()
+                       if k in ("server", "realm", "titulo", "banner", "certificado", "modelo", "texto") and v]
     return salida
 
 
@@ -105,7 +126,12 @@ def identificar(dispositivo: dict) -> dict:
             if m and (nombre, m.group(1)) not in vistos:
                 vistos.add((nombre, m.group(1)))
                 productos.append({"producto": nombre, "version": m.group(1), "cpes": cpes, "visto": texto[:120]})
-    return {"marca": marca, "tipo": tipo, "productos": productos, "textos": textos[:6]}
+    modelo = next((str(s.get("modelo")) for s in (dispositivo.get("servicios") or {}).values()
+                   if isinstance(s, dict) and s.get("modelo")), "")
+    if not modelo:
+        m = MODELO.search(junto)
+        modelo = m.group(0) if m else ""
+    return {"marca": marca, "tipo": tipo, "modelo": modelo[:40], "productos": productos, "textos": textos[:6]}
 
 
 # --- Comparación de versiones y criterios de NVD ------------------------------------------------------
@@ -275,7 +301,7 @@ def analizar(dispositivos: list[dict], fuente, recogido: str | None = None) -> d
             productos.append({"producto": p["producto"], "version": p["version"], "visto": p["visto"],
                               "total": len(unicas), "cves": unicas[:10]})
         salida.append({"ip": d.get("ip"), "nombre": d.get("nombre"), "marca": info["marca"], "tipo": info["tipo"],
-                       "puertos": d.get("puertos") or [], "muestra": info["textos"], "productos": productos})
+                       "modelo": info["modelo"], "puertos": d.get("puertos") or [], "muestra": info["textos"], "productos": productos})
     return {"formato": FORMATO, "version": 1, "recogido": recogido or datetime.now(timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"), "base": "NVD (NIST) y KEV (CISA)", "avisos": sorted(set(avisos))[:5],
         "dispositivos": salida}

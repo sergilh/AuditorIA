@@ -6,6 +6,7 @@ on:
       - "recolector/**"
       - "src/auditoria/recolector/**"
       - "scripts/validar_recolector.py"
+      - "scripts/probar_pistas_web.ps1"
       - ".github/workflows/recolector.yml"
   workflow_dispatch:
 
@@ -23,6 +24,18 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Salida salida
       - run: python scripts/validar_recolector.py salida
+      - name: Lectura de la página de routers (sin red)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts/probar_pistas_web.ps1
+      - name: Prueba de restauración (carpetas de ejemplo)
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force original\sub, restaurado\sub | Out-Null
+          1..12 | ForEach-Object { Set-Content "original\f$_.txt" "dato $_"; Copy-Item "original\f$_.txt" restaurado\ }
+          Set-Content original\sub\otro.txt "x"; Copy-Item original\sub\otro.txt restaurado\sub\
+          Get-ChildItem original -Recurse -File | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-3) }
+          powershell -ExecutionPolicy Bypass -File recolector/restauracion/restauracion.ps1 -Original original -Restaurado restaurado -FechaCopia (Get-Date).AddDays(-1).ToString("yyyy-MM-dd") -Sistema CI -Minutos 1 -Salida salida-restauracion
+      - run: python scripts/validar_recolector.py salida-restauracion --restauracion
       # La sonda lee "otro" equipo a distancia: aquí el mismo runner por su nombre (WMI + Admin$), con la sesión actual.
       - name: Recursos compartidos del runner
         shell: powershell
