@@ -305,6 +305,47 @@ $wifi = Intentar "wifi" {
 
 # Identificación de servicios (solo lectura): cabecera Server y título de la web, saludo de SSH, FTP y RTSP.
 # Sirve para saber marca, modelo y versión de routers, NAS, cámaras e impresoras. No se envía ninguna contraseña.
+# Lo que enseña una página web del dispositivo y que sirve para saber marca y modelo (sin enviar contraseñas).
+function PistasWeb([string]$texto, $info) {
+    if ($texto -match "(?im)^HTTP/\S+\s+(\d{3})") { $info.estado = [int]$Matches[1] }
+    if (-not $info.server -and $texto -match "(?im)^Server:\s*(.+?)\s*$") { $info.server = $Matches[1] }
+    if (-not $info.realm -and $texto -match '(?im)^WWW-Authenticate:.*realm="([^"]*)"') { $info.realm = $Matches[1] }
+    if (-not $info.titulo -and $texto -match "(?is)<title[^>]*>\s*(.*?)\s*</title>") {
+        $t = $Matches[1] -replace "\s+", " "; if ($t) { $info.titulo = $t.Substring(0, [math]::Min(120, $t.Length)) }
+    }
+    if (-not $info.modelo -and $texto -match "(?i)(?:model(?:o|name|_name|Name)?|product(?:Name)?|device_?name)\W{1,4}[""']([\w\-./ ]{3,40})[""']") {
+        $info.modelo = $Matches[1].Trim()
+    }
+    if (-not $info.texto) {
+        $visible = $texto -replace "(?is)^.*?\r?\n\r?\n", "" -replace "(?is)<(script|style)[^>]*>.*?</\1>", " " -replace "(?s)<[^>]+>", " " -replace "&nbsp;", " " -replace "\s+", " "
+        $visible = $visible.Trim()
+        if ($visible) { $info.texto = $visible.Substring(0, [math]::Min(300, $visible.Length)) }
+    }
+}
+
+function LeerPagina([string]$ip, [int]$puerto, [string]$ruta) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        $t = $c.ConnectAsync($ip, $puerto)
+        if (-not $t.Wait(1500) -or -not $c.Connected) { return $null }
+        $flujo = $c.GetStream()
+        $flujo.ReadTimeout = 2500; $flujo.WriteTimeout = 2500
+        if ($puerto -in 443, 8443) {
+            $ssl = New-Object System.Net.Security.SslStream($flujo, $false, ({ $true } -as [Net.Security.RemoteCertificateValidationCallback]))
+            $ssl.ReadTimeout = 2500; $ssl.WriteTimeout = 2500
+            $ssl.AuthenticateAsClient($ip)
+            $flujo = $ssl
+        }
+        $b = [Text.Encoding]::ASCII.GetBytes("GET $ruta HTTP/1.0`r`nHost: $ip`r`nUser-Agent: AuditorIA-recolector`r`nConnection: close`r`n`r`n")
+        $flujo.Write($b, 0, $b.Length); $flujo.Flush()
+        $lector = New-Object System.IO.StreamReader($flujo, [Text.Encoding]::GetEncoding("ISO-8859-1"))
+        $buffer = New-Object char[] 16384
+        $leidos = 0
+        try { while ($leidos -lt 16384) { $n = $lector.Read($buffer, $leidos, 16384 - $leidos); if ($n -le 0) { break }; $leidos += $n } } catch { }
+        return (New-Object string($buffer, 0, $leidos))
+    } catch { return $null } finally { $c.Close() }
+}
+
 function LeerServicio([string]$ip, [int]$puerto) {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
@@ -329,11 +370,21 @@ function LeerServicio([string]$ip, [int]$puerto) {
             $leidos = 0
             try { while ($leidos -lt 16384) { $n = $lector.Read($buffer, $leidos, 16384 - $leidos); if ($n -le 0) { break }; $leidos += $n } } catch { }
             $texto = New-Object string($buffer, 0, $leidos)
-            if ($texto -match "(?im)^HTTP/\S+\s+(\d{3})") { $info.estado = [int]$Matches[1] }
-            if ($texto -match "(?im)^Server:\s*(.+?)\s*$") { $info.server = $Matches[1] }
-            if ($texto -match '(?im)^WWW-Authenticate:.*realm="([^"]*)"') { $info.realm = $Matches[1] }
-            if ($texto -match "(?is)<title[^>]*>\s*(.*?)\s*</title>") { $info.titulo = ($Matches[1] -replace "\s+", " ").Substring(0, [math]::Min(120, ($Matches[1] -replace "\s+", " ").Length)) }
+            PistasWeb $texto $info
             if ($certificado) { $info.certificado = $certificado }
+            # Muchos routers redirigen a su página de acceso: se sigue una vez, solo dentro del mismo dispositivo.
+            $siguiente = $null
+            if ($texto -match "(?im)^Location:\s*(\S+)") { $siguiente = $Matches[1] }
+            elseif ($texto -match "(?i)http-equiv=[""']?refresh[""']?[^>]*url=([^""'>\s]+)") { $siguiente = $Matches[1] }
+            elseif ($texto -match "(?i)(?:window\.|document\.)?location(?:\.href)?\s*=\s*[""']([^""']+)[""']") { $siguiente = $Matches[1] }
+            if ($siguiente -and $siguiente -match "^(https?://([^/:]+)(:\d+)?)?(/[^\s]*)?$") {
+                $hostDestino = $Matches[2]; $ruta = $Matches[4]
+                if ((-not $hostDestino -or $hostDestino -eq $ip) -and $ruta -and $ruta -ne "/") {
+                    $info.redirige = $ruta.Substring(0, [math]::Min(120, $ruta.Length))
+                    $segunda = LeerPagina $ip $puerto $ruta
+                    if ($segunda) { PistasWeb $segunda $info }
+                }
+            }
         } elseif ($puerto -eq 554) {
             & $escribir "OPTIONS rtsp://${ip}/ RTSP/1.0`r`nCSeq: 1`r`nUser-Agent: AuditorIA-recolector`r`n`r`n"
             $lineas = @()

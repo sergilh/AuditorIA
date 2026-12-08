@@ -684,16 +684,50 @@ def wifi_abiertas_guardadas(eqs, _inst):
                        f"{'no tiene' if len(con_lista) == 1 else 'no tienen'} wifis abiertas de conexión automática.")
 
 
+def restauracion_probada(_eqs, inst):
+    """COP-03 con la prueba de restauración guiada (recolector/restauracion)."""
+    pruebas = sorted(inst.buscar(tipo="prueba_restauracion"), key=lambda e: e.recogida)
+    if not pruebas:
+        return None
+    ev = pruebas[-1]
+    d = ev.datos
+    sistema = f" ({d['sistema']})" if d.get("sistema") else ""
+    detalles = [f"Copia del {d.get('fecha_copia')}{sistema}, "
+                f"restaurada en {ev.sujeto}: {d['comparados']} ficheros comparados, {d['coinciden']} idénticos, "
+                f"{d['distintos']} distintos, {d['faltan']} faltan."]
+    if d.get("minutos") is not None:
+        detalles.append(f"Tiempo de restauración: {d['minutos']} minutos.")
+    detalles += [f"Ejemplo {x}" for x in (d.get("ejemplos") or [])[:5]]
+    evidencia = {k: d.get(k) for k in ("fecha_copia", "comparados", "coinciden", "distintos", "faltan", "minutos")}
+    if not d["comparados"]:
+        return Resultado(Estado.NO_CUMPLE, "La prueba de restauración no recuperó ningún fichero comparable.",
+                         detalles, evidencia)
+    if d["distintos"] or d["faltan"]:
+        estado = Estado.NO_CUMPLE if (d["distintos"] + d["faltan"]) > d["comparados"] * 0.1 else Estado.PARCIAL
+        return Resultado(estado, f"La restauración no es completa: {d['distintos'] + d['faltan']} de "
+                         f"{d['comparados']} ficheros distintos o ausentes.", detalles, evidencia)
+    if d["comparados"] < 10:
+        return Resultado(Estado.PARCIAL, f"Restauración correcta pero de solo {d['comparados']} ficheros: repetirla "
+                         "con una carpeta de trabajo real.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Restauración probada el {ev.recogida:%d/%m/%Y}: los {d['comparados']} "
+                     "ficheros comparados son idénticos al original.", detalles, evidencia)
+
+
+OPERADORAS = {"Movistar", "Vodafone", "Orange / Jazztel", "Digi", "MásMóvil / Yoigo", "Operadora (O2 / Lowi / Simyo)"}
+
+
 def vulnerabilidades_dispositivos(_eqs, inst):
     ev = next(iter(inst.buscar(tipo="vulnerabilidades_red")), None)
     if ev is None or not ev.datos.get("dispositivos"):
         return None
-    graves, altas, sin_version, revisados = [], [], [], 0
+    graves, altas, sin_version, operadora, revisados = [], [], [], [], 0
     for d in ev.datos["dispositivos"]:
-        nombre = f"{d.get('ip')} ({' '.join(x for x in (d.get('marca'), d.get('tipo')) if x) or 'dispositivo'})"
+        nombre = f"{d.get('ip')} ({' '.join(x for x in (d.get('tipo'), d.get('marca'), d.get('modelo')) if x) or 'dispositivo'})"
         if not d.get("productos"):
             if d.get("tipo") in ("router", "camara", "nas"):
                 sin_version.append(nombre)
+                if d.get("marca") in OPERADORAS:
+                    operadora.append(d["marca"])
             continue
         revisados += 1
         for p in d["productos"]:
@@ -709,6 +743,10 @@ def vulnerabilidades_dispositivos(_eqs, inst):
     if sin_version:
         detalles.append("Sin versión visible (revisar el firmware y que no conserven la contraseña de fábrica): "
                         + ", ".join(sin_version))
+    if operadora:
+        detalles.append(f"Router de {operadora[0]}: el firmware lo actualiza la operadora. Comprobar en su panel la "
+                        "versión instalada, cambiar la contraseña de administración y la de la wifi de la pegatina, y "
+                        "desactivar WPS y la gestión remota si no se usan.")
     if ev.datos.get("avisos"):
         detalles.append("Avisos de la consulta: " + "; ".join(ev.datos["avisos"][:2]))
     evidencia = {"dispositivos_identificados": revisados, "criticas": len(graves), "altas": len(altas),
@@ -753,6 +791,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-09": (protecciones_mac, ("equipo_proteccion",)),
     "PRO-10": (cifrado_fijos, ("equipo_proteccion",)),
     "COP-05": (copia_puestos, ("equipo_copias",)),
+    "COP-03": (restauracion_probada, ("prueba_restauracion",)),
     "PAR-05": (software_sin_soporte, ("software_instalado",)),
     "PAR-06": (acceso_remoto, ("software_instalado",)),
     "CON-04": (bloqueo_cuentas, ("directorio_activo",)),

@@ -67,6 +67,32 @@ La wifi se lee en cada equipo, sin la clave: Windows exporta los perfiles con `n
 - **RED-01**: seguridad de la red a la que estaban conectados los equipos (abierta o WEP: no cumple; WPA o TKIP: parcial; WPA2, WPA3 o empresarial: cumple). La robustez de la clave no se comprueba, porque exigiría probarla.
 - **RED-12**: portátiles con redes abiertas o WEP guardadas con conexión automática (riesgo de red falsa con el mismo nombre). Solo en Windows: macOS no indica la seguridad de las redes guardadas.
 
+## Routers de operadora
+
+Para identificar el router, la página web de cada dispositivo se lee igual que la vería un navegador: título, cabecera `Server`, realm y un trozo del texto visible. Si redirige a su página de acceso, se sigue la redirección una vez, solo dentro del mismo dispositivo. Nunca se envían contraseñas.
+
+Se reconocen los routers de Movistar, Vodafone, Orange/Jazztel, Digi, MásMóvil/Yoigo y O2/Lowi/Simyo, y los fabricantes habituales (ZTE, Huawei, Nokia, Sercomm, Arcadyan, Askey/Mitrastar, TP-Link, AVM, ASUS, Netgear…), con el modelo cuando aparece. Si es un router de operadora y no muestra su versión, RED-11 indica qué revisar: versión en el panel, contraseña de administración, clave de la wifi de la pegatina, WPS y gestión remota.
+
+## Prueba de restauración (COP-03)
+
+COP-03 es crítico y no basta con que la empresa diga que sus copias funcionan. En la sesión remota:
+
+1. Con el programa de copias de la empresa, restaura una carpeta de trabajo real, de la copia del día que elijas, **en una carpeta nueva**, sin sobrescribir nada. Si quieres, anota cuántos minutos tarda.
+2. En Windows:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File restauracion.ps1 -Original "D:\Datos\Contabilidad" -Restaurado "D:\Prueba-restauracion" -FechaCopia 2026-12-07 -Sistema "Veeam" -Minutos 25
+   ```
+   En Mac: `bash restauracion.sh -o ORIGINAL -r RESTAURADA -f 2026-12-07 -s "Time Machine" -m 25`
+3. Sube el `restauracion-EQUIPO-….json` junto a los demás ficheros (o con `auditoria recolector`).
+
+El script compara con SHA-256 cada fichero que no ha cambiado desde la fecha de la copia: tiene que ser idéntico. Los modificados después no cuentan. No cambia ni borra nada y no guarda nombres de carpetas: solo cifras y, de los ficheros con problemas, la ruta relativa, que llega a la IA con seudónimo.
+
+- **Cumple:** 10 ficheros o más comparados y todos idénticos.
+- **Parcial:** algún fichero distinto o ausente (hasta el 10 %), o menos de 10 ficheros.
+- **No cumple:** más del 10 % distintos o ausentes, o nada comparable.
+
+Al terminar, borra la carpeta restaurada.
+
 ## Incorporar los ficheros
 
 ```powershell

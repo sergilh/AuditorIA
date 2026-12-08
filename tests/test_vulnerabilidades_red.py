@@ -92,3 +92,32 @@ def test_el_analisis_entra_en_la_instantanea_desde_la_carpeta(tmp_path, catalogo
     assert inst.obtener("red/vulnerabilidades")
     hallazgos = json.loads((tmp_path / "gestoria-demo.es.recolector.json").read_text(encoding="utf-8"))
     assert any(h["control_id"] == "RED-11" for h in hallazgos)
+
+
+def test_routers_de_operadora():
+    from auditoria.recolector.vulnerabilidades_red import identificar
+
+    casos = [
+        ({"titulo": "Livebox Fibra", "modelo": "PRV3399B"}, "Orange / Jazztel", "PRV3399B"),
+        ({"titulo": "Router Movistar", "texto": "Smart WiFi GPT-2541GNAC"}, "Movistar", "GPT-2541GNAC"),
+        ({"titulo": "ZXHN F6640", "server": "Mini web server"}, "ZTE", "ZXHN F6640"),
+        ({"realm": "HG8245H"}, "Huawei", "HG8245H"),
+        ({"titulo": "Vodafone Station"}, "Vodafone", ""),
+    ]
+    for servicio, marca, modelo in casos:
+        info = identificar({"ip": "192.168.1.1", "servicios": {"80": servicio}, "es_puerta_enlace": True})
+        assert (info["marca"], info["tipo"], info["modelo"]) == (marca, "router", modelo), servicio
+
+
+def test_red11_router_de_operadora_sin_version(catalogo):
+    from auditoria.instantanea import Evidencia, Instantanea
+    from auditoria.recolector.reglas import vulnerabilidades_dispositivos
+
+    inst = Instantanea(dominio="x.es")
+    inst.agregar(Evidencia(id="red/vulnerabilidades", fuente="recolector", agente="red", sujeto="red",
+                           tipo="vulnerabilidades_red", datos={"dispositivos": [
+                               {"ip": "192.168.1.1", "marca": "Movistar", "tipo": "router", "modelo": "GPT-2541GNAC",
+                                "productos": []}]}))
+    r = vulnerabilidades_dispositivos([], inst)
+    texto = " ".join(r.detalles)
+    assert "192.168.1.1 (router Movistar GPT-2541GNAC)" in texto and "lo actualiza la operadora" in texto

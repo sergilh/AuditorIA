@@ -60,7 +60,7 @@
   descripcion: Se ha comprobado en los últimos 12 meses que las copias se pueden restaurar y en cuánto tiempo.
   critico: true
   severidad_si_falla: critica
-  metodos: [prueba, entrevista]
+  metodos: [recolector, prueba, entrevista]
   preguntas:
     - ¿Cuándo fue la última vez que se recuperó algo de una copia?
     - ¿Cuánto tardaríais en volver a trabajar si se perdiera el servidor o el equipo principal?

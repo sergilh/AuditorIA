@@ -19,6 +19,7 @@ from auditoria.instantanea import Evidencia, Instantanea, Recogida
 FORMATO = "auditoria-recolector"
 FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
 FORMATO_VULNERABILIDADES = "auditoria-vulnerabilidades-red"  # lo genera vulnerabilidades_red.py
+FORMATO_RESTAURACION = "auditoria-restauracion"  # recolector/restauracion: prueba de restauración de una copia
 MAX_FICHERO = 30 * 1024 * 1024
 DEMO = Path(__file__).parent / "demo"
 
@@ -73,6 +74,13 @@ def leer(ruta: Path) -> dict:
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULNERABILIDADES:
         if datos.get("version") != 1 or not isinstance(datos.get("dispositivos"), list):
             raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades no válido.")
+        return datos
+    if isinstance(datos, dict) and datos.get("formato") == FORMATO_RESTAURACION:
+        if datos.get("version") != 1 or not all(isinstance(datos.get(k), int) and datos[k] >= 0
+                                                 for k in ("comparados", "coinciden", "distintos", "faltan")):
+            raise ErrorRecolector(f"{Path(ruta).name}: prueba de restauración no válida.")
+        if _fecha(str(datos.get("fecha_copia") or "")) is None:
+            raise ErrorRecolector(f"{Path(ruta).name}: falta la fecha de la copia.")
         return datos
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_SONDA:
         if datos.get("version") != 1 or not isinstance(datos.get("objetivos"), list):
@@ -432,11 +440,33 @@ def _mas_recientes(rutas: list[Path]) -> list[tuple[Path, dict]]:
     return leidos
 
 
+def restauracion_a_evidencia(inst: Instantanea, datos: dict) -> None:
+    """Prueba de restauración: cifras de la comparación; las rutas de ejemplo, con seudónimo (pueden llevar
+    nombres de personas)."""
+    fecha = _fecha(datos.get("recogido")) or datetime.now(timezone.utc)
+    equipo = str(datos.get("equipo") or "?")
+    ident = f"restauracion/{_slug(equipo)}-{fecha.strftime('%Y%m%d%H%M')}"
+    while inst.obtener(ident):
+        ident += "-2"
+    ejemplos = []
+    for e in _lista(datos.get("ejemplos"))[:10]:
+        tipo, _, ruta = str(e).partition(": ")
+        ejemplos.append(f"{tipo}: {inst.seudonimo(ruta, 'fichero')}" if ruta else inst.seudonimo(str(e), "fichero"))
+    inst.agregar(Evidencia(id=ident, fuente="recolector", agente="copias", sujeto=equipo, tipo="prueba_restauracion",
+                           recogida=fecha, datos={
+                               **{k: datos.get(k) for k in ("sistema", "fecha_copia", "minutos", "comparados",
+                                                            "coinciden", "distintos", "faltan", "posteriores",
+                                                            "limite_alcanzado")},
+                               "recogido": datos.get("recogido"), "ejemplos": ejemplos}))
+
+
 def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -> list[Equipo]:
     equipos = []
     for ruta, datos in _mas_recientes(rutas):
         if datos.get("formato") == FORMATO_SONDA:
             cobertura_a_evidencia(inst, datos)
+        elif datos.get("formato") == FORMATO_RESTAURACION:
+            restauracion_a_evidencia(inst, datos)
         elif datos.get("formato") == FORMATO_VULNERABILIDADES:
             from auditoria.recolector.vulnerabilidades_red import a_evidencia
 
@@ -478,7 +508,7 @@ def extraer_zip(ruta: Path, destino: Path) -> list[Path]:
 def es_de_equipo(ruta: Path) -> bool:
     """Los ficheros de la carpeta del recolector que describen un equipo (no el resumen de la sonda ni el
     análisis de vulnerabilidades)."""
-    return not Path(ruta).name.startswith(("sonda", "vulnerabilidades-red"))
+    return not Path(ruta).name.startswith(("sonda", "vulnerabilidades-red", "restauracion"))
 
 
 def ficheros_demo() -> list[Path]:

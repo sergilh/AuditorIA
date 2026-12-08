@@ -283,3 +283,41 @@ def test_equipo_repetido_cuenta_una_vez(tmp_path):
     inst = Instantanea(dominio="x.es")
     equipos = importar(inst, rutas)
     assert len(equipos) == 1 and equipos[0].recogido == "2026-12-01T10:00:00Z"
+
+
+def _restauracion(tmp_path, **cambios):
+    datos = {"formato": "auditoria-restauracion", "version": 1, "equipo": "SERVIDOR", "recogido": "2026-12-08T10:00:00Z",
+             "sistema": "Veeam", "fecha_copia": "2026-12-07", "minutos": 20, "comparados": 120, "coinciden": 120,
+             "distintos": 0, "faltan": 0, "posteriores": 3, "limite_alcanzado": False, "ejemplos": [], **cambios}
+    ruta = tmp_path / "restauracion-SERVIDOR.json"
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    return ruta
+
+
+@pytest.mark.parametrize("cambios, estado", [
+    ({}, Estado.CUMPLE),
+    ({"coinciden": 118, "distintos": 1, "faltan": 1, "ejemplos": ["falta: Nóminas/Ana Pérez.pdf"]}, Estado.PARCIAL),
+    ({"coinciden": 60, "faltan": 60}, Estado.NO_CUMPLE),
+    ({"comparados": 4, "coinciden": 4}, Estado.PARCIAL),
+    ({"comparados": 0, "coinciden": 0}, Estado.NO_CUMPLE),
+])
+def test_prueba_de_restauracion(tmp_path, catalogo, cambios, estado):
+    from auditoria.recolector.importar import es_de_equipo
+
+    ruta = _restauracion(tmp_path, **cambios)
+    assert not es_de_equipo(ruta)
+    inst = Instantanea(dominio="x.es")
+    assert importar(inst, [ruta]) == []
+    ev = inst.buscar(tipo="prueba_restauracion")[0]
+    assert ev.agente == "copias" and "Ana Pérez" not in json.dumps(ev.datos, ensure_ascii=False)
+    h = {x.control_id: x for x in evaluar_recolector(inst, catalogo)}
+    assert h["COP-03"].estado == estado
+    if cambios.get("ejemplos"):
+        assert "Nóminas/Ana Pérez.pdf" in " ".join(h["COP-03"].detalles)  # el consultor ve el nombre real
+
+
+def test_restauracion_no_valida(tmp_path):
+    with pytest.raises(ErrorRecolector):
+        leer(_restauracion(tmp_path, comparados=-1))
+    with pytest.raises(ErrorRecolector):
+        leer(_restauracion(tmp_path, fecha_copia="ayer"))
