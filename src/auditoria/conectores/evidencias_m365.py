@@ -1,0 +1,206 @@
+"""Datos en bruto de Microsoft 365 y Defender para los agentes.
+
+Las comprobaciones de m365.py dan un resultado por control; aquí se guarda lo leído, equipo por equipo y
+usuario por usuario, para que cada agente pueda analizarlo. Se recoge en bruto (con nombres reales) y al
+pasarlo a la instantánea los usuarios se cambian por seudónimos.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+from auditoria.conectores.graph import ClienteGraph, ErrorGraph
+from auditoria.escaneo.correo_dns import Resultado
+from auditoria.escaneo.orquestador import severidad_para
+from auditoria.instantanea import Evidencia, Instantanea, Recogida
+from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+
+FORMATO = "auditoria-m365-crudo"
+MAX_VULNERABILIDADES = 10000
+
+_CONSULTAS = {
+    # clave: (ruta, es lista, motivo si falta)
+    "registro_mfa": ("/reports/authenticationMethods/userRegistrationDetails", True,
+                     "Falta AuditLog.Read.All o la licencia Entra ID P1."),
+    "valores_predeterminados": ("/policies/identitySecurityDefaultsEnforcementPolicy", False,
+                                "Falta Policy.Read.All."),
+    "acceso_condicional": ("/identity/conditionalAccess/policies", True,
+                           "Falta Policy.Read.All o la licencia Entra ID P1."),
+    "roles": ("/directoryRoles?$expand=members($select=id,userPrincipalName,displayName)", True,
+              "Falta Directory.Read.All."),
+    "equipos": ("/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,isEncrypted,"
+                "complianceState,lastSyncDateTime,userPrincipalName,managedDeviceOwnerType,model",
+                True, "Falta DeviceManagementManagedDevices.Read.All o la licencia de Intune."),
+    "sharepoint": ("/admin/sharepoint/settings", False, "Falta SharePointTenantSettings.Read.All."),
+    "puntuacion_seguridad": ("/security/secureScores?$top=1", False, "Falta SecurityEvents.Read.All."),
+}
+
+
+def _leer(cliente, ruta: str, lista: bool, motivo: str, faltan: dict, clave: str):
+    try:
+        return cliente.listar(ruta) if lista else cliente.obtener(ruta)
+    except ErrorGraph as exc:
+        faltan[clave] = motivo if exc.estado in (401, 403) else str(exc)
+        return None
+
+
+def recoger(graph: ClienteGraph, defender: ClienteGraph | None = None,
+            ahora: datetime | None = None) -> dict:
+    """Lee de Graph (y de Defender, si se da) lo que necesitan los agentes. No falla si falta un permiso."""
+    faltan: dict[str, str] = {}
+    crudo: dict = {"formato": FORMATO, "version": 1,
+                   "recogido": (ahora or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    for clave, (ruta, lista, motivo) in _CONSULTAS.items():
+        crudo[clave] = _leer(graph, ruta, lista, motivo, faltan, clave)
+    for e in [e for e in crudo.get("equipos") or [] if (e.get("operatingSystem") or "").lower() == "windows"]:
+        try:
+            e["proteccion"] = graph.obtener(f"/deviceManagement/managedDevices/{e['id']}/windowsProtectionState")
+        except ErrorGraph:
+            e["proteccion"] = None
+    if defender is not None:
+        crudo["defender_equipos"] = _leer(defender, "/api/machines", True,
+                                          "Falta Machine.Read.All en la API de Defender.", faltan, "defender_equipos")
+        crudo["defender_vulnerabilidades"] = _leer(
+            defender, f"/api/vulnerabilities/machinesVulnerabilities?$top={MAX_VULNERABILIDADES}", True,
+            "Falta Vulnerability.Read.All o el cliente no tiene gestión de vulnerabilidades de Defender.",
+            faltan, "defender_vulnerabilidades")
+    crudo["faltan"] = faltan
+    return crudo
+
+
+def guardar(crudo: dict, ruta: Path) -> Path:
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(crudo, ensure_ascii=False, indent=2), encoding="utf-8")
+    return ruta
+
+
+def leer(ruta: Path) -> dict:
+    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    if datos.get("formato") != FORMATO:
+        raise ValueError(f"{Path(ruta).name}: no son datos de Microsoft 365 recogidos por AuditorIA.")
+    return datos
+
+
+# --- A la instantánea ---------------------------------------------------------------------------------
+
+def _seudonimizar(inst: Instantanea, valor):
+    """Cambia, en cualquier estructura, los correos y nombres de usuario por seudónimos."""
+    if isinstance(valor, dict):
+        return {k: (inst.seudonimo(v) if k in ("userPrincipalName", "mail", "userDisplayName")
+                    and isinstance(v, str) and v else _seudonimizar(inst, v)) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_seudonimizar(inst, v) for v in valor]
+    return valor
+
+
+def _resumen_vulnerabilidades(vulns: list[dict]) -> dict:
+    por_equipo: dict[str, Counter] = {}
+    productos: Counter = Counter()
+    for v in vulns:
+        por_equipo.setdefault(v.get("machineId", "?"), Counter())[v.get("severity", "?")] += 1
+        if v.get("severity") in ("Critical", "High"):
+            productos[f"{v.get('productName')} {v.get('productVersion')}"] += 1
+    return {"total": len(vulns),
+            "por_gravedad": dict(Counter(v.get("severity", "?") for v in vulns)),
+            "por_equipo": {k: dict(c) for k, c in por_equipo.items()},
+            "productos_criticos": productos.most_common(15),
+            "parches_que_corrigen": sorted({v["fixingKbId"] for v in vulns if v.get("fixingKbId")})[:30]}
+
+
+def a_evidencias(inst: Instantanea, crudo: dict, demostracion: bool = False) -> int:
+    """Añade los datos de M365 a la instantánea. Devuelve cuántas evidencias se han creado."""
+    fecha = datetime.fromisoformat(crudo["recogido"].replace("Z", "+00:00"))
+    n = 0
+
+    def ev(ident: str, agente: str, tipo: str, sujeto: str, datos: dict) -> None:
+        nonlocal n
+        inst.agregar(Evidencia(id=f"m365/{ident}", fuente="m365", agente=agente, sujeto=sujeto, tipo=tipo,
+                               datos=_seudonimizar(inst, datos), recogida=fecha))
+        n += 1
+
+    if crudo.get("registro_mfa") is not None:
+        ev("identidad/mfa", "identidad", "registro_mfa", "inquilino",
+           {"usuarios": [{k: u.get(k) for k in ("userPrincipalName", "isAdmin", "isMfaRegistered", "isMfaCapable",
+                                                 "isPasswordlessCapable", "methodsRegistered", "userType")}
+                         for u in crudo["registro_mfa"]]})
+    if crudo.get("valores_predeterminados") is not None or crudo.get("acceso_condicional") is not None:
+        ev("identidad/directivas", "identidad", "directivas_acceso", "inquilino",
+           {"valores_predeterminados": (crudo.get("valores_predeterminados") or {}).get("isEnabled"),
+            "acceso_condicional": [{k: p.get(k) for k in ("displayName", "state", "conditions", "grantControls")}
+                                   for p in crudo.get("acceso_condicional") or []]})
+    if crudo.get("roles") is not None:
+        ev("identidad/roles", "identidad", "roles_administrador", "inquilino",
+           {"roles": [{"rol": r.get("displayName"),
+                       "miembros": [inst.seudonimo(m["userPrincipalName"]) if m.get("userPrincipalName")
+                                    else f"aplicación: {m.get('displayName')}" for m in r.get("members") or []]}
+                      for r in crudo["roles"] if r.get("members")]})
+    for e in crudo.get("equipos") or []:
+        ident = "".join(c if c.isalnum() else "-" for c in (e.get("deviceName") or e["id"]).lower())[:40]
+        while inst.obtener(f"m365/equipos/{ident}"):
+            ident += "-2"
+        ev(f"equipos/{ident}", "equipos", "equipo_intune", e.get("deviceName") or e["id"], e)
+    if crudo.get("sharepoint") is not None:
+        sp = crudo["sharepoint"]
+        ev("datos/compartir", "datos", "compartir_sharepoint", "inquilino",
+           {k: sp.get(k) for k in ("sharingCapability", "sharingDomainRestrictionMode", "sharingAllowedDomainList",
+                                    "sharingBlockedDomainList", "isResharingByExternalUsersEnabled",
+                                    "idleSessionSignOut", "isUnmanagedSyncAppForTenantRestricted")})
+    if crudo.get("puntuacion_seguridad"):
+        p = (crudo["puntuacion_seguridad"].get("value") or [crudo["puntuacion_seguridad"]])[0]
+        ev("gobierno/puntuacion", "gobierno", "puntuacion_seguridad", "inquilino",
+           {k: p.get(k) for k in ("currentScore", "maxScore", "createdDateTime", "averageComparativeScores")})
+    if crudo.get("defender_equipos") is not None:
+        ev("defender/equipos", "equipos", "defender_equipos", "inquilino",
+           {"equipos": [{k: m.get(k) for k in ("id", "computerDnsName", "osPlatform", "version", "osBuild",
+                                                "healthStatus", "riskScore", "exposureLevel", "onboardingStatus",
+                                                "lastSeen", "avStatus")} for m in crudo["defender_equipos"]]})
+    if crudo.get("defender_vulnerabilidades") is not None:
+        ev("defender/vulnerabilidades", "parches", "vulnerabilidades", "inquilino",
+           _resumen_vulnerabilidades(crudo["defender_vulnerabilidades"]))
+    inst.registrar(Recogida(fuente="m365", alcance="Microsoft 365" + (" y Defender" if "defender_equipos" in crudo
+                                                                       else ""),
+                            demostracion=demostracion, faltan=crudo.get("faltan") or {}))
+    return n
+
+
+# --- Comprobación con Defender ------------------------------------------------------------------------
+
+def vulnerabilidades(crudo: dict) -> Resultado | None:
+    vulns = crudo.get("defender_vulnerabilidades")
+    if vulns is None:
+        return None
+    r = _resumen_vulnerabilidades(vulns)
+    graves = r["por_gravedad"].get("Critical", 0) + r["por_gravedad"].get("High", 0)
+    equipos = {m.get("id"): m.get("computerDnsName") for m in crudo.get("defender_equipos") or []}
+    afectados = sorted({equipos.get(v.get("machineId"), v.get("machineId")) for v in vulns
+                        if v.get("severity") in ("Critical", "High")})
+    detalles = []
+    if r["productos_criticos"]:
+        detalles.append("Software con vulnerabilidades críticas o altas: "
+                        + ", ".join(f"{p} ({c})" for p, c in r["productos_criticos"][:8]))
+    if afectados:
+        detalles.append(f"Equipos afectados: {', '.join(map(str, afectados[:20]))}")
+    evidencia = {"vulnerabilidades": r["total"], "criticas_altas": graves, "equipos_afectados": len(afectados)}
+    if r["total"] == 0:
+        return Resultado(Estado.CUMPLE, "Defender no encuentra vulnerabilidades de software pendientes.", detalles,
+                         evidencia)
+    if graves == 0:
+        return Resultado(Estado.PARCIAL, f"{r['total']} vulnerabilidades pendientes, ninguna crítica ni alta.",
+                         detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{graves} vulnerabilidades críticas o altas sin corregir en "
+                     f"{len(afectados)} equipos.", detalles, evidencia)
+
+
+def evaluar_defender(crudo: dict, catalogo: dict[str, Control]) -> list[Hallazgo]:
+    res = vulnerabilidades(crudo)
+    if res is None:
+        return []
+    control = catalogo["PAR-02"]
+    return [Hallazgo(control_id="PAR-02", estado=res.estado, respaldo=Respaldo.VERIFICADO,
+                     severidad=severidad_para(control, res.estado), resumen=res.resumen, detalles=res.detalles,
+                     evidencia={"fuente": "Microsoft Defender", "citas": ["m365/defender/vulnerabilidades"],
+                                **res.evidencia})]
