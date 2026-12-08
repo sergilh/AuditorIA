@@ -1,0 +1,85 @@
+# Área: actualizaciones y mantenimiento
+- id: PAR-01
+  area: parches
+  titulo: Actualizaciones automáticas del sistema operativo
+  descripcion: Los equipos y servidores instalan las actualizaciones de seguridad del sistema operativo de forma automática.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Los ordenadores se actualizan solos o alguien lo hace a mano?
+    - ¿Alguien comprueba que todos los equipos están al día?
+  pruebas_aceptadas:
+    - Captura de la consola de gestión (Intune, antivirus u otra) con el estado de actualizaciones
+  criterios:
+    cumple: Actualizaciones automáticas en todos los equipos y verificación periódica.
+    parcial: Automáticas sin verificación, o manuales pero regulares.
+    no_cumple: Sin actualizar o sin control.
+  recomendacion: Activar las actualizaciones automáticas y revisar cada mes qué equipos se han quedado atrás.
+  referencias:
+    cis: ["7.1", "7.3"]
+    nist_csf: [PR.PS-02, ID.RA-01]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8]
+
+- id: PAR-02
+  area: parches
+  titulo: Actualización de aplicaciones
+  descripcion: Navegadores, ofimática, lectores de PDF y otras aplicaciones se actualizan de forma automática.
+  severidad_si_falla: alta
+  metodos: [conector, entrevista]
+  preguntas:
+    - ¿Los programas (navegador, Office, lector de PDF, ERP) se actualizan solos?
+  criterios:
+    cumple: Actualización automática de las aplicaciones habituales.
+    parcial: Solo algunas aplicaciones se actualizan automáticamente.
+    no_cumple: Sin actualizar o desconocido.
+  recomendacion: Activar la actualización automática de las aplicaciones y retirar las que ya no se usan.
+  referencias:
+    cis: ["7.4", "2.2"]
+    nist_csf: [PR.PS-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8]
+
+- id: PAR-03
+  area: parches
+  titulo: Sin sistemas fuera de soporte
+  descripcion: No hay sistemas operativos ni aplicaciones sin actualizaciones de seguridad del fabricante (por ejemplo, Windows 10 sin ESU).
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Qué versión de Windows o macOS tienen los equipos?
+    - ¿Queda algún equipo o servidor antiguo que no se pueda actualizar?
+  criterios:
+    cumple: Todo el software con soporte del fabricante.
+    parcial: Equipos sin soporte aislados y con plan de sustitución.
+    no_cumple: Equipos sin soporte en uso normal.
+  recomendacion: Sustituir o aislar los equipos sin soporte y contratar actualizaciones extendidas mientras tanto.
+  referencias:
+    cis: ["2.2"]
+    nist_csf: [ID.AM-08, PR.PS-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8]
+
+- id: PAR-04
+  area: parches
+  titulo: Equipos de red actualizados
+  descripcion: Router, firewall, puntos de acceso wifi y NAS tienen el firmware al día.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Quién gestiona el router o firewall? ¿Es del operador o propio?
+    - ¿Cuándo se actualizó por última vez su firmware y el del NAS?
+  criterios:
+    cumple: Firmware actualizado en los últimos 6 meses o gestionado por el operador con actualizaciones automáticas.
+    parcial: Actualizado hace más de 6 meses.
+    no_cumple: Nunca actualizado o desconocido.
+  recomendacion: Activar las actualizaciones automáticas de firmware o encargar al proveedor una revisión semestral.
+  referencias:
+    cis: ["12.1"]
+    nist_csf: [PR.PS-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8, A.8.20]

@@ -1,0 +1,49 @@
+# Área: configuración DNS relacionada con la seguridad del dominio
+- id: DNS-01
+  area: dns
+  titulo: Correo entrante configurado (MX)
+  descripcion: El dominio tiene registros MX coherentes, o un MX nulo (RFC 7505) si no recibe correo.
+  severidad_si_falla: media
+  metodos: [escaneo]
+  comprobacion: mx
+  criterios:
+    cumple: Registros MX presentes, o MX nulo declarado si el dominio no recibe correo.
+    parcial: No aplica.
+    no_cumple: Sin MX ni MX nulo.
+  recomendacion: Publicar los MX del proveedor de correo o un MX nulo si el dominio no recibe correo.
+  referencias:
+    nist_csf: [PR.PS-01]
+    iso27001: [A.8.20]
+
+- id: DNS-02
+  area: dns
+  titulo: DNSSEC activado
+  descripcion: La zona del dominio está firmada con DNSSEC y la cadena de confianza está publicada en el registro padre (registro DS).
+  severidad_si_falla: baja
+  metodos: [escaneo]
+  comprobacion: dnssec
+  criterios:
+    cumple: Registro DS publicado en la zona padre.
+    parcial: No aplica.
+    no_cumple: Sin registro DS.
+  recomendacion: Activar DNSSEC en el proveedor DNS y publicar el registro DS en el registrador.
+  referencias:
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.h"]
+    iso27001: [A.8.20]
+
+- id: DNS-03
+  area: dns
+  titulo: Autoridades de certificación autorizadas (CAA)
+  descripcion: El dominio limita qué autoridades de certificación pueden emitir certificados a su nombre.
+  severidad_si_falla: baja
+  metodos: [escaneo]
+  comprobacion: caa
+  criterios:
+    cumple: Registro CAA publicado con al menos una etiqueta issue.
+    parcial: No aplica.
+    no_cumple: Sin registro CAA.
+  recomendacion: Publicar un registro CAA con las autoridades de certificación que usa la empresa.
+  referencias:
+    nist_csf: [PR.PS-01]
+    iso27001: [A.8.24]

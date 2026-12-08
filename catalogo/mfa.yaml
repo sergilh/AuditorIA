@@ -1,0 +1,91 @@
+# Área: mecanismos de autenticación y MFA
+- id: MFA-01
+  area: mfa
+  titulo: MFA en el correo y la suite ofimática
+  descripcion: Todos los usuarios usan un segundo factor para entrar en el correo y la suite ofimática en la nube.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - Para entrar en el correo desde un equipo nuevo, ¿se pide algo además de la contraseña (código, aplicación, llave)?
+    - ¿Lo tienen todos los usuarios o solo algunos?
+  pruebas_aceptadas:
+    - Captura del informe de métodos de autenticación del proveedor (por ejemplo, Microsoft Entra o la consola de Google)
+  criterios:
+    cumple: 100 % de usuarios con MFA, verificado con prueba o conector.
+    parcial: MFA en parte de los usuarios, o MFA en todos solo declarado.
+    no_cumple: Sin MFA.
+  recomendacion: Activar MFA obligatorio para todos los usuarios, preferiblemente con aplicación autenticadora o llaves de acceso, y desactivar la autenticación heredada.
+  referencias:
+    cis: ["6.3"]
+    nist_csf: [PR.AA-03]
+    nis2: ["21.2.j"]
+    rgpd: ["32.1.b"]
+    ens: [op.acc.6]
+    iso27001: [A.8.5]
+
+- id: MFA-02
+  area: mfa
+  titulo: MFA en las cuentas de administrador
+  descripcion: Toda cuenta con privilegios de administración (nube, dominio, firewall, web) exige un segundo factor.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Quién tiene cuentas de administrador del correo, la web, el router o los servidores?
+    - ¿Esas cuentas piden un segundo factor al entrar?
+  pruebas_aceptadas:
+    - Captura de los administradores y su método de autenticación
+  criterios:
+    cumple: Todas las cuentas de administrador con MFA, verificado.
+    parcial: Algunas cuentas de administrador sin MFA, o solo declarado.
+    no_cumple: Las cuentas de administrador no usan MFA.
+  recomendacion: Exigir MFA resistente al phishing en todas las cuentas de administrador y separarlas de las cuentas de uso diario.
+  referencias:
+    cis: ["6.5", "5.4"]
+    nist_csf: [PR.AA-03, PR.AA-05]
+    nis2: ["21.2.j"]
+    ens: [op.acc.6]
+    iso27001: [A.8.2, A.8.5]
+
+- id: MFA-03
+  area: mfa
+  titulo: MFA en el acceso remoto
+  descripcion: VPN, escritorio remoto y herramientas de soporte remoto exigen un segundo factor.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Se puede trabajar o dar soporte desde fuera de la oficina (VPN, escritorio remoto, TeamViewer, AnyDesk)?
+    - ¿Ese acceso pide un segundo factor?
+  criterios:
+    cumple: Todo acceso remoto con MFA, o no existe acceso remoto.
+    parcial: Parte de los accesos remotos con MFA.
+    no_cumple: Acceso remoto sin MFA.
+  recomendacion: Activar MFA en la VPN y en las herramientas de soporte remoto, y no exponer escritorio remoto (RDP) a internet.
+  referencias:
+    cis: ["6.4"]
+    nist_csf: [PR.AA-03]
+    nis2: ["21.2.j"]
+    ens: [op.acc.6]
+    iso27001: [A.8.5, A.6.7]
+
+- id: MFA-04
+  area: mfa
+  titulo: MFA en banca y aplicaciones de negocio
+  descripcion: Banca en línea, ERP, facturación y gestoría exigen un segundo factor.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Qué aplicaciones en la nube son críticas para el negocio (banca, ERP, facturación, tienda en línea)?
+    - ¿Cuáles piden un segundo factor?
+  criterios:
+    cumple: Todas las aplicaciones críticas con MFA.
+    parcial: Algunas aplicaciones críticas sin MFA.
+    no_cumple: Ninguna aplicación crítica con MFA.
+  recomendacion: Activar MFA en todas las aplicaciones que lo permitan, empezando por banca y administración de la web.
+  referencias:
+    cis: ["6.3"]
+    nist_csf: [PR.AA-03]
+    nis2: ["21.2.j"]
+    iso27001: [A.8.5]

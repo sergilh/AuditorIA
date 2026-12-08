@@ -1,0 +1,98 @@
+# Área: gestión de copias de seguridad
+- id: COP-01
+  area: copias
+  titulo: Copias automáticas de los datos críticos
+  descripcion: Los datos críticos (servidores, NAS, nube, equipos con datos de negocio) se copian de forma automática y periódica.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Qué datos serían imprescindibles para seguir trabajando mañana si se perdieran hoy?
+    - ¿Cómo y con qué frecuencia se copian? ¿Es automático?
+    - ¿Se copian también los datos que están en la nube (correo, OneDrive, Google Drive)?
+  pruebas_aceptadas:
+    - Captura del panel de copias con la última copia correcta y su fecha
+  criterios:
+    cumple: Copias automáticas de todos los datos críticos, con frecuencia acorde a lo que se puede perder, y prueba de la última copia correcta.
+    parcial: Copias de parte de los datos, manuales o sin prueba.
+    no_cumple: Sin copias o desconocido.
+  recomendacion: Automatizar copias diarias de todos los datos críticos, incluida la nube, y vigilar los avisos de fallo.
+  referencias:
+    cis: ["11.1", "11.2"]
+    nist_csf: [PR.DS-11]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.b", "32.1.c"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13]
+
+- id: COP-02
+  area: copias
+  titulo: Copia aislada o inmutable (regla 3-2-1)
+  descripcion: Al menos una copia está fuera de línea, aislada o es inmutable, de forma que un ransomware no pueda cifrarla ni borrarla.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Dónde se guardan las copias? ¿Hay alguna fuera de la oficina?
+    - Si un virus cifrara todos los equipos de la red, ¿podría llegar también a las copias?
+  pruebas_aceptadas:
+    - Captura de la configuración de inmutabilidad o retención del servicio de copias
+  criterios:
+    cumple: Tres copias, en dos soportes, una fuera de la oficina y aislada o inmutable.
+    parcial: Copia fuera de la oficina pero accesible desde la red con las mismas credenciales.
+    no_cumple: Todas las copias accesibles desde la red de la empresa.
+  recomendacion: Añadir una copia inmutable o desconectada, con credenciales distintas de las del dominio.
+  referencias:
+    cis: ["11.3", "11.4"]
+    nist_csf: [PR.DS-11]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.c"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13]
+
+- id: COP-03
+  area: copias
+  titulo: Restauración probada
+  descripcion: Se ha comprobado en los últimos 12 meses que las copias se pueden restaurar y en cuánto tiempo.
+  critico: true
+  severidad_si_falla: critica
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Cuándo fue la última vez que se recuperó algo de una copia?
+    - ¿Cuánto tardaríais en volver a trabajar si se perdiera el servidor o el equipo principal?
+  pruebas_aceptadas:
+    - Registro o captura de una restauración de prueba con fecha
+  criterios:
+    cumple: Restauración probada y documentada en los últimos 12 meses.
+    parcial: Restauración puntual sin documentar, o hace más de 12 meses.
+    no_cumple: Nunca se ha probado.
+  recomendacion: Programar una prueba de restauración al menos anual y anotar el tiempo que lleva.
+  referencias:
+    cis: ["11.1"]
+    nist_csf: [RC.RP-03, PR.DS-11]
+    nis2: ["21.2.c", "21.2.f"]
+    rgpd: ["32.1.c", "32.1.d"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13]
+
+- id: COP-04
+  area: copias
+  titulo: Copias protegidas
+  descripcion: Las copias están cifradas y solo unas pocas personas pueden acceder a ellas o borrarlas.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Las copias están cifradas?
+    - ¿Quién puede acceder a las copias o borrarlas?
+  criterios:
+    cumple: Copias cifradas con acceso restringido y MFA.
+    parcial: Acceso restringido pero sin cifrado, o al revés.
+    no_cumple: Sin cifrado ni restricción de acceso.
+  recomendacion: Cifrar las copias y limitar el acceso a una o dos personas con MFA.
+  referencias:
+    cis: ["11.3"]
+    nist_csf: [PR.DS-11, PR.DS-01]
+    nis2: ["21.2.c", "21.2.h"]
+    rgpd: ["32.1.a"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13, A.8.24]

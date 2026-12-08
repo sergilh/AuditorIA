@@ -1,0 +1,63 @@
+# Área: políticas de contraseñas
+- id: CON-01
+  area: contrasenas
+  titulo: Contraseñas únicas con gestor de contraseñas
+  descripcion: Cada servicio tiene una contraseña distinta y la plantilla usa un gestor de contraseñas corporativo.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Usáis un gestor de contraseñas (Bitwarden, 1Password, Keeper u otro)?
+    - ¿Dónde se guardan las contraseñas compartidas del negocio?
+  criterios:
+    cumple: Gestor de contraseñas corporativo en uso por toda la plantilla.
+    parcial: Gestor en uso por parte de la plantilla, o solo para contraseñas compartidas.
+    no_cumple: Contraseñas en papel, hojas de cálculo, navegador sin control o repetidas.
+  recomendacion: Implantar un gestor de contraseñas corporativo y mover a él las credenciales compartidas.
+  referencias:
+    cis: ["5.2"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    rgpd: ["32.1.b"]
+    ens: [op.acc.6]
+    iso27001: [A.5.17]
+
+- id: CON-02
+  area: contrasenas
+  titulo: Sin contraseñas de fábrica ni cuentas compartidas
+  descripcion: Router, impresoras, cámaras y NAS no usan la contraseña de fábrica, y cada persona tiene su propia cuenta.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Se cambió la contraseña de fábrica del router, el wifi, las impresoras, las cámaras y el NAS?
+    - ¿Hay cuentas que usan varias personas con la misma contraseña?
+  criterios:
+    cumple: Contraseñas de fábrica cambiadas y cuentas personales para todos.
+    parcial: Alguna cuenta compartida justificada, o dudas sobre algún equipo.
+    no_cumple: Equipos con contraseña de fábrica o cuentas compartidas de uso general.
+  recomendacion: Cambiar todas las contraseñas de fábrica y crear cuentas personales; documentar las cuentas compartidas inevitables en el gestor de contraseñas.
+  referencias:
+    cis: ["4.7", "5.2"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    iso27001: [A.5.16, A.5.17]
+
+- id: CON-03
+  area: contrasenas
+  titulo: Política de contraseñas adecuada
+  descripcion: Las contraseñas tienen una longitud mínima suficiente (8 con MFA, 14 sin MFA según CIS 5.2) y se bloquean las conocidas o filtradas.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Qué longitud mínima exige el sistema a las contraseñas?
+    - ¿Se obliga a cambiarlas periódicamente aunque no haya incidentes?
+  criterios:
+    cumple: Longitud mínima de 8 caracteres con MFA o 14 sin MFA, sin caducidad periódica forzada salvo indicio de compromiso.
+    parcial: Longitud mínima inferior, o caducidad periódica forzada que fomenta contraseñas débiles.
+    no_cumple: Sin política o desconocida.
+  recomendacion: Exigir longitud mínima, bloquear contraseñas comunes y cambiarlas solo cuando haya indicio de compromiso.
+  referencias:
+    cis: ["5.2"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.6]
+    iso27001: [A.5.17]
