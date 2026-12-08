@@ -44,7 +44,8 @@ def _cmd_escanear(args) -> int:
     for h in hallazgos:
         control = catalogo[h.control_id]
         print(f"{_ICONO[h.estado]}{h.control_id}  {control.titulo}")
-        print(f"     {h.resumen}  [severidad: {h.severidad.value}]")
+        etiqueta = f"  [severidad: {h.severidad.value}]" if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL) else ""
+        print(f"     {h.resumen}{etiqueta}")
         for d in h.detalles:
             print(f"     - {d}")
     return 0

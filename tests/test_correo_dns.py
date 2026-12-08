@@ -242,3 +242,15 @@ def test_resolutor_dns_traduce_errores(monkeypatch):
     monkeypatch.setattr(r._r, "resolve", timeout)
     with pytest.raises(ErrorDNS):
         r.registros(D, "MX")
+
+
+def test_cli_no_muestra_severidad_en_lo_que_cumple(monkeypatch, capsys, falso):
+    from auditoria import cli
+
+    zona = falso({(D, "TXT"): ["v=spf1 mx -all"]})
+    monkeypatch.setattr(cli, "ResolutorDNS", lambda: zona)
+    assert cli.main(["escanear", D]) == 0
+    salida = capsys.readouterr().out
+    linea_spf = salida.split("COR-01")[1].split("\n")[1]
+    assert "severidad" not in linea_spf
+    assert "[severidad: alta]" in salida  # DMARC ausente
