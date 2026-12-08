@@ -46,6 +46,27 @@ class AlmacenLocal:
         self.ruta(dominio, f"{sufijo}.json").write_text(
             json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def ficheros_de(self, dominio: str) -> list[Path]:
+        """Todo lo guardado de un cliente: diagnóstico, evidencias, equipos, pruebas e informes."""
+        self.ruta(dominio, "x")  # valida el dominio
+        otros = [d for d in self.dominios() if d != dominio and d.startswith(dominio + ".")]
+        propios = [p for p in self.carpeta.iterdir() if p.is_file() and p.name.startswith(dominio + ".")
+                   and not any(p.name.startswith(o + ".") for o in otros)]
+        carpetas = [self.carpeta / "recolector" / dominio, self.carpeta / "pruebas" / dominio]
+        return sorted(propios) + [c for c in carpetas if c.exists()]
+
+    def borrar(self, dominio: str) -> list[Path]:
+        """Borra todos los datos del cliente y su enlace del portal (fin del plazo de conservación)."""
+        import shutil
+
+        rutas = self.ficheros_de(dominio)
+        for r in rutas:
+            shutil.rmtree(r) if r.is_dir() else r.unlink()
+        indice = {t: d for t, d in self._leer_indice().items() if d != dominio}
+        if self._indice.exists():
+            self._indice.write_text(json.dumps(indice, indent=2), encoding="utf-8")
+        return rutas
+
     # ---------- acceso del cliente al portal
 
     def _leer_indice(self) -> dict[str, str]:

@@ -40,9 +40,56 @@ TEXTO_AGENTE = {"ok": "Revisado", "sin_evidencias": "Sin evidencias", "incomplet
 GRAVEDADES = ["critica", "alta", "media", "baja"]
 
 
+HOSTS_LOCALES = {"127.0.0.1", "localhost", "testserver"}  # testserver: el cliente de pruebas de FastAPI
+CABECERAS = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                               "script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; "
+                               "form-action 'self'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",  # el enlace del portal lleva el token: que no salga en el Referer
+    "Cache-Control": "no-store",  # datos de clientes: que el navegador no los guarde en caché
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+# Ficheros de los clientes que el navegador puede mostrar sin riesgo; el resto se descarga.
+TIPOS_EN_LINEA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+                  ".webp": "image/webp", ".pdf": "application/pdf"}
+MAX_FICHEROS = 300
+
+
+def _host(valor: str) -> str:
+    from urllib.parse import urlsplit
+
+    if "://" in valor:
+        valor = urlsplit(valor).netloc
+    return valor.rsplit("@", 1)[-1].split(":", 1)[0].strip("[]").lower()
+
+
+def proteger(app: FastAPI) -> None:
+    """La web no tiene usuarios: solo escucha en 127.0.0.1. Esto impide que una página de internet abierta en el
+    mismo navegador la use (DNS rebinding con un Host falso, o formularios enviados desde otro sitio) y añade
+    cabeceras de seguridad a todas las respuestas."""
+    from fastapi.responses import PlainTextResponse
+
+    @app.middleware("http")
+    async def _seguridad(request: Request, siguiente):
+        if _host(request.headers.get("host", "")) not in HOSTS_LOCALES:
+            return PlainTextResponse("Host no permitido", status_code=400)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origen = request.headers.get("origin") or request.headers.get("referer")
+            if origen is not None and (origen == "null" or _host(origen) not in HOSTS_LOCALES):
+                return PlainTextResponse("Origen no permitido", status_code=403)
+        respuesta = await siguiente(request)
+        for clave, valor in CABECERAS.items():
+            respuesta.headers.setdefault(clave, valor)
+        return respuesta
+
+
 def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None,
               fuente_vulnerabilidades=None) -> FastAPI:
     app = FastAPI(title="AuditorIA", docs_url=None, redoc_url=None, openapi_url=None)
+    proteger(app)
     plantillas = Jinja2Templates(directory=str(PLANTILLAS))
     plantillas.env.globals.update(TEXTO_ESTADO=TEXTO_ESTADO, AREAS=AREAS)
     almacen = AlmacenLocal(carpeta)
@@ -200,7 +247,14 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         ruta = almacen.fichero(dominio, nombre)
         if ruta is None:
             raise HTTPException(404)
-        return FileResponse(ruta)
+        # Lo sube el cliente: solo se muestran imágenes y PDF, y aislados. Un .html o .svg se descarga, para que
+        # no pueda ejecutar código con los permisos del panel.
+        tipo = TIPOS_EN_LINEA.get(ruta.suffix.lower())
+        cabeceras = {"Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"}
+        if tipo:
+            return FileResponse(ruta, media_type=tipo, headers=cabeceras, filename=ruta.name,
+                                content_disposition_type="inline")
+        return FileResponse(ruta, media_type="application/octet-stream", filename=ruta.name, headers=cabeceras)
 
     @app.post("/clientes/{dominio}/firmar")
     def firmar_cliente(dominio: str, consultor: str = Form(...)):
@@ -319,6 +373,8 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         from auditoria.recolector.importar import ErrorRecolector, extraer_zip, leer
 
         exigir(dominio)
+        if len(ficheros) > MAX_FICHEROS:
+            raise HTTPException(400, f"Como mucho {MAX_FICHEROS} ficheros a la vez.")
         carpeta = carpeta_recolector(dominio)
         temporal = almacen.carpeta / "recolector" / f".subida-{dominio}"
         shutil.rmtree(temporal, ignore_errors=True)
