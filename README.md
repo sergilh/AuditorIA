@@ -15,7 +15,9 @@ Primera versión (fase 1 del MVP):
   - Exposición: subdominios publicados en los registros de transparencia de certificados (vía crt.sh) y subdominios huérfanos que apuntan a servicios en la nube dados de baja.
 - **Esquema de base de datos** (`supabase/migrations/`): tablas de clientes, evaluaciones, respuestas, pruebas, hallazgos, riesgos, acciones e informes, con seguridad por filas para que cada consultor vea solo lo suyo.
 
-Pendiente: agente entrevistador, evaluadores por área, agente de riesgos, informe y panel de revisión.
+- **Agente entrevistador** (`src/auditoria/entrevista/`): entrevista por terminal, en lenguaje llano y con aviso de que es una IA, sobre los controles que no se ven desde fuera (MFA, copias, contraseñas, parches, filtrado de correo). El código fija el orden, el límite de 3 repreguntas por tema y las reglas (un control crítico solo declarado no pasa de parcial); Claude redacta las preguntas y propone el estado según los criterios del catálogo. La sesión se guarda tras cada tema y se puede retomar.
+
+Pendiente: evaluadores por área con pruebas aportadas, agente de riesgos, informe y panel de revisión.
 
 ## Uso
 
@@ -30,6 +32,18 @@ auditoria escanear empresa.es      # escaneo pasivo de correo y DNS
 auditoria escanear empresa.es --json
 auditoria escanear empresa.es --sin-web --sin-subdominios   # solo DNS
 ```
+
+### Entrevista
+
+Necesita una clave de la API de Anthropic ([console.anthropic.com](https://console.anthropic.com)) en la variable `ANTHROPIC_API_KEY` (o una sesión iniciada con `ant auth login`).
+
+```bash
+export ANTHROPIC_API_KEY=...          # Windows PowerShell: $env:ANTHROPIC_API_KEY="..."
+auditoria entrevistar --sesion sesiones/pyme-x.sesion.json --empresa "Pyme X"
+auditoria entrevistar --sesion sesiones/pyme-x.sesion.json --areas mfa,copias   # solo esas áreas
+```
+
+Si se vuelve a lanzar con el mismo fichero de sesión, retoma donde se quedó. Las sesiones contienen datos del cliente: la carpeta `sesiones/` está excluida de git.
 
 En Windows con Control de aplicaciones activo, usar `python -m pip ...`, `python -m auditoria.cli ...` y `python -m pytest`.
 
