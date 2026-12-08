@@ -16,5 +16,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: auditoria catalogo
       - run: pytest -q
+      - name: Instalar PostgreSQL
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql
       - name: Esquema de base de datos y RLS
-        run: PGBIN=/usr/lib/postgresql/16/bin scripts/probar_esquema.sh
+        run: scripts/probar_esquema.sh
