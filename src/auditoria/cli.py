@@ -260,25 +260,41 @@ def _cmd_firmar(args) -> int:
     return 0
 
 
-def _ejecutar_m365(args, catalogo):
-    """Lee Microsoft 365 del cliente. El secreto se toma de la variable de entorno, nunca de la línea de órdenes."""
+def _ejecutar_m365(args, catalogo, ruta_crudo=None):
+    """Lee Microsoft 365 del cliente. El secreto se toma de la variable de entorno, nunca de la línea de órdenes.
+
+    Con `ruta_crudo`, guarda también los datos en bruto para los agentes (y Defender, si se pidió).
+    """
     import os
 
-    from auditoria.conectores.graph import ClienteGraphReal
+    from auditoria.conectores.graph import ClienteDefenderReal, ClienteGraphReal
     from auditoria.conectores.m365 import evaluar_m365
 
+    defender = None
     if getattr(args, "m365_demo", None):
-        from auditoria.conectores.demo import ClienteGraphDemo
+        from auditoria.conectores.demo import ClienteDefenderDemo, ClienteGraphDemo
 
         print(f"    (DEMOSTRACIÓN: empresa ficticia con licencia {args.m365_demo}, no es un tenant real)")
         graph = ClienteGraphDemo(args.m365_demo)
+        if args.m365_demo == "premium":
+            defender = ClienteDefenderDemo()
     else:
         client_id = args.m365_app or os.environ.get("AUDITORIA_M365_APP")
         secreto = os.environ.get("AUDITORIA_M365_SECRETO")
         if not client_id or not secreto:
             raise SystemExit("Faltan AUDITORIA_M365_APP (o --m365-app) y AUDITORIA_M365_SECRETO. Ver docs/m365.md.")
         graph = ClienteGraphReal(args.m365_tenant, client_id, secreto)
+        if getattr(args, "defender", False):
+            defender = ClienteDefenderReal(args.m365_tenant, client_id, secreto)
     hallazgos, faltan = evaluar_m365(graph, catalogo)
+    if ruta_crudo is not None:
+        from auditoria.conectores import evidencias_m365
+
+        crudo = evidencias_m365.recoger(graph, defender)
+        crudo["demostracion"] = bool(getattr(args, "m365_demo", None))
+        evidencias_m365.guardar(crudo, ruta_crudo)
+        hallazgos += evidencias_m365.evaluar_defender(crudo, catalogo)
+        faltan = {**faltan, **crudo["faltan"]}
     _mostrar_conector(hallazgos, faltan)
     return hallazgos
 
@@ -373,10 +389,13 @@ def _cmd_m365(args) -> int:
         return 0
     catalogo = cargar_catalogo()
     print(f"Leyendo Microsoft 365 de {args.m365_tenant or 'la empresa de demostración'}...")
-    hallazgos = _ejecutar_m365(args, catalogo)
+    from pathlib import Path
+
+    crudo = Path(args.salida).with_suffix(".crudo.json") if args.salida else None
+    hallazgos = _ejecutar_m365(args, catalogo, crudo)
     if args.salida:
         _guardar_hallazgos(args.salida, hallazgos)
-        print(f"Resultado guardado en {args.salida}")
+        print(f"Resultado guardado en {args.salida} (datos para los agentes en {crudo})")
     return 0
 
 
@@ -547,7 +566,7 @@ def _cmd_diagnosticar(args) -> int:
     if usa_m365:
         paso += 1
         print(f"\n{paso}/{pasos} Microsoft 365 (solo lectura)")
-        m365 = _ejecutar_m365(args, catalogo)
+        m365 = _ejecutar_m365(args, catalogo, base / f"{dominio}.m365.crudo.json")
         _guardar_hallazgos(base / f"{dominio}.m365.json", m365)
     if usa_google:
         paso += 1
@@ -603,6 +622,13 @@ def _construir_instantanea(base, dominio, empresa="", escaneo=None, m365=None, g
         nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
         inst.registrar(Recogida(fuente=fuente, alcance=str(fichero)))
         mostrar(f"  {fuente:<10} {len(nuevas)} evidencias de {fichero}")
+    from auditoria.conectores import evidencias_m365
+
+    crudo = Path(m365).with_suffix(".crudo.json") if m365 else base / f"{dominio}.m365.crudo.json"
+    if crudo.exists():
+        datos = evidencias_m365.leer(crudo)
+        n = evidencias_m365.a_evidencias(inst, datos, demostracion=bool(datos.get("demostracion")))
+        mostrar(f"  {'m365':<10} {n} evidencias en bruto de {crudo}")
     carpeta = base / "recolector" / dominio
     ficheros = sorted(carpeta.glob("*.json")) if carpeta.exists() else []
     if ficheros:
@@ -745,6 +771,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
     g.add_argument("--m365-demo", nargs="?", const="premium", choices=["premium", "estandar"],
                    help="Usar la empresa de demostración de Microsoft 365 en lugar de un tenant real")
+    g.add_argument("--defender", action="store_true",
+                   help="Leer también equipos y vulnerabilidades de Microsoft Defender (permisos aparte)")
     g.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
     g.add_argument("--google-admin", help="Cuenta de administrador de Google Workspace del cliente (opcional)")
     g.add_argument("--google-demo", action="store_true",
@@ -761,6 +789,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Empresa ficticia con respuestas reales de Graph (premium: Business Premium; "
                         "estandar: sin Entra ID P1 ni Intune)")
     m.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
+    m.add_argument("--defender", action="store_true",
+                   help="Leer también equipos y vulnerabilidades de Microsoft Defender (permisos aparte)")
     m.add_argument("--consentimiento", action="store_true", help="Solo muestra el enlace de consentimiento")
     m.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
     m.set_defaults(func=_cmd_m365)

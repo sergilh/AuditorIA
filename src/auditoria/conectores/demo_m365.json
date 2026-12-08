@@ -972,5 +972,66 @@
         }
       }
     ]
+  },
+  "/directoryRoles": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#directoryRoles(members(id,userPrincipalName,displayName))",
+      "value": [
+        {
+          "id": "r0000001-0000-0000-0000-000000000001",
+          "displayName": "Global Administrator",
+          "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10",
+          "members": [
+            {
+              "@odata.type": "#microsoft.graph.user",
+              "id": "5f1a2c30-0002-4d6e-9a11-0000000000a2",
+              "userPrincipalName": "admin@talleresdemo.onmicrosoft.com",
+              "displayName": "admin"
+            },
+            {
+              "@odata.type": "#microsoft.graph.user",
+              "id": "5f1a2c30-0001-4d6e-9a11-0000000000a1",
+              "userPrincipalName": "marta.gerente@talleresdemo.es",
+              "displayName": "marta.gerente"
+            }
+          ]
+        },
+        {
+          "id": "r0000002-0000-0000-0000-000000000002",
+          "displayName": "Exchange Administrator",
+          "roleTemplateId": "29232cdf-9323-42fd-ade2-1d097af3e4de",
+          "members": [
+            {
+              "@odata.type": "#microsoft.graph.user",
+              "id": "5f1a2c30-0003-4d6e-9a11-0000000000a3",
+              "userPrincipalName": "jordi.taller@talleresdemo.es",
+              "displayName": "jordi.taller"
+            }
+          ]
+        },
+        {
+          "id": "r0000003-0000-0000-0000-000000000003",
+          "displayName": "Directory Readers",
+          "roleTemplateId": "88d8e3e3-8f55-4a1e-953a-9b9898b8876b",
+          "members": []
+        }
+      ]
+    }
+  ],
+  "/admin/sharepoint/settings": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#admin/sharepoint/settings/$entity",
+    "sharingCapability": "externalUserAndGuestSharing",
+    "sharingDomainRestrictionMode": "none",
+    "sharingAllowedDomainList": [],
+    "sharingBlockedDomainList": [],
+    "isResharingByExternalUsersEnabled": true,
+    "idleSessionSignOut": {
+      "isEnabled": false,
+      "warnAfterInSeconds": 0,
+      "signOutAfterInSeconds": 0
+    },
+    "isUnmanagedSyncAppForTenantRestricted": false,
+    "isLegacyAuthProtocolsEnabled": true,
+    "tenantDefaultTimezone": "(UTC+01:00) Brussels, Copenhagen, Madrid, Paris"
   }
 }

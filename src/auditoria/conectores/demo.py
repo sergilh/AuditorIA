@@ -100,3 +100,28 @@ class ClienteGoogleDemo:
         from auditoria.conectores.google import listar_paginas
 
         return listar_paginas(self, url, campo, usuario)
+
+
+RUTA_DATOS_DEFENDER = Path(__file__).with_name("demo_defender.json")
+
+
+class ClienteDefenderDemo:
+    """API de Microsoft Defender simulada para la empresa de demostración (mismo formato y paginación)."""
+
+    def __init__(self, ahora: datetime | None = None):
+        ahora = ahora or datetime.now(timezone.utc)
+        texto = RUTA_DATOS_DEFENDER.read_text(encoding="utf-8")
+        texto = re.sub(r"\{hace:(\d+)\}", lambda m: (ahora - timedelta(days=int(m.group(1)))).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"), texto)
+        self.datos = json.loads(texto)
+
+    def obtener(self, ruta: str) -> dict:
+        from auditoria.conectores.graph import DEFENDER
+
+        camino = urllib.parse.urlsplit(DEFENDER + ruta if ruta.startswith("/") else ruta).path
+        if camino not in self.datos:
+            raise ErrorGraph("HTTP 404: Not found", 404)
+        return json.loads(json.dumps(self.datos[camino][0]))
+
+    def listar(self, ruta: str) -> list[dict]:
+        return self.obtener(ruta).get("value", [])

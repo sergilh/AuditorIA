@@ -1,0 +1,119 @@
+{
+  "_descripcion": "Defender for Business de la empresa ficticia 'Talleres Demo S.L.'. Formato de la API de Microsoft Defender (api.security.microsoft.com). CVE ilustrativos.",
+  "/api/machines": [
+    {
+      "@odata.context": "https://api.security.microsoft.com/api/$metadata#Machines",
+      "value": [
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000001",
+          "computerDnsName": "td-gerencia",
+          "osPlatform": "Windows11",
+          "version": "25H2",
+          "osBuild": 26200,
+          "healthStatus": "Active",
+          "riskScore": "Low",
+          "exposureLevel": "Low",
+          "onboardingStatus": "Onboarded",
+          "lastSeen": "{hace:0}",
+          "avStatus": "Updated"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000002",
+          "computerDnsName": "td-admon",
+          "osPlatform": "Windows11",
+          "version": "24H2",
+          "osBuild": 26100,
+          "healthStatus": "Active",
+          "riskScore": "Medium",
+          "exposureLevel": "Medium",
+          "onboardingStatus": "Onboarded",
+          "lastSeen": "{hace:1}",
+          "avStatus": "Updated"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000003",
+          "computerDnsName": "td-taller-01",
+          "osPlatform": "Windows10",
+          "version": "22H2",
+          "osBuild": 19045,
+          "healthStatus": "Active",
+          "riskScore": "High",
+          "exposureLevel": "High",
+          "onboardingStatus": "Onboarded",
+          "lastSeen": "{hace:4}",
+          "avStatus": "NotUpdated"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000004",
+          "computerDnsName": "td-comercial-portatil",
+          "osPlatform": "Windows11",
+          "version": "25H2",
+          "osBuild": 26200,
+          "healthStatus": "Active",
+          "riskScore": "Low",
+          "exposureLevel": "Low",
+          "onboardingStatus": "Onboarded",
+          "lastSeen": "{hace:2}",
+          "avStatus": "Updated"
+        }
+      ]
+    }
+  ],
+  "/api/vulnerabilities/machinesVulnerabilities": [
+    {
+      "@odata.context": "https://api.security.microsoft.com/api/$metadata#Collection(microsoft.windowsDefenderATP.api.PublicAssetVulnerabilityDto)",
+      "value": [
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000003-_-CVE-2026-0101-_-oracle-_-jre-_-8.0.2020.8-_-",
+          "cveId": "CVE-2026-0101",
+          "machineId": "a1b2c3d4e5f60000000000000000000000000003",
+          "fixingKbId": null,
+          "productName": "jre",
+          "productVendor": "oracle",
+          "productVersion": "8.0.2020.8",
+          "severity": "Critical"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000003-_-CVE-2026-0202-_-rarlab-_-winrar-_-6.02-_-",
+          "cveId": "CVE-2026-0202",
+          "machineId": "a1b2c3d4e5f60000000000000000000000000003",
+          "fixingKbId": null,
+          "productName": "winrar",
+          "productVendor": "rarlab",
+          "productVersion": "6.02",
+          "severity": "High"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000003-_-CVE-2026-0303-_-microsoft-_-windows_10-_-10.0.19045.6216-_-",
+          "cveId": "CVE-2026-0303",
+          "machineId": "a1b2c3d4e5f60000000000000000000000000003",
+          "fixingKbId": "5071546",
+          "productName": "windows_10",
+          "productVendor": "microsoft",
+          "productVersion": "10.0.19045.6216",
+          "severity": "High"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000002-_-CVE-2026-0404-_-adobe-_-acrobat_reader-_-23.001.20093-_-",
+          "cveId": "CVE-2026-0404",
+          "machineId": "a1b2c3d4e5f60000000000000000000000000002",
+          "fixingKbId": null,
+          "productName": "acrobat_reader",
+          "productVendor": "adobe",
+          "productVersion": "23.001.20093",
+          "severity": "High"
+        },
+        {
+          "id": "a1b2c3d4e5f60000000000000000000000000002-_-CVE-2026-0505-_-google-_-chrome-_-141.0.7390.54-_-",
+          "cveId": "CVE-2026-0505",
+          "machineId": "a1b2c3d4e5f60000000000000000000000000002",
+          "fixingKbId": null,
+          "productName": "chrome",
+          "productVendor": "google",
+          "productVersion": "141.0.7390.54",
+          "severity": "Medium"
+        }
+      ]
+    }
+  ]
+}

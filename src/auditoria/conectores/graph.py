@@ -15,6 +15,7 @@ from typing import Protocol
 from auditoria import __version__
 
 GRAPH = "https://graph.microsoft.com/v1.0"
+DEFENDER = "https://api.security.microsoft.com"
 LOGIN = "https://login.microsoftonline.com"
 MAX_PAGINAS = 50
 
@@ -26,6 +27,14 @@ PERMISOS = [
     "DeviceManagementManagedDevices.Read.All",  # equipos gestionados con Intune
     "MailboxSettings.Read",  # reglas de reenvío de los buzones
     "SecurityEvents.Read.All",  # Puntuación de seguridad de Microsoft (Secure Score)
+    "SharePointTenantSettings.Read.All",  # con quién se puede compartir en SharePoint y OneDrive
+]
+
+# API de Microsoft Defender (recurso "WindowsDefenderATP" en "API que usa mi organización"). Opcional:
+# solo si el cliente tiene Defender for Business o Defender for Endpoint.
+PERMISOS_DEFENDER = [
+    "Machine.Read.All",  # equipos incorporados a Defender y su estado
+    "Vulnerability.Read.All",  # vulnerabilidades de software por equipo
 ]
 
 
@@ -44,6 +53,9 @@ class ClienteGraph(Protocol):
 
 
 class ClienteGraphReal:
+    BASE = GRAPH
+    ALCANCE = "https://graph.microsoft.com/.default"
+
     def __init__(self, tenant: str, client_id: str, secreto: str, tiempo_limite: float = 30.0):
         self.tenant, self.client_id, self.secreto = tenant, client_id, secreto
         self.tiempo_limite = tiempo_limite
@@ -68,16 +80,16 @@ class ClienteGraphReal:
         if self._token is None:
             datos = urllib.parse.urlencode({
                 "client_id": self.client_id, "client_secret": self.secreto,
-                "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials",
+                "scope": self.ALCANCE, "grant_type": "client_credentials",
             }).encode()
             url = f"{LOGIN}/{urllib.parse.quote(self.tenant)}/oauth2/v2.0/token"
             self._token = self._pedir(urllib.request.Request(url, data=datos, method="POST"))["access_token"]
         return self._token
 
     def obtener(self, ruta: str) -> dict:
-        url = ruta if ruta.startswith("https://") else GRAPH + ruta
-        if not url.startswith(GRAPH):
-            raise ErrorGraph(f"URL fuera de Microsoft Graph: {url}")
+        url = ruta if ruta.startswith("https://") else self.BASE + ruta
+        if not url.startswith(self.BASE + "/"):
+            raise ErrorGraph(f"URL fuera de {self.BASE}: {url}")
         peticion = urllib.request.Request(url, headers={
             "Authorization": f"Bearer {self._token_acceso()}",
             "User-Agent": f"AuditorIA/{__version__}",
@@ -94,6 +106,13 @@ class ClienteGraphReal:
             if not siguiente:
                 break
         return elementos
+
+
+class ClienteDefenderReal(ClienteGraphReal):
+    """API de Microsoft Defender con la misma aplicación de AuditorIA (permisos PERMISOS_DEFENDER)."""
+
+    BASE = DEFENDER
+    ALCANCE = "https://api.securitycenter.microsoft.com/.default"
 
 
 def url_consentimiento(tenant: str, client_id: str, redirect_uri: str = "https://localhost") -> str:
