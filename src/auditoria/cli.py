@@ -1,4 +1,4 @@
-"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, informe y diagnosticar."""
+"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe y diagnosticar."""
 
 from __future__ import annotations
 
@@ -155,7 +155,8 @@ def _cmd_informe(args) -> int:
                 fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(Path(conector))])
         if args.sesion:
             sesion = _leer_json(Path(args.sesion))
-            fuentes.append([Hallazgo.model_validate(c["hallazgo"]) for c in sesion["controles"].values()])
+            fuentes.append([Hallazgo.model_validate(c["hallazgo"]) for c in sesion["controles"].values()
+                            if "hallazgo" in c])
             empresa = empresa or sesion.get("empresa")
             perfil = Perfil.model_validate(sesion["perfil"]) if sesion.get("perfil") else None
     except (OSError, ValueError, KeyError) as exc:
@@ -282,6 +283,101 @@ def _cmd_m365(args) -> int:
     if args.salida:
         _guardar_hallazgos(args.salida, hallazgos)
         print(f"Resultado guardado en {args.salida}")
+    return 0
+
+
+def _abrir_para_prueba(args):
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.evidencias.lector import ErrorPrueba, leer_prueba
+
+    ruta = Path(args.sesion)
+    if not ruta.exists():
+        print(f"No existe la sesión {ruta}: primero haz el alta o la entrevista.", file=sys.stderr)
+        return None, None
+    try:
+        prueba = leer_prueba(Path(args.fichero))
+    except ErrorPrueba as exc:
+        print(exc, file=sys.stderr)
+        return None, None
+    return Sesion.abrir(ruta, ""), prueba
+
+
+def _modelo_ia(args):
+    from auditoria.entrevista.modelo import ModeloClaude
+
+    return ModeloClaude(modelo=args.modelo)
+
+
+def _cmd_prueba(args) -> int:
+    from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal
+    from auditoria.evidencias.evaluador import aplicar_veredicto, revisar_a_mano, revisar_con_ia
+
+    catalogo = cargar_catalogo()
+    control = catalogo.get(args.control.upper())
+    if control is None:
+        print(f"No existe el control {args.control}.", file=sys.stderr)
+        return 2
+    sesion, prueba = _abrir_para_prueba(args)
+    if sesion is None:
+        return 2
+    try:
+        if args.sin_ia:
+            veredicto, revisor = revisar_a_mano(control, prueba, input, print), "el consultor"
+        else:
+            print(f"Revisando «{prueba.nombre}» con IA para {control.id}...")
+            veredicto, revisor = revisar_con_ia(_modelo_ia(args), control, prueba), "IA"
+    except (ErrorModelo, ErrorModeloFatal) as exc:
+        print(f"No se pudo revisar con IA: {exc}\nPuedes revisarla tú con --sin-ia.", file=sys.stderr)
+        return 1
+    estado = aplicar_veredicto(sesion, control, prueba, veredicto, revisor)
+    if not veredicto.pertinente:
+        print(f"La prueba no corresponde a {control.id}: {veredicto.observado}")
+    elif veredicto.estado == "no_concluyente":
+        print(f"La prueba no permite decidir: {veredicto.motivo}")
+    else:
+        print(f"{_ICONO[estado]}{control.id} queda en «{estado.value}» (verificado con prueba).")
+        print(f"   Se ve: {veredicto.observado}")
+    for alerta in veredicto.alertas:
+        print(f"   Alerta: {alerta}")
+    return 0
+
+
+def _cmd_politica(args) -> int:
+    from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal
+    from auditoria.evidencias.politicas import (aplicar_revision, cargar_modelos, estado_revision,
+                                                revisar_politica_a_mano, revisar_politica_con_ia)
+
+    catalogo = cargar_catalogo()
+    modelos = cargar_modelos(catalogo)
+    if not args.tipo:
+        for m in modelos.values():
+            print(f"  {m.id:<22} {m.control}  {m.nombre} ({len(m.puntos)} puntos)")
+        return 0
+    if args.tipo not in modelos or not args.sesion or not args.fichero:
+        print(f"Indica --tipo ({', '.join(modelos)}), --sesion y --fichero.", file=sys.stderr)
+        return 2
+    modelo = modelos[args.tipo]
+    sesion, prueba = _abrir_para_prueba(args)
+    if sesion is None:
+        return 2
+    try:
+        if args.sin_ia:
+            revision, revisor = revisar_politica_a_mano(modelo, prueba, input, print), "el consultor"
+        else:
+            print(f"Revisando «{prueba.nombre}» con IA contra «{modelo.nombre}»...")
+            revision, revisor = revisar_politica_con_ia(_modelo_ia(args), modelo, prueba), "IA"
+    except (ErrorModelo, ErrorModeloFatal) as exc:
+        print(f"No se pudo revisar con IA: {exc}\nPuedes revisarlo tú con --sin-ia.", file=sys.stderr)
+        return 1
+    estado = aplicar_revision(sesion, catalogo[modelo.control], modelo, prueba, revision, revisor)
+    _, faltan, incompletos = estado_revision(modelo, revision)
+    print(f"{_ICONO[estado]}{modelo.control} queda en «{estado.value}» (documento revisado).")
+    for texto in faltan:
+        print(f"   Falta: {texto}")
+    for texto in incompletos:
+        print(f"   Incompleto: {texto}")
     return 0
 
 
@@ -449,6 +545,20 @@ def main(argv: list[str] | None = None) -> int:
                    help="Solo muestra lo que el administrador del cliente debe autorizar")
     w.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
     w.set_defaults(func=_cmd_google)
+    pr = sub.add_parser("prueba", help="Revisa una prueba del cliente (captura, PDF, documento) para un control")
+    pr.add_argument("--sesion", required=True, help="Fichero de la sesión del cliente")
+    pr.add_argument("--control", required=True, help="Control al que corresponde (por ejemplo COP-03)")
+    pr.add_argument("--fichero", required=True, help="PNG, JPG, PDF, DOCX o texto")
+    pr.add_argument("--sin-ia", action="store_true", help="La revisa el consultor, sin IA ni créditos")
+    pr.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
+    pr.set_defaults(func=_cmd_prueba)
+    po = sub.add_parser("politica", help="Revisa un documento del cliente contra los puntos mínimos (INCIBE, RGPD)")
+    po.add_argument("--tipo", help="Tipo de documento; sin él, muestra la lista")
+    po.add_argument("--sesion", help="Fichero de la sesión del cliente")
+    po.add_argument("--fichero", help="PDF, DOCX o texto")
+    po.add_argument("--sin-ia", action="store_true", help="Lo revisa el consultor, sin IA ni créditos")
+    po.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
+    po.set_defaults(func=_cmd_politica)
     args = parser.parse_args(argv)
     from auditoria.perfil import AltaCancelada
 

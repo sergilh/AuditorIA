@@ -57,7 +57,7 @@ class ModeloClaude:
         self.modelo = modelo
         self.respaldo_ante_rechazo = respaldo_ante_rechazo
 
-    def _crear(self, sistema: str, mensajes: list[dict]):
+    def _crear(self, sistema: str, mensajes: list[dict], esquema: dict | None = None, esfuerzo: str = "low"):
         extra = {}
         if self.respaldo_ante_rechazo:
             # Si el modelo declina por un falso positivo de sus filtros, la API reintenta con otro modelo.
@@ -67,21 +67,29 @@ class ModeloClaude:
             max_tokens=4000,
             system=[{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
             messages=mensajes,
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": ESQUEMA_TURNO}},
+            output_config={"effort": esfuerzo, "format": {"type": "json_schema", "schema": esquema or ESQUEMA_TURNO}},
             **extra,
         )
 
     def siguiente(self, sistema: str, mensajes: list[dict]) -> Turno:
+        datos = self.json(sistema, mensajes, ESQUEMA_TURNO)
+        try:
+            return Turno.model_validate(datos)
+        except ValidationError as exc:
+            raise ErrorModelo(f"Respuesta del modelo con formato inesperado: {exc}") from exc
+
+    def json(self, sistema: str, mensajes: list[dict], esquema: dict, esfuerzo: str = "low") -> dict:
+        """Una llamada con salida JSON según el esquema. Traduce los errores de la API a ErrorModelo/ErrorModeloFatal."""
         import anthropic
 
         try:
             try:
-                respuesta = self._crear(sistema, mensajes)
+                respuesta = self._crear(sistema, mensajes, esquema, esfuerzo)
             except anthropic.BadRequestError as exc:
                 # Algunas cuentas no tienen acceso al respaldo ante rechazos: se desactiva y se reintenta.
                 if self.respaldo_ante_rechazo and "fallback" in str(exc.message).lower():
                     self.respaldo_ante_rechazo = False
-                    respuesta = self._crear(sistema, mensajes)
+                    respuesta = self._crear(sistema, mensajes, esquema, esfuerzo)
                 else:
                     raise
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
@@ -98,13 +106,13 @@ class ModeloClaude:
                 raise ErrorModeloFatal(f"La API rechazó la petición ({exc.status_code}): {exc.message}") from exc
             raise ErrorModelo(f"Error temporal de la API ({exc.status_code}): {exc.message}") from exc
         if respuesta.stop_reason == "refusal":
-            raise ErrorModelo("El modelo ha declinado responder a este paso de la entrevista.")
+            raise ErrorModelo("El modelo ha declinado responder a este paso.")
         if respuesta.stop_reason == "max_tokens":
             raise ErrorModelo("La respuesta del modelo se ha cortado.")
         texto = next((b.text for b in respuesta.content if b.type == "text"), None)
         if texto is None:
             raise ErrorModelo("El modelo no ha devuelto texto.")
         try:
-            return Turno.model_validate(json.loads(texto))
-        except (json.JSONDecodeError, ValidationError) as exc:
+            return json.loads(texto)
+        except json.JSONDecodeError as exc:
             raise ErrorModelo(f"Respuesta del modelo con formato inesperado: {exc}") from exc
