@@ -105,6 +105,8 @@ class DatosInforme:
     acciones: list[Accion]
     fecha: date | None = None
     perfil: Perfil | None = None
+    firma: dict | None = None  # firma vigente del consultor (revision.firma_vigente)
+    evolucion: list[str] | None = None  # sección de comparación con el diagnóstico anterior
 
 
 def generar_informe(d: DatosInforme) -> str:
@@ -134,7 +136,11 @@ def generar_informe(d: DatosInforme) -> str:
         else:
             w("**Autorización:** no consta autorización firmada; solo consultas públicas y entrevista.  ")
     w(f"**Versión de AuditorIA:** {__version__}  ")
-    w("**Estado:** BORRADOR pendiente de revisión y firma por un consultor.")
+    if d.firma:
+        w(f"**Estado:** revisado y firmado por {d.firma['consultor']} el {d.firma['fecha'][:10]}. "
+          f"Huella del contenido: {d.firma['huella'][:16]}")
+    else:
+        w("**Estado:** BORRADOR pendiente de revisión y firma por un consultor.")
     w("")
 
     # 1. Resumen ejecutivo
@@ -175,6 +181,12 @@ def generar_informe(d: DatosInforme) -> str:
         w("")
         for a in urgentes:
             w(f"- {a.descripcion} ({a.control_id})")
+        w("")
+
+    if d.evolucion:
+        w("### Evolución")
+        w("")
+        s.extend(d.evolucion)
         w("")
 
     # 2. Estado por área

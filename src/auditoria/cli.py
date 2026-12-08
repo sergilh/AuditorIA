@@ -106,30 +106,40 @@ def _leer_json(ruta) -> object:
     return json.loads(crudo.decode("utf-8-sig"))
 
 
-def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None) -> list:
-    """Combina hallazgos, calcula riesgos y plan, y escribe el informe en Markdown y HTML."""
+def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, revision=None, anterior=None):
+    """Combina hallazgos, aplica la revisión del consultor, calcula riesgos y plan, y escribe el informe.
+
+    Guarda también una instantánea de los hallazgos finales (.hallazgos.json) para compararla el año siguiente.
+    """
     from pathlib import Path
 
     from auditoria.html import markdown_a_html
     from auditoria.informe import DatosInforme, combinar_hallazgos, generar_informe
+    from auditoria.revision import aplicar_revision, comparar, firma_vigente, instantanea
     from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
 
-    hallazgos = combinar_hallazgos(catalogo, *fuentes)
+    hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), revision)
     riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
     acciones = plan_de_accion(catalogo, hallazgos, riesgos)
     nombre = empresa or dominio or "Empresa"
-    texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones, perfil=perfil))
+    evolucion = comparar(catalogo, anterior, hallazgos) if anterior else None
+    firma = firma_vigente(revision, hallazgos)
+    texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones, perfil=perfil,
+                                         firma=firma, evolucion=evolucion))
     salida = Path(salida).with_suffix(".md")
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text(texto, encoding="utf-8")
     pagina = salida.with_suffix(".html")
     pagina.write_text(markdown_a_html(texto, f"Diagnóstico de ciberseguridad: {nombre}"), encoding="utf-8")
-    print(f"Informe guardado en {pagina} (ábrelo con doble clic) y en {salida}")
+    salida.with_suffix(".hallazgos.json").write_text(json.dumps(instantanea(hallazgos), ensure_ascii=False, indent=2),
+                                                     encoding="utf-8")
+    print(f"Informe guardado en {pagina} (ábrelo con doble clic) y en {salida}"
+          f"{' · FIRMADO' if firma else ' · borrador'}")
     for r in riesgos[:3]:
         print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
     print(f"  Acciones: {sum(a.plazo_dias == 30 for a in acciones)} a 30 días, "
           f"{sum(a.plazo_dias == 90 for a in acciones)} a 90, {sum(a.plazo_dias == 180 for a in acciones)} a 180")
-    return riesgos
+    return hallazgos
 
 
 def _cmd_informe(args) -> int:
@@ -143,8 +153,10 @@ def _cmd_informe(args) -> int:
     catalogo = cargar_catalogo()
     from auditoria.perfil import Perfil
 
-    fuentes, empresa, dominio, perfil = [], args.empresa, args.dominio, None
+    fuentes, empresa, dominio, perfil, revision, anterior = [], args.empresa, args.dominio, None, None, None
     try:
+        if args.anterior:
+            anterior = _leer_json(Path(args.anterior))
         if args.escaneo:
             datos = _leer_json(Path(args.escaneo))
             escaneo = [Hallazgo.model_validate(h) for h in datos]
@@ -159,10 +171,91 @@ def _cmd_informe(args) -> int:
                             if "hallazgo" in c])
             empresa = empresa or sesion.get("empresa")
             perfil = Perfil.model_validate(sesion["perfil"]) if sesion.get("perfil") else None
+            revision = sesion.get("revision")
     except (OSError, ValueError, KeyError) as exc:
         print(f"No se pudo leer la entrada: {exc}", file=sys.stderr)
         return 2
-    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida, perfil)
+    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida, perfil, revision, anterior)
+    return 0
+
+
+def _diagnostico_guardado(carpeta, dominio):
+    """Fuentes, sesión y perfil de un diagnóstico hecho con `diagnosticar` en esa carpeta."""
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.modelos import Hallazgo
+    from auditoria.perfil import Perfil
+
+    base = Path(carpeta)
+    ruta_sesion = base / f"{dominio}.sesion.json"
+    if not ruta_sesion.exists():
+        raise ValueError(f"No hay diagnóstico de {dominio} en {base} (falta {ruta_sesion.name}).")
+    sesion = Sesion.abrir(ruta_sesion, dominio)
+    fuentes = []
+    for sufijo in ("escaneo", "m365", "google"):
+        ruta = base / f"{dominio}.{sufijo}.json"
+        if ruta.exists():
+            fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(ruta)])
+    fuentes.append(sesion.hallazgos())
+    perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
+    return base, sesion, fuentes, perfil
+
+
+def _cmd_revisar(args) -> int:
+    from auditoria.informe import combinar_hallazgos
+    from auditoria.revision import ajustar, aplicar_revision, pendientes, revision_vacia
+
+    catalogo = cargar_catalogo()
+    try:
+        base, sesion, fuentes, perfil = _diagnostico_guardado(args.carpeta, args.dominio)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    sesion.revision = sesion.revision or revision_vacia()
+    if args.control:
+        cid = args.control.upper()
+        if cid not in catalogo or not args.estado or not args.consultor:
+            print("Indica un control del catálogo, --estado y --consultor.", file=sys.stderr)
+            return 2
+        ajustar(sesion.revision, cid, Estado(args.estado), args.nota or "", args.consultor)
+        sesion.guardar()
+        print(f"{cid} fijado en «{args.estado}». La firma anterior, si la había, queda anulada.")
+    hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), sesion.revision)
+    faltan = pendientes(hallazgos)
+    if faltan:
+        print("Revisado por IA y pendiente de confirmar:")
+        for cid in faltan:
+            h = hallazgos[cid]
+            print(f"  {_ICONO[h.estado]}{cid}  {catalogo[cid].titulo}: {h.resumen}")
+        print("Confírmalo o corrígelo con: revisar DOMINIO --control ID --estado ESTADO --consultor NOMBRE")
+    else:
+        print("No queda nada revisado por IA sin confirmar. Puedes firmar con: firmar DOMINIO --consultor NOMBRE")
+    for cid, a in sesion.revision["ajustes"].items():
+        print(f"  Ajuste {cid}: {a['estado']} por {a['consultor']} ({a['fecha'][:10]}) {a['nota']}")
+    return 0
+
+
+def _cmd_firmar(args) -> int:
+    from auditoria.informe import combinar_hallazgos
+    from auditoria.revision import aplicar_revision, firmar, revision_vacia
+
+    catalogo = cargar_catalogo()
+    try:
+        base, sesion, fuentes, perfil = _diagnostico_guardado(args.carpeta, args.dominio)
+        sesion.revision = sesion.revision or revision_vacia()
+        hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), sesion.revision)
+        firma = firmar(sesion.revision, hallazgos, args.consultor)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    sesion.guardar()
+    print(f"Firmado por {firma['consultor']} el {firma['fecha'][:10]}.")
+    from pathlib import Path
+
+    anterior = _leer_json(Path(args.anterior)) if args.anterior else None
+    _generar_informe(catalogo, fuentes, sesion.empresa, args.dominio, base / f"{args.dominio}.md", perfil,
+                     sesion.revision, anterior)
     return 0
 
 
@@ -468,8 +561,9 @@ def _cmd_diagnosticar(args) -> int:
         sesion, areas, verificados, sin_escaneo)
 
     print(f"\n{pasos}/{pasos} Informe")
+    anterior = _leer_json(Path(args.anterior)) if args.anterior else None
     _generar_informe(catalogo, [escaneo, m365, google, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
-                     perfil)
+                     perfil, sesion.revision, anterior)
     return 0
 
 
@@ -502,6 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
     i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
     i.add_argument("--salida", default="informes/informe.md", help="Fichero de salida (se crean .md y .html)")
+    i.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
     i.set_defaults(func=_cmd_informe)
     g = sub.add_parser("diagnosticar", help="Diagnóstico completo: escaneo, entrevista e informe")
     g.add_argument("dominio")
@@ -519,6 +614,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
     g.add_argument("--m365-demo", nargs="?", const="premium", choices=["premium", "estandar"],
                    help="Usar la empresa de demostración de Microsoft 365 en lugar de un tenant real")
+    g.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
     g.add_argument("--google-admin", help="Cuenta de administrador de Google Workspace del cliente (opcional)")
     g.add_argument("--google-demo", action="store_true",
                    help="Usar la empresa de demostración de Google Workspace en lugar de un dominio real")
@@ -545,6 +641,20 @@ def main(argv: list[str] | None = None) -> int:
                    help="Solo muestra lo que el administrador del cliente debe autorizar")
     w.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
     w.set_defaults(func=_cmd_google)
+    rv = sub.add_parser("revisar", help="Revisión del consultor: lista lo pendiente o fija el estado de un control")
+    rv.add_argument("dominio")
+    rv.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
+    rv.add_argument("--control", help="Control a fijar")
+    rv.add_argument("--estado", choices=[e.value for e in Estado], help="Estado que decide el consultor")
+    rv.add_argument("--nota", help="Motivo, para el informe")
+    rv.add_argument("--consultor", help="Nombre del consultor")
+    rv.set_defaults(func=_cmd_revisar)
+    fi = sub.add_parser("firmar", help="Firma el diagnóstico revisado y regenera el informe como definitivo")
+    fi.add_argument("dominio")
+    fi.add_argument("--consultor", required=True, help="Nombre del consultor que firma")
+    fi.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
+    fi.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
+    fi.set_defaults(func=_cmd_firmar)
     pr = sub.add_parser("prueba", help="Revisa una prueba del cliente (captura, PDF, documento) para un control")
     pr.add_argument("--sesion", required=True, help="Fichero de la sesión del cliente")
     pr.add_argument("--control", required=True, help="Control al que corresponde (por ejemplo COP-03)")
