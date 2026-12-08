@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block inicio %}/c/{{ token }}{% endblock %}
+{% block subtitulo %}Diagnóstico de ciberseguridad de {{ sesion.empresa }}{% endblock %}
+{% block contenido %}
+<div class="aviso">Tus respuestas las revisará un consultor antes del informe. No escribas contraseñas ni datos personales.
+Si no sabes algo, elige «No lo sé»: también es útil. Puedes cerrar la página y seguir otro día con el mismo enlace.</div>
+<p><a href="/c/{{ token }}/pruebas">Aportar pruebas (capturas o documentos)</a> · {{ hechos|select("in", temas|map(attribute="id")|list)|list|length }} de {{ temas|length }} temas respondidos</p>
+{% if control %}
+<div class="tarjeta">
+<p class="suave">Tema {{ numero }} de {{ temas|length }} · {{ AREAS.get(control.area, control.area) }}</p>
+<h1>{{ control.titulo }}</h1>
+<form method="post" action="/c/{{ token }}/responder">
+<input type="hidden" name="control" value="{{ control.id }}">
+{% for p in preguntas %}<label>{{ p }}<textarea name="respuestas"></textarea></label>{% endfor %}
+<p><b>¿Qué describe mejor vuestra situación?</b></p>
+<label><input type="radio" name="opcion" value="1" required> {{ control.criterios.cumple }}</label>
+<label><input type="radio" name="opcion" value="2"> {{ control.criterios.parcial }}</label>
+<label><input type="radio" name="opcion" value="3"> {{ control.criterios.no_cumple }}</label>
+<label><input type="radio" name="opcion" value="4"> No aplica en nuestra empresa</label>
+<label><input type="radio" name="opcion" value="0"> No lo sé</label>
+<p><button>Guardar y seguir</button></p>
+</form></div>
+{% else %}
+<div class="tarjeta"><h1>¡Gracias!</h1><p>Has respondido todos los temas. Si tienes capturas o documentos que lo demuestren, <a href="/c/{{ token }}/pruebas">apórtalos aquí</a>.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titulo %}{{ sesion.empresa }} · AuditorIA{% endblock %}
+{% block contenido %}
+<div class="tarjeta">
+<h1>{{ sesion.empresa }} <span class="suave">{{ dominio }}</span></h1>
+{% if perfil %}<p class="suave">{{ perfil.sector or "Sector sin indicar" }}{% if perfil.empleados %}, {{ perfil.empleados }} personas{% endif %}.
+Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autorizacion.firmante }} el {{ perfil.autorizacion.fecha }}{% else %}no consta{% endif %}.</p>{% endif %}
+<div class="fila" style="align-items:center">
+<form method="post" action="/clientes/{{ dominio }}/escanear"><button class="sec">{% if fuentes.escaneo %}Repetir{% else %}Lanzar{% endif %} escaneo externo</button></form>
+<form method="post" action="/clientes/{{ dominio }}/demo/m365"><button class="sec">Microsoft 365 (demostración)</button></form>
+<form method="post" action="/clientes/{{ dominio }}/demo/google"><button class="sec">Google Workspace (demostración)</button></form>
+<a href="/clientes/{{ dominio }}/informe"><button type="button">Ver informe / PDF</button></a>
+</div>
+<p>Enlace para el cliente (entrevista y pruebas): <a href="{{ enlace }}">{{ enlace }}</a></p>
+{% if firma %}<p class="e-cumple">Firmado por {{ firma.consultor }} el {{ firma.fecha[:10] }}.</p>{% endif %}
+</div>
+
+{% if por_revisar %}
+<div class="tarjeta"><h2>Pruebas del cliente por revisar ({{ por_revisar|length }})</h2>
+{% for cid, p in por_revisar %}
+<form method="post" action="/clientes/{{ dominio }}/prueba" class="fila" style="align-items:end;margin-bottom:10px">
+<input type="hidden" name="control" value="{{ cid }}"><input type="hidden" name="fichero" value="{{ p.guardado }}">
+<div><b>{{ cid }}</b> <a href="/clientes/{{ dominio }}/pruebas/{{ p.guardado }}" target="_blank">{{ p.fichero }}</a></div>
+<select name="estado"><option value="cumple">Cumple</option><option value="parcial">Parcial</option><option value="no_cumple">No cumple</option><option value="no_concluyente">No sirve / no concluyente</option></select>
+<input type="text" name="observado" placeholder="Qué se ve (para el informe)">
+<button>Guardar</button></form>
+{% endfor %}</div>
+{% endif %}
+
+<div class="tarjeta"><h2>Controles</h2>
+<label style="max-width:320px">Tu nombre (para la revisión y la firma) <input type="text" id="consultor"></label>
+<p class="suave">Tienes la última palabra en cada control. Lo marcado «IA sin confirmar» hay que confirmarlo antes de firmar. Cualquier cambio anula la firma.</p>
+<table>
+<tr><th>Control</th><th>Estado</th><th>Resultado</th><th>Revisión</th></tr>
+{% for c in controles %}{% set h = hallazgos.get(c.id) %}
+<tr id="{{ c.id }}"><td><b>{{ c.id }}</b><br><span class="suave">{{ c.titulo }}</span></td>
+<td class="e-{{ h.estado.value if h else 'no_evaluado' }}">{{ TEXTO_ESTADO[h.estado.value if h else 'no_evaluado'] }}<br>
+<span class="suave">{{ h.respaldo.value if h else "" }}</span>{% if c.id in pendientes %}<br><span class="etiqueta">IA sin confirmar</span>{% endif %}</td>
+<td>{{ h.resumen if h else "" }}{% if h and h.detalles %}<details><summary class="suave">Detalles</summary><ul>{% for d in h.detalles %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}</td>
+<td style="width:300px"><form method="post" action="/clientes/{{ dominio }}/ajuste" class="ajuste">
+<input type="hidden" name="control" value="{{ c.id }}"><input type="hidden" name="consultor" class="consultor">
+<div style="display:flex;gap:6px"><select name="estado">{% for v, t in TEXTO_ESTADO.items() %}<option value="{{ v }}" {% if (h.estado.value if h else 'no_evaluado') == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<button class="sec">{% if c.id in ajustes %}Cambiar{% else %}Confirmar{% endif %}</button></div>
+<input type="text" name="nota" placeholder="Nota (opcional)" style="margin-top:4px">
+{% if c.id in ajustes %}<span class="suave">Revisado por {{ ajustes[c.id].consultor }}</span>{% endif %}</form></td></tr>
+{% endfor %}
+</table></div>
+
+<div class="tarjeta"><h2>Firma</h2>
+<form method="post" action="/clientes/{{ dominio }}/firmar" class="fila" style="align-items:end">
+<input type="hidden" name="consultor" class="consultor"><button>Firmar el diagnóstico</button></form>
+</div>
+<script>
+const campo = document.getElementById("consultor");
+campo.value = localStorage.getItem("consultor") || "";
+campo.addEventListener("input", () => localStorage.setItem("consultor", campo.value));
+document.querySelectorAll("form").forEach(f => f.addEventListener("submit", e => {
+  const oculto = f.querySelector(".consultor");
+  if (!oculto) return;
+  if (!campo.value.trim()) { e.preventDefault(); alert("Escribe tu nombre arriba."); campo.focus(); return; }
+  oculto.value = campo.value.trim();
+}));
+</script>
+{% endblock %}

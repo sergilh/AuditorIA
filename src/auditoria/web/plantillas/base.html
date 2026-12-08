@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}AuditorIA{% endblock %}</title>
+<style>
+:root { --tinta:#1d2430; --suave:#5b6576; --linea:#d9dee7; --fondo:#f5f7fa; --acento:#1f5fae; --ok:#1e7b46; --mal:#b3261e; --medio:#a86400; }
+* { box-sizing: border-box; }
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fondo); margin: 0; }
+header { background: #fff; border-bottom: 1px solid var(--linea); padding: 12px 24px; display: flex; gap: 16px; align-items: baseline; }
+header a { color: var(--tinta); text-decoration: none; font-weight: 600; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 24px; }
+.tarjeta { background: #fff; border: 1px solid var(--linea); border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0 0 12px; } h2 { font-size: 17px; margin: 0 0 10px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+th { font-size: 13px; color: var(--suave); font-weight: 600; }
+input[type=text], input[type=date], input[type=number], select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--linea); border-radius: 6px; width: 100%; }
+textarea { min-height: 60px; }
+button { font: inherit; background: var(--acento); color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+button.sec { background: #fff; color: var(--acento); border: 1px solid var(--acento); }
+.fila { display: flex; gap: 12px; flex-wrap: wrap; } .fila > * { flex: 1 1 200px; }
+.suave { color: var(--suave); font-size: 13px; }
+.e-cumple { color: var(--ok); } .e-no_cumple { color: var(--mal); } .e-parcial { color: var(--medio); }
+.etiqueta { display: inline-block; font-size: 12px; border-radius: 10px; padding: 1px 8px; background: #eef2f8; }
+.aviso { background: #fff7e0; border: 1px solid #f0d58a; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+label { display: block; margin: 6px 0; }
+details summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<header><a href="{% block inicio %}/{% endblock %}">AuditorIA</a><span class="suave">{% block subtitulo %}Panel del consultor{% endblock %}</span></header>
+<main>{% block contenido %}{% endblock %}</main>
+</body>
+</html>
