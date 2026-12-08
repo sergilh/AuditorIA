@@ -123,6 +123,14 @@ class Instantanea(BaseModel):
             texto = texto.replace(alias, real)
         return texto
 
+    def ocultar(self, texto: str) -> str:
+        """Lo contrario de revelar: cambia nombres reales conocidos y correos por seudónimos."""
+        import re
+
+        for alias, real in sorted(self.seudonimos.items(), key=lambda x: -len(x[1])):
+            texto = re.sub(rf"(?<![\w.@-]){re.escape(real)}(?![\w@-])", alias, texto, flags=re.IGNORECASE)
+        return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", lambda m: self.seudonimo(m.group(0)), texto)
+
     def para_agentes(self) -> dict:
         """Lo que pueden ver los agentes: todo menos la sal y la tabla de seudónimos."""
         return self.model_dump(mode="json", exclude={"sal", "seudonimos"})

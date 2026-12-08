@@ -80,6 +80,12 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 
 Scripts de solo lectura en `recolector/` que se ejecutan una vez en cada equipo del cliente. `python -m auditoria.cli recolector DOMINIO FICHEROS` los incorpora y verifica 11 controles de equipos, parches y dominio. Prueba sin equipos: `recolector gestoria-demo.es --demo`. Detalles: [docs/recolector.md](docs/recolector.md).
 
+### Auditoría con agentes de IA
+
+`python -m auditoria.cli auditar DOMINIO` lanza nueve agentes, uno por área (identidad, equipos, parches, red, correo, exposición, copias, datos y gobierno), sobre la instantánea de evidencias. Cada agente solo ve las evidencias de su área, solo puede leer, y cada conclusión tiene que citar evidencias reales: si no, el programa se la devuelve para que la corrija. Además de los controles, señalan riesgos y piden los datos que faltan. Los nombres de usuario les llegan con seudónimo.
+
+Modelos, pasos y gasto máximo están en `src/auditoria/agentes/agentes.yaml` (por defecto Haiku 5.5 y 3 $ como tope). Con `--sin-ia` no gasta nada y cada área se queda con las comprobaciones automáticas. El resultado entra en `informe --agentes` y en `diagnosticar`.
+
 ### Revisión, firma y evolución
 
 ```bash

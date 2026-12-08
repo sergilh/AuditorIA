@@ -1,5 +1,5 @@
 """Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe, diagnosticar,
-instantanea y recolector."""
+instantanea, recolector y auditar."""
 
 from __future__ import annotations
 
@@ -148,8 +148,8 @@ def _cmd_informe(args) -> int:
 
     from auditoria.modelos import Hallazgo
 
-    if not (args.escaneo or args.sesion or args.m365 or args.google or args.recolector):
-        print("Indica al menos --escaneo, --m365, --google, --recolector o --sesion.", file=sys.stderr)
+    if not (args.escaneo or args.sesion or args.m365 or args.google or args.recolector or args.agentes):
+        print("Indica al menos --escaneo, --m365, --google, --recolector, --agentes o --sesion.", file=sys.stderr)
         return 2
     catalogo = cargar_catalogo()
     from auditoria.perfil import Perfil
@@ -163,7 +163,7 @@ def _cmd_informe(args) -> int:
             escaneo = [Hallazgo.model_validate(h) for h in datos]
             fuentes.append(escaneo)
             dominio = dominio or next((h.evidencia.get("dominio") for h in escaneo if h.evidencia.get("dominio")), None)
-        for conector in (args.m365, args.google, args.recolector):
+        for conector in (args.m365, args.google, args.recolector, args.agentes):
             if conector:
                 fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(Path(conector))])
         if args.sesion:
@@ -194,7 +194,7 @@ def _diagnostico_guardado(carpeta, dominio):
         raise ValueError(f"No hay diagnóstico de {dominio} en {base} (falta {ruta_sesion.name}).")
     sesion = Sesion.abrir(ruta_sesion, dominio)
     fuentes = []
-    for sufijo in ("escaneo", "m365", "google", "recolector"):
+    for sufijo in ("escaneo", "m365", "google", "recolector", "auditoria"):
         ruta = base / f"{dominio}.{sufijo}.json"
         if ruta.exists():
             fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(ruta)])
@@ -592,6 +592,12 @@ def _cmd_diagnosticar(args) -> int:
 
         recolector = [Hallazgo.model_validate(h) for h in _leer_json(ruta_recolector)]
         print(f"    Se usan {len(recolector)} controles ya verificados con el recolector ({ruta_recolector}).")
+    ruta_agentes = base / f"{dominio}.auditoria.json"
+    if ruta_agentes.exists():
+        from auditoria.modelos import Hallazgo
+
+        recolector += [Hallazgo.model_validate(h) for h in _leer_json(ruta_agentes)]
+        print(f"    Se usan los hallazgos de los agentes ({ruta_agentes}).")
     verificados = {h.control_id for h in m365 + google + recolector if h.estado != Estado.NO_EVALUADO}
     sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
     Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
@@ -723,6 +729,79 @@ def _cmd_recolector(args) -> int:
     return 0
 
 
+def _cmd_auditar(args) -> int:
+    """Auditoría multiagente sobre la instantánea de evidencias."""
+    from pathlib import Path
+
+    from auditoria.agentes.coordinador import auditar
+    from auditoria.agentes.motor import Config
+    from auditoria.entrevista.modelo import ErrorModeloFatal
+    from auditoria.instantanea import Instantanea
+    from auditoria.modelos import Hallazgo
+
+    base = Path(args.carpeta)
+    ruta = base / f"{args.dominio}.instantanea.json"
+    if ruta.exists() and not args.rehacer:
+        inst = Instantanea.cargar(ruta)
+    else:
+        inst = _construir_instantanea(base, args.dominio, args.empresa)
+        if not inst.recogidas:
+            print(f"No hay nada recogido para {args.dominio} en {base}. Lanza antes escanear, m365, google o "
+                  "recolector.", file=sys.stderr)
+            return 2
+        inst.guardar(ruta)
+    previos = []
+    for sufijo in ("escaneo", "m365", "google", "recolector"):
+        fichero = base / f"{args.dominio}.{sufijo}.json"
+        if fichero.exists():
+            previos += [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
+    config = Config.cargar(Path(args.config) if args.config else None)
+    if args.presupuesto is not None:
+        config.presupuesto = args.presupuesto
+    catalogo = cargar_catalogo()
+    agentes = args.agentes.split(",") if args.agentes else None
+    if args.sin_ia:
+        modelo = None
+        print("Sin IA: cada área se queda con las comprobaciones automáticas.")
+    else:
+        from auditoria.agentes.motor import ModeloClaudeAgente
+
+        modelo = ModeloClaudeAgente()
+        print(f"Auditoría con agentes de IA. Gasto máximo: {config.presupuesto:.2f} $ (se cobra en tu cuenta "
+              "de la API de Anthropic).")
+    print(f"{len(inst.evidencias)} evidencias · huella {inst.huella()[:16]}")
+    try:
+        resultado = auditar(inst, catalogo, config, modelo, previos, agentes, avisar=print)
+    except ErrorModeloFatal as exc:
+        print(f"Auditoría detenida: {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    resultado.guardar(base / f"{args.dominio}.agentes.json")
+    _guardar_hallazgos(base / f"{args.dominio}.auditoria.json", resultado.hallazgos())
+    print(f"\nGasto total: {resultado.coste:.3f} $ · {len(resultado.hallazgos())} hallazgos con evidencia")
+    riesgos = resultado.riesgos()
+    if riesgos:
+        print("\nRiesgos señalados por los agentes:")
+        for r in sorted(riesgos, key=lambda r: ["critica", "alta", "media", "baja"].index(r["gravedad"]))[:12]:
+            print(f"  [{r['gravedad']}] {r['titulo']} ({_titulo_agente(r['agente'])})")
+    peticiones = resultado.peticiones()
+    if peticiones:
+        print("\nDatos que faltan (pedir al cliente):")
+        for p in peticiones:
+            print(f"  {p['control_id']}: {p['que_falta']}")
+    print(f"\nGuardado en {base / (args.dominio + '.agentes.json')}. El informe los incluye con "
+          f"`informe --agentes` o al relanzar diagnosticar.")
+    return 0
+
+
+def _titulo_agente(nombre):
+    from auditoria.instantanea import AGENTES
+
+    return AGENTES[nombre][0]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="auditoria", description="Diagnóstico de ciberseguridad para pymes")
     sub = parser.add_subparsers(dest="orden", required=True)
@@ -749,6 +828,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--m365", help="JSON guardado con: m365 --m365-tenant ... --salida RUTA")
     i.add_argument("--google", help="JSON guardado con: google --google-admin ... --salida RUTA")
     i.add_argument("--recolector", help="JSON guardado con: recolector DOMINIO ... (DOMINIO.recolector.json)")
+    i.add_argument("--agentes", help="JSON guardado con: auditar DOMINIO (DOMINIO.auditoria.json)")
     i.add_argument("--sesion", help="Fichero de la entrevista")
     i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
     i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
@@ -851,6 +931,16 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--empresa", help="Nombre de la empresa")
     rc.add_argument("--demo", action="store_true", help="Usar la gestoría de demostración en lugar de equipos reales")
     rc.set_defaults(func=_cmd_recolector)
+    au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
+    au.add_argument("dominio")
+    au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
+    au.add_argument("--empresa", help="Nombre de la empresa")
+    au.add_argument("--agentes", help="Solo estos agentes, separados por comas (por ejemplo equipos,red)")
+    au.add_argument("--sin-ia", action="store_true", help="Sin IA ni gasto: solo comprobaciones automáticas")
+    au.add_argument("--presupuesto", type=float, help="Gasto máximo en dólares (por defecto, el de agentes.yaml)")
+    au.add_argument("--config", help="Fichero de configuración de agentes (copia de agentes.yaml)")
+    au.add_argument("--rehacer", action="store_true", help="Rehacer la instantánea antes de auditar")
+    au.set_defaults(func=_cmd_auditar)
     args = parser.parse_args(argv)
     from auditoria.perfil import AltaCancelada
 
