@@ -173,3 +173,93 @@
     rgpd: ["32.1.a"]
     ens: [mp.si.2]
     iso27001: [A.7.10, A.8.7]
+
+- id: PRO-08
+  area: proteccion
+  titulo: Control de cuentas de usuario (UAC) activado
+  descripcion: En Windows, el control de cuentas de usuario está activado, para que ningún programa obtenga permisos de administrador sin pedirlos.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos Windows
+  criterios:
+    cumple: UAC activado en todos los equipos Windows.
+    parcial: UAC desactivado en un equipo.
+    no_cumple: UAC desactivado en varios equipos.
+  recomendacion: Activar el control de cuentas de usuario (EnableLUA = 1) por directiva de grupo o en cada equipo y reiniciar.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.1", "5.4"]
+    nist_csf: [PR.PS-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.exp.2]
+    iso27001: [A.8.2, A.8.9]
+
+- id: PRO-09
+  area: proteccion
+  titulo: Protecciones de macOS activas
+  descripcion: En los Mac siguen activadas Gatekeeper (solo apps firmadas) y la Protección de la Integridad del Sistema (SIP).
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los Mac
+  criterios:
+    cumple: Gatekeeper y SIP activados en todos los Mac.
+    parcial: Una de las dos protecciones desactivada en algún Mac.
+    no_cumple: SIP desactivado, o Gatekeeper desactivado en varios Mac.
+  recomendacion: Reactivar Gatekeeper (`sudo spctl --master-enable`) y SIP (desde el modo de recuperación con `csrutil enable`). Instalar las apps solo desde la App Store o de desarrolladores identificados.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.1", "10.1"]
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [op.exp.2, op.exp.6]
+    iso27001: [A.8.7, A.8.9]
+
+- id: PRO-10
+  area: proteccion
+  titulo: Cifrado del disco en sobremesas y servidores
+  descripcion: Los ordenadores de sobremesa y los servidores también tienen el disco cifrado, por si se roban o se desechan sin borrar.
+  severidad_si_falla: media
+  metodos: [recolector, conector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+    - Captura del estado de BitLocker o FileVault
+  criterios:
+    cumple: Todos los sobremesas y servidores revisados tienen el disco del sistema cifrado.
+    parcial: Algunos cifrados y otros no.
+    no_cumple: Ningún sobremesa ni servidor cifrado.
+  recomendacion: Activar BitLocker (Windows Pro) o FileVault (Mac) y guardar la clave de recuperación fuera del equipo (Microsoft 365, gestor de contraseñas o sobre en caja fuerte).
+  esfuerzo: bajo
+  coste_orientativo: "0 € (incluido en Windows Pro y macOS)"
+  referencias:
+    cis: ["3.11"]
+    nist_csf: [PR.DS-01]
+    nis2: ["21.2.h"]
+    rgpd: ["32.1.a"]
+    ens: [mp.si.2]
+    iso27001: [A.8.24, A.7.14]
+
+- id: PRO-11
+  area: proteccion
+  titulo: Todos los equipos vigilados por Defender
+  descripcion: Los equipos de la empresa están dados de alta en Microsoft Defender, se comunican con él y tienen el antivirus al día.
+  severidad_si_falla: media
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Captura del inventario de dispositivos del portal de Microsoft Defender
+  criterios:
+    cumple: Todos los equipos de Defender están activos, incorporados y con el antivirus al día, y no falta ninguno de Intune.
+    parcial: Algún equipo inactivo, sin incorporar, con el antivirus atrasado o que no aparece en Defender.
+    no_cumple: La mitad o más de los equipos con alguno de esos problemas.
+  recomendacion: Incorporar a Defender los equipos que faltan (desde Intune o con el paquete de incorporación), revisar los que llevan días sin comunicarse y forzar la actualización del antivirus.
+  esfuerzo: bajo
+  coste_orientativo: "Incluido en Microsoft 365 Business Premium o Defender for Business"
+  referencias:
+    cis: ["10.1", "10.2", "1.1"]
+    nist_csf: [DE.CM-09, ID.AM-01]
+    nis2: ["21.2.b", "21.2.e"]
+    ens: [op.exp.6, op.mon.3]
+    iso27001: [A.8.7, A.8.16]

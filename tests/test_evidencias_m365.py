@@ -66,3 +66,22 @@ def test_cli_m365_demo_guarda_crudo_e_instantanea(tmp_path):
     inst = Instantanea.cargar(tmp_path / "talleresdemo.es.instantanea.json")
     assert inst.obtener("m365/equipos/td-taller-01") is not None
     assert inst.obtener("m365/par-02") is not None
+
+
+def test_comprobaciones_del_crudo(catalogo):
+    crudo = evidencias_m365.recoger(ClienteGraphDemo("premium"), ClienteDefenderDemo())
+    h = {x.control_id: x for x in evidencias_m365.evaluar_crudo(crudo, catalogo)}
+    assert h["PRO-11"].estado == Estado.PARCIAL and "en Intune pero no en Defender" in h["PRO-11"].detalles[0]
+    assert h["ACC-06"].estado == Estado.CUMPLE
+    assert h["DAT-03"].estado == Estado.NO_CUMPLE
+    assert h["DAT-03"].evidencia["citas"] == ["m365/datos/compartir"]
+    inst = Instantanea(dominio="talleresdemo.es")
+    evidencias_m365.a_evidencias(inst, crudo)
+    for x in h.values():  # las evidencias citadas existen
+        assert all(inst.obtener(c) for c in x.evidencia["citas"]), x.control_id
+
+    crudo["sharepoint"].update(sharingCapability="externalUserSharingOnly", sharingDomainRestrictionMode="allowList",
+                               sharingAllowedDomainList=["cliente.es"])
+    crudo["roles"][0]["members"] = crudo["roles"][0]["members"][:1]
+    h = {x.control_id: x for x in evidencias_m365.evaluar_crudo(crudo, catalogo)}
+    assert h["DAT-03"].estado == Estado.CUMPLE and h["ACC-06"].estado == Estado.PARCIAL

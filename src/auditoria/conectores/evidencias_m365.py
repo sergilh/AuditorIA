@@ -204,3 +204,119 @@ def evaluar_defender(crudo: dict, catalogo: dict[str, Control]) -> list[Hallazgo
                      severidad=severidad_para(control, res.estado), resumen=res.resumen, detalles=res.detalles,
                      evidencia={"fuente": "Microsoft Defender", "citas": ["m365/defender/vulnerabilidades"],
                                 **res.evidencia})]
+
+
+# --- Más comprobaciones con los datos en bruto ----------------------------------------------------------
+
+ADMIN_GLOBAL = "62e90394-69f5-4237-9190-012177145e10"  # plantilla del rol Administrador global
+DIAS_SIN_CONTACTO = 7
+
+
+def cobertura_defender(crudo: dict) -> Resultado | None:
+    maquinas = crudo.get("defender_equipos")
+    if maquinas is None:
+        return None
+    recogido = datetime.fromisoformat(crudo["recogido"].replace("Z", "+00:00"))
+    problemas = []
+    for m in maquinas:
+        nombre = m.get("computerDnsName") or m.get("id")
+        motivos = []
+        if m.get("onboardingStatus") not in (None, "Onboarded"):
+            motivos.append("sin incorporar")
+        if m.get("healthStatus") not in (None, "Active"):
+            motivos.append(f"estado {m.get('healthStatus')}")
+        if m.get("avStatus") not in (None, "Updated"):
+            motivos.append("antivirus sin actualizar")
+        visto = m.get("lastSeen")
+        if visto:
+            try:
+                dias = (recogido - datetime.fromisoformat(visto.replace("Z", "+00:00"))).days
+                if dias > DIAS_SIN_CONTACTO:
+                    motivos.append(f"sin contacto hace {dias} días")
+            except ValueError:
+                pass
+        if motivos:
+            problemas.append(f"{nombre} ({', '.join(motivos)})")
+    en_defender = {str(m.get("computerDnsName") or "").split(".")[0].lower() for m in maquinas}
+    fuera = [e.get("deviceName") for e in crudo.get("equipos") or []
+             if (e.get("operatingSystem") or "").lower() in ("windows", "macos")
+             and str(e.get("deviceName") or "").lower() not in en_defender]
+    problemas += [f"{n} (en Intune pero no en Defender)" for n in fuera]
+    total = len(maquinas) + len(fuera)
+    evidencia = {"equipos_defender": len(maquinas), "fuera_de_defender": len(fuera), "con_problemas": len(problemas)}
+    detalles = [f"Equipos con problemas: {'; '.join(problemas)}"] if problemas else []
+    if not total:
+        return Resultado(Estado.NO_CUMPLE, "No hay ningún equipo dado de alta en Defender.", [], evidencia)
+    if not problemas:
+        return Resultado(Estado.CUMPLE, f"Los {total} equipos están en Defender, activos y con el antivirus al día.",
+                         detalles, evidencia)
+    estado = Estado.NO_CUMPLE if len(problemas) * 2 >= total else Estado.PARCIAL
+    return Resultado(estado, f"{len(problemas)} de {total} equipos sin incorporar, inactivos o con el antivirus "
+                     "atrasado en Defender.", detalles, evidencia)
+
+
+def administradores_globales(crudo: dict) -> Resultado | None:
+    roles = crudo.get("roles")
+    if roles is None:
+        return None
+    rol = next((r for r in roles if r.get("roleTemplateId") == ADMIN_GLOBAL
+                or r.get("displayName") in ("Global Administrator", "Administrador global")), None)
+    miembros = [m.get("userPrincipalName") or m.get("displayName") for m in (rol or {}).get("members") or []]
+    n = len(miembros)
+    evidencia = {"administradores_globales": n}
+    detalles = [f"Administradores globales: {', '.join(map(str, miembros))}"] if miembros else []
+    if 2 <= n <= 4:
+        return Resultado(Estado.CUMPLE, f"{n} administradores globales en Microsoft 365.", detalles, evidencia)
+    if n <= 1:
+        return Resultado(Estado.PARCIAL, f"{'Un solo' if n == 1 else 'Ningún'} administrador global: si se pierde "
+                         "su acceso, recuperar el control es difícil.", detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{n} administradores globales: demasiadas personas con control total.",
+                     detalles, evidencia)
+
+
+NIVELES_COMPARTIR = {
+    "disabled": (Estado.CUMPLE, "Solo se comparte dentro de la empresa."),
+    "existingExternalUserSharingOnly": (Estado.CUMPLE, "Solo se comparte con invitados que ya existen."),
+    "externalUserSharingOnly": (Estado.PARCIAL, "Se comparte con externos que inician sesión, sin enlaces "
+                                                "abiertos a cualquiera."),
+    "externalUserAndGuestSharing": (Estado.NO_CUMPLE, "Se permiten enlaces que abre cualquiera sin iniciar sesión."),
+}
+
+
+def compartir_externo(crudo: dict) -> Resultado | None:
+    sp = crudo.get("sharepoint")
+    if not sp or sp.get("sharingCapability") not in NIVELES_COMPARTIR:
+        return None
+    estado, resumen = NIVELES_COMPARTIR[sp["sharingCapability"]]
+    detalles = []
+    limitado = sp.get("sharingDomainRestrictionMode") == "allowList" and sp.get("sharingAllowedDomainList")
+    if estado == Estado.PARCIAL and limitado:
+        estado = Estado.CUMPLE
+        detalles.append(f"Limitado a los dominios: {', '.join(sp['sharingAllowedDomainList'])}")
+    if sp.get("isResharingByExternalUsersEnabled") and estado != Estado.CUMPLE:
+        detalles.append("Los externos pueden volver a compartir lo que reciben.")
+    return Resultado(estado, resumen, detalles, {"sharingCapability": sp["sharingCapability"],
+                                                  "restriccion_dominios": sp.get("sharingDomainRestrictionMode")})
+
+
+# control → (comprobación, evidencias que cita, fuente)
+COMPROBACIONES_CRUDO = {
+    "PAR-02": (vulnerabilidades, ["m365/defender/vulnerabilidades"], "Microsoft Defender"),
+    "PRO-11": (cobertura_defender, ["m365/defender/equipos"], "Microsoft Defender"),
+    "ACC-06": (administradores_globales, ["m365/identidad/roles"], "Microsoft 365"),
+    "DAT-03": (compartir_externo, ["m365/datos/compartir"], "Microsoft 365"),
+}
+
+
+def evaluar_crudo(crudo: dict, catalogo: dict[str, Control]) -> list[Hallazgo]:
+    """Comprobaciones sobre los datos en bruto (Defender, roles, SharePoint) que no hace m365.py."""
+    hallazgos = []
+    for control_id, (funcion, citas, fuente) in COMPROBACIONES_CRUDO.items():
+        res = funcion(crudo)
+        if res is None:
+            continue
+        control = catalogo[control_id]
+        hallazgos.append(Hallazgo(control_id=control_id, estado=res.estado, respaldo=Respaldo.VERIFICADO,
+                                  severidad=severidad_para(control, res.estado), resumen=res.resumen,
+                                  detalles=res.detalles, evidencia={"fuente": fuente, "citas": citas, **res.evidencia}))
+    return hallazgos

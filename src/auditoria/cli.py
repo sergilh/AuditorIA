@@ -305,7 +305,7 @@ def _ejecutar_m365(args, catalogo, ruta_crudo=None):
         crudo = evidencias_m365.recoger(graph, defender)
         crudo["demostracion"] = bool(getattr(args, "m365_demo", None))
         evidencias_m365.guardar(crudo, ruta_crudo)
-        hallazgos += evidencias_m365.evaluar_defender(crudo, catalogo)
+        hallazgos += evidencias_m365.evaluar_crudo(crudo, catalogo)
         faltan = {**faltan, **crudo["faltan"]}
     _mostrar_conector(hallazgos, faltan)
     return hallazgos

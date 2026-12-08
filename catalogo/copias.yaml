@@ -104,3 +104,29 @@
     rgpd: ["32.1.a"]
     ens: [mp.info.6]
     iso27001: [A.8.13, A.8.24]
+
+- id: COP-05
+  area: copias
+  titulo: Copia de los portátiles y puestos de trabajo
+  descripcion: Lo que se guarda en los portátiles y ordenadores (escritorio, descargas, documentos locales) tiene copia, no solo el servidor.
+  severidad_si_falla: media
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Se guarda algo solo en el ordenador o el portátil de cada uno? ¿Tiene copia?
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+    - Captura del programa de copias con los equipos incluidos
+  criterios:
+    cumple: Todos los portátiles y puestos revisados tienen un programa de copias, Time Machine o Historial de archivos.
+    parcial: Algunos tienen copia y otros solo sincronización con la nube o nada.
+    no_cumple: Ningún puesto tiene copia.
+  recomendacion: Guardar los documentos en el servidor o en la nube con copia, y añadir a los portátiles un agente de copias (Veeam Agent, Acronis, Time Machine...). Sincronizar con OneDrive no es una copia, porque replica también los borrados y el cifrado de un ransomware.
+  esfuerzo: medio
+  coste_orientativo: "0 € (Time Machine, Veeam Agent gratuito); 3-6 €/equipo/mes con copia en la nube"
+  referencias:
+    cis: ["11.2"]
+    nist_csf: [PR.DS-11]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.c"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13]

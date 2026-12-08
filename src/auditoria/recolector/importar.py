@@ -356,6 +356,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         sistema = inst.obtener(f"{base}/sistema")
         servicios = inst.obtener(f"{base}/servicios")
         copias = inst.obtener(f"{base}/copias")
+        software = inst.obtener(f"{base}/software")
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -364,5 +365,10 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "actualizaciones_auto": sistema.datos.get("actualizaciones_auto") if sistema else None,
             "servicios_riesgo": servicios.datos.get("riesgos", []) if servicios else [],
             "copias": copias.datos.get("encontradas", []) if copias else [],
+            "servicios": (servicios.datos.get("servicios") or {}) if servicios else {},
+            "original": ev.datos.get("original") or {},
+            "software": software.datos.get("software", []) if software else [],
+            "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
+                  else "windows",
         })
     return salida

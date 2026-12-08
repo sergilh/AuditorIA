@@ -73,3 +73,71 @@
     rgpd: ["32.1.b"]
     ens: [op.acc.4]
     iso27001: [A.5.15, A.8.3]
+
+- id: ACC-04
+  area: accesos
+  titulo: Pocos administradores del dominio
+  descripcion: Solo dos o tres cuentas tienen privilegios de administrador del dominio, y no son las de uso diario.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Cuántas personas o empresas tienen la contraseña de administrador del servidor?
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio
+  criterios:
+    cumple: Tres cuentas privilegiadas o menos.
+    parcial: Entre cuatro y cinco cuentas privilegiadas.
+    no_cumple: Más de cinco cuentas privilegiadas.
+  recomendacion: Quitar los privilegios a las cuentas que no los necesitan, usar una cuenta de administrador aparte de la de uso diario y revisar el grupo Admins. del dominio cada trimestre.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.4", "6.8"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2, A.5.15]
+
+- id: ACC-05
+  area: accesos
+  titulo: Cuenta de administrador integrada sin uso diario
+  descripcion: La cuenta «Administrador» que trae Windows no se usa para trabajar; cada técnico entra con su propia cuenta para que quede registro de quién hizo qué.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio
+  criterios:
+    cumple: La cuenta Administrador integrada no se ha usado en los últimos 30 días o está desactivada.
+    parcial: Se ha usado en los últimos 30 días, pero hay otras cuentas de administrador nominales.
+    no_cumple: Es la única cuenta de administrador y se usa habitualmente.
+  recomendacion: Crear una cuenta de administrador para cada técnico, guardar la contraseña de la cuenta integrada en un sobre o gestor de contraseñas solo para emergencias y vigilar sus inicios de sesión.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.4", "5.1"]
+    nist_csf: [PR.AA-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.1]
+    iso27001: [A.5.16, A.8.2]
+
+- id: ACC-06
+  area: accesos
+  titulo: Pocos administradores globales en Microsoft 365
+  descripcion: Entre dos y cuatro personas tienen el rol de administrador global de Microsoft 365, para no depender de una sola ni repartir el control total.
+  severidad_si_falla: alta
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Captura de los miembros del rol Administrador global en el centro de administración de Microsoft 365
+  criterios:
+    cumple: Entre dos y cuatro administradores globales.
+    parcial: Un solo administrador global (si se pierde, no hay forma fácil de recuperar el control).
+    no_cumple: Más de cuatro administradores globales.
+  recomendacion: Dejar entre dos y cuatro administradores globales (uno de emergencia), dar a los demás roles limitados (Exchange, usuarios, facturación) y exigir MFA resistente al phishing a todos.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.4", "6.8"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2]

@@ -73,3 +73,161 @@
     nis2: ["21.2.e"]
     ens: [mp.com.1]
     iso27001: [A.8.20, A.8.21]
+
+- id: RED-04
+  area: red
+  titulo: Sin protocolos sin cifrar en la red interna
+  descripcion: Ningún equipo ni dispositivo de la oficina ofrece servicios que envían las contraseñas en claro, como Telnet, FTP o VNC sin cifrar.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector con el descubrimiento de la red (opción -Red)
+  criterios:
+    cumple: Ningún dispositivo de la red responde en Telnet (23), FTP (21) ni VNC (5900).
+    parcial: Algún dispositivo ofrece FTP o VNC, pero no Telnet.
+    no_cumple: Hay dispositivos con Telnet abierto, o varios con FTP o VNC.
+  recomendacion: Desactivar Telnet y FTP en routers, NAS, impresoras y cámaras, y usar en su lugar SSH, SFTP o el panel web por HTTPS. Para el soporte remoto, usar una herramienta con cifrado y MFA en vez de VNC.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración de cada dispositivo)"
+  referencias:
+    cis: ["4.8", "3.10"]
+    nist_csf: [PR.PS-01, PR.DS-02]
+    nis2: ["21.2.e", "21.2.h"]
+    ens: [op.exp.2, mp.com.2]
+    iso27001: [A.8.9, A.8.20, A.8.21]
+
+- id: RED-05
+  area: red
+  titulo: Cámaras y dispositivos conectados fuera de la red de trabajo
+  descripcion: Las cámaras de vigilancia, grabadores y otros dispositivos conectados están en una red separada de los ordenadores, porque suelen tener fallos sin corregir.
+  severidad_si_falla: media
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Hay cámaras de vigilancia, grabadores, alarmas o pantallas conectadas a la red de la oficina?
+    - ¿Están en la misma red que los ordenadores o en una red aparte?
+  pruebas_aceptadas:
+    - Ficheros del recolector con el descubrimiento de la red (opción -Red)
+    - Captura de las redes (VLAN o red de invitados) del router
+  criterios:
+    cumple: En la red de los ordenadores no hay cámaras ni grabadores.
+    parcial: Hay un dispositivo de vídeo en la red de trabajo.
+    no_cumple: Hay varios dispositivos de vídeo en la red de trabajo.
+  recomendacion: Pasar las cámaras y el grabador a una VLAN o a la red de invitados, cambiar sus contraseñas de fábrica y no abrir sus puertos a internet (ver la imagen desde la aplicación del fabricante o por VPN).
+  esfuerzo: medio
+  coste_orientativo: "0 € si el router tiene VLAN o red de invitados; 50-150 € si no"
+  referencias:
+    cis: ["12.2", "4.1"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.4]
+    iso27001: [A.8.20, A.8.22]
+
+- id: RED-06
+  area: red
+  titulo: Escritorio remoto solo donde hace falta y con autenticación previa
+  descripcion: El escritorio remoto de Windows (RDP) está desactivado en los puestos y, donde se usa, exige autenticación a nivel de red (NLA).
+  severidad_si_falla: alta
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos Windows
+  criterios:
+    cumple: Escritorio remoto desactivado en los puestos; en servidores, solo con NLA.
+    parcial: Algún puesto con escritorio remoto activo, siempre con NLA.
+    no_cumple: Algún equipo con escritorio remoto sin NLA.
+  recomendacion: Desactivar el escritorio remoto en los puestos que no lo necesitan, exigir NLA donde se use, limitarlo a los administradores y no abrirlo nunca a internet (solo a través de VPN con MFA).
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración de Windows)"
+  referencias:
+    cis: ["4.8", "6.4"]
+    nist_csf: [PR.PS-01, PR.AA-03]
+    nis2: ["21.2.e", "21.2.i"]
+    ens: [op.exp.2, op.acc.6]
+    iso27001: [A.8.9, A.8.5]
+
+- id: RED-07
+  area: red
+  titulo: SMBv1 desactivado
+  descripcion: Ningún equipo usa la versión 1 del protocolo para compartir archivos de Windows (SMBv1), la que aprovecharon WannaCry y NotPetya.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos Windows
+  criterios:
+    cumple: SMBv1 desactivado en todos los equipos revisados.
+    parcial: SMBv1 activo solo en un equipo que no es servidor.
+    no_cumple: SMBv1 activo en un servidor o en varios equipos.
+  recomendacion: Desactivar SMBv1 (Desactivar características de Windows o `Set-SmbServerConfiguration -EnableSMB1Protocol $false`). Si un escáner o NAS antiguo lo necesita, actualizarlo o sustituirlo.
+  esfuerzo: bajo
+  coste_orientativo: "0 €; sustituir un NAS o escáner antiguo 200-600 €"
+  referencias:
+    cis: ["4.8"]
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [op.exp.2]
+    iso27001: [A.8.9, A.8.8]
+
+- id: RED-08
+  area: red
+  titulo: Compartir pantalla, archivos y acceso remoto desactivados en los puestos
+  descripcion: Los ordenadores de trabajo no tienen activados servicios para que otros entren en ellos (compartir pantalla, compartir archivos, SSH) salvo que haga falta y esté controlado.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+  criterios:
+    cumple: Ningún puesto tiene activados servicios para entrar en él desde la red.
+    parcial: Algún puesto con uno de estos servicios activo.
+    no_cumple: Varios puestos con estos servicios activos.
+  recomendacion: Desactivar en Ajustes del Sistema > General > Compartir (Mac) o en Windows los servicios que no se usan. Para dar soporte, usar una herramienta de acceso remoto con MFA que el usuario tenga que aceptar.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.8"]
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [op.exp.2]
+    iso27001: [A.8.9]
+
+- id: RED-09
+  area: red
+  titulo: Todos los equipos de la red identificados y revisados
+  descripcion: Los ordenadores que aparecen en la red de la oficina son los que la empresa conoce y se han revisado todos.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de todos los equipos y descubrimiento de la red
+  criterios:
+    cumple: Todos los ordenadores que se ven en la red se han revisado con el recolector.
+    parcial: Uno o dos ordenadores de la red sin revisar.
+    no_cumple: Más de dos ordenadores de la red sin revisar.
+  recomendacion: Pasar el recolector en los equipos que faltan o explicar qué son. Un ordenador desconocido en la red puede ser un equipo personal, uno olvidado sin parches o un intruso.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["1.1", "1.2"]
+    nist_csf: [ID.AM-01]
+    nis2: ["21.2.i"]
+    ens: [op.exp.1]
+    iso27001: [A.5.9]
+
+- id: RED-10
+  area: red
+  titulo: Paneles de administración de los dispositivos cifrados
+  descripcion: El router, el NAS, las impresoras y demás dispositivos se administran por HTTPS, no por una página web sin cifrar.
+  severidad_si_falla: baja
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector con el descubrimiento de la red (opción -Red)
+  criterios:
+    cumple: Los dispositivos con panel web lo ofrecen por HTTPS.
+    parcial: Algún dispositivo solo con panel web sin cifrar (HTTP).
+    no_cumple: El router o el NAS solo se administran por HTTP.
+  recomendacion: Activar HTTPS en el panel de administración, desactivar el acceso por HTTP y cambiar las contraseñas de fábrica. Si el dispositivo no lo permite, limitar desde qué equipos se puede entrar.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.6", "12.3"]
+    nist_csf: [PR.DS-02, PR.PS-01]
+    nis2: ["21.2.h"]
+    ens: [mp.com.2]
+    iso27001: [A.8.20, A.8.24]

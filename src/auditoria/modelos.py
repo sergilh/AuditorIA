@@ -35,6 +35,7 @@ class Metodo(str, Enum):
     CONECTOR = "conector"  # lectura autorizada de M365 / Google Workspace
     PRUEBA = "prueba"  # captura o documento aportado
     ENTREVISTA = "entrevista"  # declaración del cliente
+    RECOLECTOR = "recolector"  # datos leídos en los equipos con el recolector (solo lectura)
 
 
 class Criterios(BaseModel):
