@@ -72,6 +72,10 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 
 `auditoria web` abre en el navegador el panel del consultor (alta, escaneo, revisión de cada control y de las pruebas, firma e informe en PDF) y genera un enlace para que el cliente responda la entrevista por formulario y suba pruebas. Solo escucha en el propio equipo. Detalles: [docs/web.md](docs/web.md).
 
+### Instantánea de evidencias (auditoría multiagente)
+
+`python -m auditoria.cli instantanea DOMINIO` reúne en `informes/DOMINIO.instantanea.json` todo lo recogido del cliente (escaneo, Microsoft 365, Google Workspace y, más adelante, el recolector de equipos y red). Es lo único que leerán los agentes por área: cada evidencia tiene un identificador que el agente debe citar, y un «verificado» sin cita válida se rechaza. Con `--ver` muestra cuántas evidencias tiene cada agente. Diseño: [docs/multiagente.md](docs/multiagente.md).
+
 ### Revisión, firma y evolución
 
 ```bash

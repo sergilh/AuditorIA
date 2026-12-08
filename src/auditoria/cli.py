@@ -1,4 +1,5 @@
-"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe y diagnosticar."""
+"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe, diagnosticar
+e instantanea."""
 
 from __future__ import annotations
 
@@ -577,6 +578,42 @@ def _cmd_diagnosticar(args) -> int:
     return 0
 
 
+def _cmd_instantanea(args) -> int:
+    """Reúne en una instantánea de evidencias lo ya recogido del cliente (escaneo, M365, Google)."""
+    from pathlib import Path
+
+    from auditoria.instantanea import AGENTES, Instantanea, Recogida, desde_hallazgos
+    from auditoria.modelos import Hallazgo
+
+    base = Path(args.carpeta)
+    ruta = base / f"{args.dominio}.instantanea.json"
+    if args.ver:
+        inst = Instantanea.cargar(ruta)
+    else:
+        catalogo = cargar_catalogo()
+        inst = Instantanea(dominio=args.dominio, empresa=args.empresa or "")
+        for fuente, opcion in (("escaneo", args.escaneo), ("m365", args.m365), ("google", args.google)):
+            fichero = Path(opcion) if opcion else base / f"{args.dominio}.{fuente}.json"
+            if not fichero.exists():
+                continue
+            hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
+            nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
+            inst.registrar(Recogida(fuente=fuente, alcance=str(fichero)))
+            print(f"  {fuente:<9} {len(nuevas)} evidencias de {fichero}")
+        if not inst.recogidas:
+            print(f"No hay nada recogido para {args.dominio} en {base}. Lanza antes escanear, m365 o google "
+                  "con --salida, o diagnosticar.", file=sys.stderr)
+            return 2
+        inst.guardar(ruta)
+        print(f"Instantánea guardada en {ruta}")
+    print(f"{len(inst.evidencias)} evidencias · huella {inst.huella()[:16]}")
+    for agente, fuentes in inst.resumen().items():
+        total = sum(fuentes.values())
+        detalle = ", ".join(f"{f} {n}" for f, n in sorted(fuentes.items())) or "sin datos"
+        print(f"  {AGENTES[agente][0]:<26} {total:>3}  ({detalle})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="auditoria", description="Diagnóstico de ciberseguridad para pymes")
     sub = parser.add_subparsers(dest="orden", required=True)
@@ -684,6 +721,15 @@ def main(argv: list[str] | None = None) -> int:
     po.add_argument("--sin-ia", action="store_true", help="Lo revisa el consultor, sin IA ni créditos")
     po.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
     po.set_defaults(func=_cmd_politica)
+    ins = sub.add_parser("instantanea", help="Reúne las evidencias recogidas del cliente para los agentes")
+    ins.add_argument("dominio")
+    ins.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
+    ins.add_argument("--empresa", help="Nombre de la empresa")
+    ins.add_argument("--escaneo", help="JSON del escaneo (por defecto, DOMINIO.escaneo.json de la carpeta)")
+    ins.add_argument("--m365", help="JSON de Microsoft 365 (por defecto, DOMINIO.m365.json de la carpeta)")
+    ins.add_argument("--google", help="JSON de Google Workspace (por defecto, DOMINIO.google.json de la carpeta)")
+    ins.add_argument("--ver", action="store_true", help="Solo muestra el resumen de la instantánea guardada")
+    ins.set_defaults(func=_cmd_instantanea)
     args = parser.parse_args(argv)
     from auditoria.perfil import AltaCancelada
 
