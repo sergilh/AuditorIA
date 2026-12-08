@@ -40,7 +40,8 @@ TEXTO_AGENTE = {"ok": "Revisado", "sin_evidencias": "Sin evidencias", "incomplet
 GRAVEDADES = ["critica", "alta", "media", "baja"]
 
 
-def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None) -> FastAPI:
+def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None,
+              fuente_vulnerabilidades=None) -> FastAPI:
     app = FastAPI(title="AuditorIA", docs_url=None, redoc_url=None, openapi_url=None)
     plantillas = Jinja2Templates(directory=str(PLANTILLAS))
     plantillas.env.globals.update(TEXTO_ESTADO=TEXTO_ESTADO, AREAS=AREAS)
@@ -255,18 +256,25 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         return almacen.carpeta / "recolector" / dominio
 
     def evaluar_equipos(dominio: str) -> None:
+        from auditoria.recolector import vulnerabilidades_red
         from auditoria.recolector.reglas import evaluar_recolector
 
+        carpeta = carpeta_recolector(dominio)
+        (carpeta / vulnerabilidades_red.FICHERO).unlink(missing_ok=True)
         inst = rehacer_instantanea(dominio)
+        fuente = vulnerabilidades_red.FuenteDemo() if (carpeta / ".demo").exists() else (
+            fuente_vulnerabilidades or vulnerabilidades_red.fuente_para(almacen.carpeta, False))
+        vulnerabilidades_red.actualizar(inst, carpeta, fuente)
+        inst.guardar(ruta_instantanea(dominio))
         almacen.guardar_hallazgos(dominio, "recolector", evaluar_recolector(inst, catalogo))
 
     def revision_tecnica(dominio: str) -> dict:
         from auditoria.agentes.cierre import cargar_para_informe
         from auditoria.instantanea import AGENTES
+        from auditoria.recolector.importar import es_de_equipo
 
         carpeta = carpeta_recolector(dominio)
-        equipos = sorted(p.name for p in carpeta.glob("*.json") if not p.name.startswith("sonda")) \
-            if carpeta.exists() else []
+        equipos = sorted(p.name for p in carpeta.glob("*.json") if es_de_equipo(p)) if carpeta.exists() else []
         inst = instantanea(dominio)
         ruta = almacen.ruta(dominio, "agentes.json")
         datos = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None

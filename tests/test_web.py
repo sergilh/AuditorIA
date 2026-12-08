@@ -21,7 +21,9 @@ def escaneo_falso(dominio):
 
 @pytest.fixture
 def web(tmp_path, catalogo):
-    app = crear_app(tmp_path, escanear=escaneo_falso, catalogo=catalogo)
+    from auditoria.recolector.vulnerabilidades_red import FuenteDemo
+
+    app = crear_app(tmp_path, escanear=escaneo_falso, catalogo=catalogo, fuente_vulnerabilidades=FuenteDemo())
     cliente = TestClient(app)
     r = cliente.post("/clientes", data={"empresa": "Pyme X", "dominio": "www.Pyme.es", "sector": "Asesoría",
                                         "empleados": "8", "factores": ["teletrabajo"]}, follow_redirects=False)

@@ -269,6 +269,51 @@ $copias = Intentar "copias" {
 }
 
 # --- Red local (opcional) -----------------------------------------------------------------------------
+
+# Identificación de servicios (solo lectura): cabecera Server y título de la web, saludo de SSH, FTP y RTSP.
+# Sirve para saber marca, modelo y versión de routers, NAS, cámaras e impresoras. No se envía ninguna contraseña.
+function LeerServicio([string]$ip, [int]$puerto) {
+    $c = New-Object System.Net.Sockets.TcpClient
+    try {
+        $t = $c.ConnectAsync($ip, $puerto)
+        if (-not $t.Wait(1500) -or -not $c.Connected) { return $null }
+        $flujo = $c.GetStream()
+        $flujo.ReadTimeout = 2500; $flujo.WriteTimeout = 2500
+        if ($puerto -in 443, 8443) {
+            $ssl = New-Object System.Net.Security.SslStream($flujo, $false, ({ $true } -as [Net.Security.RemoteCertificateValidationCallback]))
+            $ssl.ReadTimeout = 2500; $ssl.WriteTimeout = 2500
+            $ssl.AuthenticateAsClient($ip)
+            $certificado = $null
+            if ($ssl.RemoteCertificate) { $certificado = $ssl.RemoteCertificate.Subject }
+            $flujo = $ssl
+        }
+        $lector = New-Object System.IO.StreamReader($flujo, [Text.Encoding]::GetEncoding("ISO-8859-1"))
+        $escribir = { param($texto) $b = [Text.Encoding]::ASCII.GetBytes($texto); $flujo.Write($b, 0, $b.Length); $flujo.Flush() }
+        $info = [ordered]@{}
+        if ($puerto -in 80, 8080, 443, 8443) {
+            & $escribir "GET / HTTP/1.0`r`nHost: $ip`r`nUser-Agent: AuditorIA-recolector`r`nConnection: close`r`n`r`n"
+            $buffer = New-Object char[] 16384
+            $leidos = 0
+            try { while ($leidos -lt 16384) { $n = $lector.Read($buffer, $leidos, 16384 - $leidos); if ($n -le 0) { break }; $leidos += $n } } catch { }
+            $texto = New-Object string($buffer, 0, $leidos)
+            if ($texto -match "(?im)^HTTP/\S+\s+(\d{3})") { $info.estado = [int]$Matches[1] }
+            if ($texto -match "(?im)^Server:\s*(.+?)\s*$") { $info.server = $Matches[1] }
+            if ($texto -match '(?im)^WWW-Authenticate:.*realm="([^"]*)"') { $info.realm = $Matches[1] }
+            if ($texto -match "(?is)<title[^>]*>\s*(.*?)\s*</title>") { $info.titulo = ($Matches[1] -replace "\s+", " ").Substring(0, [math]::Min(120, ($Matches[1] -replace "\s+", " ").Length)) }
+            if ($certificado) { $info.certificado = $certificado }
+        } elseif ($puerto -eq 554) {
+            & $escribir "OPTIONS rtsp://${ip}/ RTSP/1.0`r`nCSeq: 1`r`nUser-Agent: AuditorIA-recolector`r`n`r`n"
+            $lineas = @()
+            try { for ($i = 0; $i -lt 12; $i++) { $l = $lector.ReadLine(); if ($null -eq $l -or $l -eq "") { break }; $lineas += $l } } catch { }
+            foreach ($l in $lineas) { if ($l -match "^Server:\s*(.+)$") { $info.server = $Matches[1].Trim() } }
+        } else {
+            # SSH y FTP saludan nada más conectar.
+            try { $l = $lector.ReadLine(); if ($l) { $info.banner = $l.Trim().Substring(0, [math]::Min(200, $l.Trim().Length)) } } catch { }
+        }
+        if ($info.Count) { return $info }
+        return $null
+    } catch { return $null } finally { $c.Close() }
+}
 $red = $null
 if ($Red) {
     $red = Intentar "red" {
@@ -313,6 +358,13 @@ if ($Red) {
                 if ($t.Status -eq "RanToCompletion" -and $c.Connected) { $abiertos += $p }
                 $c.Close()
             }
+            $serviciosRed = [ordered]@{}
+            foreach ($p in $abiertos) {
+                if ($p -in 21, 22, 80, 443, 554, 8080, 8443) {
+                    $svc = LeerServicio $d $p
+                    if ($svc) { $serviciosRed["$p"] = $svc }
+                }
+            }
             $nombre = $null
             try { $nombre = [System.Net.Dns]::GetHostEntry($d).HostName } catch { }
             $mac = $vecinos[$d]
@@ -322,6 +374,7 @@ if ($Red) {
                 fabricante_mac = if ($mac) { ($mac -replace "[-:]", "").Substring(0, 6).ToUpper() } else { $null }
                 responde_ping = [bool]$ping[$d]
                 puertos = $abiertos
+                servicios = $serviciosRed
                 es_este_equipo = ($d -eq $ip.IPAddress)
                 es_puerta_enlace = ($d -eq $puerta)
             }

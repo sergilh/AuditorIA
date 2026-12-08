@@ -732,6 +732,7 @@ def _cmd_recolector(args) -> int:
         print(exc, file=sys.stderr)
         return 2
     destino.mkdir(parents=True, exist_ok=True)
+    (destino / "vulnerabilidades-red.json").unlink(missing_ok=True)  # se rehace con los datos nuevos
     for r in rutas:
         shutil.copy2(r, destino / r.name)
     if args.demo:
@@ -740,6 +741,15 @@ def _cmd_recolector(args) -> int:
         (destino / ".demo").unlink()
 
     inst = _construir_instantanea(base, args.dominio, args.empresa)
+    if not args.sin_vulnerabilidades:
+        from auditoria.recolector import vulnerabilidades_red
+
+        demo = (destino / ".demo").exists()
+        print("Buscando vulnerabilidades conocidas de los dispositivos de la red"
+              + (" (datos de ejemplo)..." if demo else " en NVD (NIST) y CISA (puede tardar unos minutos)..."))
+        datos = vulnerabilidades_red.actualizar(inst, destino, vulnerabilidades_red.fuente_para(base, demo))
+        if datos and datos.get("avisos"):
+            print("  Aviso: " + "; ".join(datos["avisos"][:2]))
     ruta = inst.guardar(base / f"{args.dominio}.instantanea.json")
     catalogo = cargar_catalogo()
     hallazgos = evaluar_recolector(inst, catalogo)
@@ -990,6 +1000,8 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
     rc.add_argument("--empresa", help="Nombre de la empresa")
     rc.add_argument("--demo", action="store_true", help="Usar la gestoría de demostración en lugar de equipos reales")
+    rc.add_argument("--sin-vulnerabilidades", action="store_true",
+                    help="No consultar NVD/CISA las vulnerabilidades de los dispositivos de la red")
     rc.set_defaults(func=_cmd_recolector)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")

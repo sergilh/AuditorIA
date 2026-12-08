@@ -602,6 +602,48 @@ def admin_integrado(_eqs, inst):
                      detalle, evidencia)
 
 
+def vulnerabilidades_dispositivos(_eqs, inst):
+    ev = next(iter(inst.buscar(tipo="vulnerabilidades_red")), None)
+    if ev is None or not ev.datos.get("dispositivos"):
+        return None
+    graves, altas, sin_version, revisados = [], [], [], 0
+    for d in ev.datos["dispositivos"]:
+        nombre = f"{d.get('ip')} ({' '.join(x for x in (d.get('marca'), d.get('tipo')) if x) or 'dispositivo'})"
+        if not d.get("productos"):
+            if d.get("tipo") in ("router", "camara", "nas"):
+                sin_version.append(nombre)
+            continue
+        revisados += 1
+        for p in d["productos"]:
+            cves = p.get("cves") or []
+            criticas = [c for c in cves if c.get("kev") or c.get("cvss", 0) >= 9]
+            importantes = [c for c in cves if 7 <= c.get("cvss", 0) < 9 and not c.get("kev")]
+            if criticas:
+                graves.append(f"{nombre}: {p['producto']} {p['version']} — "
+                              + ", ".join(f"{c['id']}{' (explotada)' if c.get('kev') else ''}" for c in criticas[:3]))
+            elif importantes:
+                altas.append(f"{nombre}: {p['producto']} {p['version']} — " + ", ".join(c["id"] for c in importantes[:3]))
+    detalles = [f"Críticas o explotadas: {d}" for d in graves] + [f"Altas: {d}" for d in altas]
+    if sin_version:
+        detalles.append("Sin versión visible (revisar el firmware y que no conserven la contraseña de fábrica): "
+                        + ", ".join(sin_version))
+    if ev.datos.get("avisos"):
+        detalles.append("Avisos de la consulta: " + "; ".join(ev.datos["avisos"][:2]))
+    evidencia = {"dispositivos_identificados": revisados, "criticas": len(graves), "altas": len(altas),
+                 "sin_version": len(sin_version), "base": ev.datos.get("base")}
+    if graves:
+        return Resultado(Estado.NO_CUMPLE, f"{len(graves)} programas de dispositivos de la red con vulnerabilidades "
+                         "críticas o explotadas.", detalles, evidencia)
+    if altas:
+        return Resultado(Estado.PARCIAL, f"{len(altas)} programas de dispositivos de la red con vulnerabilidades "
+                         "altas conocidas.", detalles, evidencia)
+    if not revisados:
+        return Resultado(Estado.NO_EVALUADO, "Ningún dispositivo muestra su versión: no se pueden cruzar con las "
+                         "vulnerabilidades conocidas.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Sin vulnerabilidades altas conocidas en los {revisados} dispositivos que "
+                     "muestran su versión.", detalles, evidencia)
+
+
 # control → (comprobación, tipos de evidencia en que se apoya)
 COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-01": (antivirus, ("equipo_proteccion",)),
@@ -622,6 +664,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-08": (compartir_en_puestos, ("equipo_servicios",)),
     "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios", "cobertura_sonda")),
     "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
+    "RED-11": (vulnerabilidades_dispositivos, ("vulnerabilidades_red", "descubrimiento_red")),
     "PRO-08": (uac, ("equipo_proteccion",)),
     "PRO-09": (protecciones_mac, ("equipo_proteccion",)),
     "PRO-10": (cifrado_fijos, ("equipo_proteccion",)),
@@ -647,7 +690,7 @@ def evaluar_recolector(inst: Instantanea, catalogo: dict[str, Control]) -> list[
         detalles = [inst.revelar(d) for d in res.detalles]
         if "usuarios_admin" in res.evidencia:
             res.evidencia["usuarios_admin"] = [inst.revelar(u) for u in res.evidencia["usuarios_admin"]]
-        if tipos[0] not in ("directorio_activo", "descubrimiento_red"):
+        if tipos[0] not in ("directorio_activo", "descubrimiento_red", "vulnerabilidades_red"):
             detalles.append(f"Resultado sobre los {len(eqs)} equipos revisados con el recolector.")
         control = catalogo[control_id]
         hallazgos.append(Hallazgo(

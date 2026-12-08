@@ -18,6 +18,7 @@ from auditoria.instantanea import Evidencia, Instantanea, Recogida
 
 FORMATO = "auditoria-recolector"
 FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
+FORMATO_VULNERABILIDADES = "auditoria-vulnerabilidades-red"  # lo genera vulnerabilidades_red.py
 MAX_FICHERO = 30 * 1024 * 1024
 DEMO = Path(__file__).parent / "demo"
 
@@ -69,6 +70,10 @@ def leer(ruta: Path) -> dict:
         datos = json.loads(texto)
     except json.JSONDecodeError as exc:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
+    if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULNERABILIDADES:
+        if datos.get("version") != 1 or not isinstance(datos.get("dispositivos"), list):
+            raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades no válido.")
+        return datos
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_SONDA:
         if datos.get("version") != 1 or not isinstance(datos.get("objetivos"), list):
             raise ErrorRecolector(f"{Path(ruta).name}: resumen de la sonda no válido.")
@@ -359,6 +364,10 @@ def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -
         datos = leer(ruta)
         if datos.get("formato") == FORMATO_SONDA:
             cobertura_a_evidencia(inst, datos)
+        elif datos.get("formato") == FORMATO_VULNERABILIDADES:
+            from auditoria.recolector.vulnerabilidades_red import a_evidencia
+
+            a_evidencia(inst, datos)
         else:
             equipos.append(a_evidencias(inst, datos, str(ruta)))
     if equipos:
@@ -393,8 +402,14 @@ def extraer_zip(ruta: Path, destino: Path) -> list[Path]:
     return salida
 
 
+def es_de_equipo(ruta: Path) -> bool:
+    """Los ficheros de la carpeta del recolector que describen un equipo (no el resumen de la sonda ni el
+    análisis de vulnerabilidades)."""
+    return not Path(ruta).name.startswith(("sonda", "vulnerabilidades-red"))
+
+
 def ficheros_demo() -> list[Path]:
-    return sorted(DEMO.glob("*.json"))
+    return sorted(DEMO.glob("auditoria-*.json"))
 
 
 def equipos_de(inst: Instantanea) -> list[dict]:

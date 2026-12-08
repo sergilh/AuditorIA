@@ -38,6 +38,16 @@ Requisitos en los demás equipos (los habituales en un dominio; en un grupo de t
 
 La autorización firmada debe cubrir la revisión interna de la red y la ejecución temporal del recolector en los equipos.
 
+## Vulnerabilidades de router, NAS, cámaras e impresoras
+
+Con `-Red` (o la sonda), el recolector guarda además lo que cada dispositivo **muestra de sí mismo** al conectarse: la cabecera `Server` y el título de su web, el certificado HTTPS, el saludo de SSH y FTP y el servidor RTSP de las cámaras. No envía contraseñas ni intenta nada más.
+
+Al incorporar los ficheros (`auditoria recolector` o el panel), AuditorIA deduce marca, tipo y versión (TP-Link, Synology, Hikvision, HP...; OpenSSH, Dropbear, lighttpd, nginx, Apache, Boa, vsftpd...) y las cruza con la base pública de vulnerabilidades del **NIST (NVD)** y el catálogo de vulnerabilidades **explotadas de CISA (KEV)**. El resultado (`vulnerabilidades-red.json`, junto a los ficheros del recolector) verifica el control **RED-11**; los dispositivos que no muestran versión salen con la recomendación de revisar firmware y contraseña de fábrica.
+
+- Sin clave, NIST limita a una consulta cada 6 segundos; con una clave gratuita (`AUDITORIA_NVD_CLAVE`, se pide en nvd.nist.gov) va diez veces más rápido. Las respuestas se guardan 7 días en `informes/cache/`.
+- `--sin-vulnerabilidades` lo omite. La demostración usa datos de ejemplo sin conexión.
+- Es una detección por versión, como la de cualquier escáner de vulnerabilidades: puede haber falsos positivos (parches aplicados sin cambiar la versión) que el consultor confirma.
+
 ## Mac
 
 Copia `recolector/macos/recolector.sh` y, en Terminal:

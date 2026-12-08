@@ -165,7 +165,23 @@
           443
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": true
+        "es_puerta_enlace": true,
+        "servicios": {
+          "22": {
+            "banner": "SSH-2.0-dropbear_2017.75"
+          },
+          "80": {
+            "estado": 200,
+            "server": "lighttpd/1.4.35",
+            "titulo": "TP-LINK Archer C6"
+          },
+          "443": {
+            "estado": 200,
+            "server": "lighttpd/1.4.35",
+            "titulo": "TP-LINK Archer C6",
+            "certificado": "CN=tplinkwifi.net"
+          }
+        }
       },
       {
         "ip": "192.168.1.5",
@@ -178,7 +194,8 @@
           445
         ],
         "es_este_equipo": true,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {}
       },
       {
         "ip": "192.168.1.10",
@@ -192,7 +209,20 @@
           445
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {
+          "80": {
+            "estado": 200,
+            "server": "nginx",
+            "titulo": "Synology DiskStation - NAS-OFICINA"
+          },
+          "443": {
+            "estado": 200,
+            "server": "nginx",
+            "titulo": "Synology DiskStation - NAS-OFICINA",
+            "certificado": "CN=synology"
+          }
+        }
       },
       {
         "ip": "192.168.1.20",
@@ -205,7 +235,17 @@
           9100
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {
+          "21": {
+            "banner": "220 HP FTP Server Ready"
+          },
+          "80": {
+            "estado": 200,
+            "server": "HP HTTP Server; HP LaserJet Pro M404dn",
+            "titulo": "HP LaserJet Pro M404dn"
+          }
+        }
       },
       {
         "ip": "192.168.1.30",
@@ -218,7 +258,17 @@
           554
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {
+          "80": {
+            "estado": 200,
+            "server": "DNVRS-Webs",
+            "titulo": "Hikvision"
+          },
+          "554": {
+            "server": "Hikvision-Webs"
+          }
+        }
       },
       {
         "ip": "192.168.1.41",
@@ -232,7 +282,8 @@
           3389
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {}
       },
       {
         "ip": "192.168.1.42",
@@ -244,7 +295,8 @@
           445
         ],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {}
       },
       {
         "ip": "192.168.1.60",
@@ -253,7 +305,8 @@
         "responde_ping": true,
         "puertos": [],
         "es_este_equipo": false,
-        "es_puerta_enlace": false
+        "es_puerta_enlace": false,
+        "servicios": {}
       }
     ]
   },

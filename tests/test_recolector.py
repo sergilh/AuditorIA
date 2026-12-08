@@ -109,7 +109,7 @@ def test_cli_recolector_ficheros_reales(tmp_path):
     origen.mkdir()
     (origen / "auditoria-mac.json").write_text(json.dumps(_demo("macbook")), encoding="utf-8")
     carpeta = tmp_path / "informes"
-    assert main(["recolector", "cliente.es", str(origen), "--carpeta", str(carpeta)]) == 0
+    assert main(["recolector", "cliente.es", str(origen), "--carpeta", str(carpeta), "--sin-vulnerabilidades"]) == 0
     inst = Instantanea.cargar(carpeta / "cliente.es.instantanea.json")
     assert not inst.recogidas[0].demostracion and len(equipos_de(inst)) == 1
     malo = tmp_path / "malo.json"
@@ -213,6 +213,6 @@ def test_zip_no_valido(tmp_path):
 
 def test_cli_recolector_con_zip(tmp_path, capsys):
     zip_ = _zip_sonda(tmp_path, OBJETIVOS)
-    assert main(["recolector", "gestoria-demo.es", str(zip_), "--carpeta", str(tmp_path / "informes")]) == 0
+    assert main(["recolector", "gestoria-demo.es", str(zip_), "--carpeta", str(tmp_path / "informes"), "--sin-vulnerabilidades"]) == 0
     salida = capsys.readouterr().out
     assert "RED-09" in salida and "PC-ALMACEN" in salida
