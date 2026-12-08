@@ -46,6 +46,15 @@ auditoria entrevistar --sesion sesiones/prueba.sesion.json --areas mfa --sin-ia 
 
 Si se vuelve a lanzar con el mismo fichero de sesión, retoma donde se quedó. Las sesiones contienen datos del cliente: la carpeta `sesiones/` está excluida de git.
 
+### Diagnóstico completo en un comando
+
+```bash
+auditoria diagnosticar empresa.es --empresa "Pyme X"            # escaneo + entrevista con IA + informe
+auditoria diagnosticar empresa.es --empresa "Pyme X" --sin-ia   # igual, sin créditos de API
+```
+
+Guarda en `informes/` el escaneo, la sesión de la entrevista y el informe en HTML (se abre con doble clic y se puede imprimir a PDF) y en Markdown. Si se escribe "salir" en la entrevista, el informe se genera con lo respondido hasta entonces, y al relanzar el comando se retoma.
+
 ### Riesgos e informe
 
 ```bash
@@ -53,7 +62,7 @@ auditoria escanear empresa.es --salida informes/empresa.escaneo.json
 auditoria informe --escaneo informes/empresa.escaneo.json --sesion sesiones/pyme-x.sesion.json --salida informes/pyme-x.md
 ```
 
-Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los ocho escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25), propone el plan a 30, 90 y 180 días y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
+Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los ocho escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25), propone el plan a 30, 90 y 180 días y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
 
 Reglas del cálculo: un control sin evaluar cuenta como no protegido; un «cumple» solo declarado protege al 75 %; los controles críticos pesan el doble.
 

@@ -1,4 +1,4 @@
-"""Línea de comandos: catalogo, escanear, entrevistar e informe."""
+"""Línea de comandos: catalogo, escanear, entrevistar, informe y diagnosticar."""
 
 from __future__ import annotations
 
@@ -104,12 +104,36 @@ def _leer_json(ruta) -> object:
     return json.loads(crudo.decode("utf-8-sig"))
 
 
+def _generar_informe(catalogo, fuentes, empresa, dominio, salida) -> list:
+    """Combina hallazgos, calcula riesgos y plan, y escribe el informe en Markdown y HTML."""
+    from pathlib import Path
+
+    from auditoria.html import markdown_a_html
+    from auditoria.informe import DatosInforme, combinar_hallazgos, generar_informe
+    from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
+
+    hallazgos = combinar_hallazgos(catalogo, *fuentes)
+    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    nombre = empresa or dominio or "Empresa"
+    texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones))
+    salida = Path(salida).with_suffix(".md")
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    salida.write_text(texto, encoding="utf-8")
+    pagina = salida.with_suffix(".html")
+    pagina.write_text(markdown_a_html(texto, f"Diagnóstico de ciberseguridad: {nombre}"), encoding="utf-8")
+    print(f"Informe guardado en {pagina} (ábrelo con doble clic) y en {salida}")
+    for r in riesgos[:3]:
+        print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
+    print(f"  Acciones: {sum(a.plazo_dias == 30 for a in acciones)} a 30 días, "
+          f"{sum(a.plazo_dias == 90 for a in acciones)} a 90, {sum(a.plazo_dias == 180 for a in acciones)} a 180")
+    return riesgos
+
+
 def _cmd_informe(args) -> int:
     from pathlib import Path
 
-    from auditoria.informe import DatosInforme, combinar_hallazgos, generar_informe
     from auditoria.modelos import Hallazgo
-    from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
 
     if not args.escaneo and not args.sesion:
         print("Indica al menos --escaneo o --sesion.", file=sys.stderr)
@@ -129,19 +153,52 @@ def _cmd_informe(args) -> int:
     except (OSError, ValueError, KeyError) as exc:
         print(f"No se pudo leer la entrada: {exc}", file=sys.stderr)
         return 2
-    hallazgos = combinar_hallazgos(catalogo, *fuentes)
-    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos)
-    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
-    texto = generar_informe(DatosInforme(empresa or dominio or "Empresa", dominio, catalogo, hallazgos,
-                                         riesgos, acciones))
-    salida = Path(args.salida)
-    salida.parent.mkdir(parents=True, exist_ok=True)
-    salida.write_text(texto, encoding="utf-8")
-    print(f"Informe guardado en {salida}")
-    for r in riesgos[:3]:
-        print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
-    print(f"  Acciones: {sum(a.plazo_dias == 30 for a in acciones)} a 30 días, "
-          f"{sum(a.plazo_dias == 90 for a in acciones)} a 90, {sum(a.plazo_dias == 180 for a in acciones)} a 180")
+    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida)
+    return 0
+
+
+def _cmd_diagnosticar(args) -> int:
+    """Escaneo, entrevista e informe seguidos."""
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Entrevistador, Sesion
+    from auditoria.escaneo.correo_dns import normalizar_dominio
+
+    catalogo = cargar_catalogo()
+    try:
+        dominio = normalizar_dominio(args.dominio)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    base = Path(args.carpeta)
+    print(f"1/3 Escaneo pasivo de {dominio}...")
+    ctx = Contexto(resolutor=ResolutorDNS(), web=None if args.sin_web else ClienteWebReal(),
+                   ct=None if args.sin_subdominios else FuenteCrtSh())
+    escaneo = escanear_dominio(dominio, ctx, catalogo)
+    ruta_escaneo = base / f"{dominio}.escaneo.json"
+    ruta_escaneo.parent.mkdir(parents=True, exist_ok=True)
+    ruta_escaneo.write_text(json.dumps([h.model_dump(mode="json") for h in escaneo], ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+    n = {e: sum(1 for h in escaneo if h.estado == e) for e in Estado}
+    print(f"    {n[Estado.CUMPLE]} cumplen, {n[Estado.PARCIAL]} parciales, {n[Estado.NO_CUMPLE]} no cumplen, "
+          f"{n[Estado.NO_EVALUADO]} sin evaluar. Guardado en {ruta_escaneo}")
+
+    print("\n2/3 Entrevista")
+    sesion = Sesion.abrir(Path(args.sesion) if args.sesion else base / f"{dominio}.sesion.json", args.empresa or dominio)
+    extra = {}
+    if args.sin_ia:
+        from auditoria.entrevista.sin_ia import AVISO_SIN_IA, ModeloSinIA
+
+        modelo, extra["aviso"] = ModeloSinIA(), AVISO_SIN_IA
+    else:
+        from auditoria.entrevista.modelo import ModeloClaude
+
+        modelo = ModeloClaude(modelo=args.modelo)
+    areas = args.areas.split(",") if args.areas else None
+    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(sesion, areas)
+
+    print("\n3/3 Informe")
+    _generar_informe(catalogo, [escaneo, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md")
     return 0
 
 
@@ -169,8 +226,19 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--sesion", help="Fichero de la entrevista")
     i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
     i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
-    i.add_argument("--salida", default="informes/informe.md", help="Fichero Markdown de salida")
+    i.add_argument("--salida", default="informes/informe.md", help="Fichero de salida (se crean .md y .html)")
     i.set_defaults(func=_cmd_informe)
+    g = sub.add_parser("diagnosticar", help="Diagnóstico completo: escaneo, entrevista e informe")
+    g.add_argument("dominio")
+    g.add_argument("--empresa", help="Nombre de la empresa")
+    g.add_argument("--sesion", help="Fichero de la entrevista (por defecto, en la carpeta de informes)")
+    g.add_argument("--carpeta", default="informes", help="Carpeta donde se guardan escaneo, sesión e informe")
+    g.add_argument("--areas", help="Limitar la entrevista a estas áreas, separadas por comas")
+    g.add_argument("--sin-ia", action="store_true", help="Entrevista sin IA ni créditos")
+    g.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
+    g.add_argument("--sin-web", action="store_true", help="No visitar la web del dominio")
+    g.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
+    g.set_defaults(func=_cmd_diagnosticar)
     args = parser.parse_args(argv)
     return args.func(args)
 
