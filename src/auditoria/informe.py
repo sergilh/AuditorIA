@@ -1,0 +1,288 @@
+"""Informe del diagnóstico en Markdown: resumen ejecutivo, riesgos, plan 30/90/180, cumplimiento y anexo técnico.
+
+Es un borrador para que lo revise y firme un consultor; no se entrega sin esa revisión.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+from auditoria import __version__
+from auditoria.modelos import Control, Estado, Hallazgo, Respaldo, Severidad
+from auditoria.riesgos import Accion, Riesgo
+
+NOMBRE_AREA = {
+    "mfa": "Autenticación multifactor", "copias": "Copias de seguridad", "contrasenas": "Contraseñas y cuentas",
+    "parches": "Actualizaciones", "correo": "Correo electrónico", "dns": "Dominio y DNS", "web": "Web",
+    "exposicion": "Exposición en internet",
+}
+ORDEN_AREAS = ["mfa", "copias", "contrasenas", "parches", "correo", "dns", "web", "exposicion"]
+
+NIS2_LETRAS = {
+    "a": "Políticas de análisis de riesgos y de seguridad de los sistemas",
+    "b": "Gestión de incidentes",
+    "c": "Continuidad, copias de seguridad y recuperación",
+    "d": "Seguridad de la cadena de suministro",
+    "e": "Seguridad en adquisición, desarrollo y mantenimiento; vulnerabilidades",
+    "f": "Evaluación de la eficacia de las medidas",
+    "g": "Ciberhigiene y formación",
+    "h": "Criptografía y cifrado",
+    "i": "Seguridad de RR. HH., control de acceso y gestión de activos",
+    "j": "Autenticación multifactor y comunicaciones seguras",
+}
+FUNCIONES_CSF = {"GV": "Gobernar", "ID": "Identificar", "PR": "Proteger", "DE": "Detectar", "RS": "Responder",
+                 "RC": "Recuperar"}
+
+_PESO = {Severidad.CRITICA: 4, Severidad.ALTA: 3, Severidad.MEDIA: 2, Severidad.BAJA: 1}
+_PUNTOS = {Estado.CUMPLE: 1.0, Estado.PARCIAL: 0.5, Estado.NO_CUMPLE: 0.0}
+_TEXTO_ESTADO = {Estado.CUMPLE: "Cumple", Estado.PARCIAL: "Parcial", Estado.NO_CUMPLE: "No cumple",
+                 Estado.NO_APLICA: "No aplica", Estado.NO_EVALUADO: "Sin evaluar"}
+_ICONO = {Estado.CUMPLE: "🟢", Estado.PARCIAL: "🟡", Estado.NO_CUMPLE: "🔴", Estado.NO_APLICA: "⚪",
+          Estado.NO_EVALUADO: "❔"}
+_ICONO_NIVEL = {"crítico": "🔴", "alto": "🟠", "medio": "🟡", "bajo": "🟢"}
+_RESPONSABLE = {"empresa": "Empresa", "proveedor_it": "Proveedor informático", "consultor": "Consultor"}
+
+
+def combinar_hallazgos(catalogo: dict[str, Control], *fuentes: list[Hallazgo]) -> dict[str, Hallazgo]:
+    """Une escaneo y entrevista. Si un control aparece dos veces gana el verificado; si no, el último."""
+    combinados: dict[str, Hallazgo] = {}
+    for fuente in fuentes:
+        for h in fuente:
+            if h.control_id not in catalogo:
+                raise ValueError(f"Hallazgo de un control que no está en el catálogo: {h.control_id}")
+            previo = combinados.get(h.control_id)
+            if previo and previo.respaldo == Respaldo.VERIFICADO and h.respaldo != Respaldo.VERIFICADO:
+                continue
+            if previo and previo.estado != Estado.NO_EVALUADO and h.estado == Estado.NO_EVALUADO:
+                continue
+            combinados[h.control_id] = h
+    return combinados
+
+
+def puntuacion(controles: list[Control], hallazgos: dict[str, Hallazgo]) -> tuple[int | None, int, int]:
+    """Puntuación 0-100 ponderada por severidad, controles evaluados y controles aplicables."""
+    total = logrado = 0.0
+    evaluados = aplicables = 0
+    for c in controles:
+        h = hallazgos.get(c.id)
+        estado = h.estado if h else Estado.NO_EVALUADO
+        if estado == Estado.NO_APLICA:
+            continue
+        aplicables += 1
+        if estado == Estado.NO_EVALUADO:
+            continue
+        evaluados += 1
+        peso = _PESO[c.severidad_si_falla]
+        total += peso
+        logrado += peso * _PUNTOS[estado]
+    return (round(100 * logrado / total) if total else None), evaluados, aplicables
+
+
+def _nota(p: int | None) -> str:
+    if p is None:
+        return "sin datos"
+    if p >= 80:
+        return "buena"
+    if p >= 60:
+        return "mejorable"
+    if p >= 40:
+        return "deficiente"
+    return "muy deficiente"
+
+
+def _celda(texto: str) -> str:
+    return texto.replace("|", "\\|").replace("\n", " ")
+
+
+@dataclass
+class DatosInforme:
+    empresa: str
+    dominio: str | None
+    catalogo: dict[str, Control]
+    hallazgos: dict[str, Hallazgo]
+    riesgos: list[Riesgo]
+    acciones: list[Accion]
+    fecha: date | None = None
+
+
+def generar_informe(d: DatosInforme) -> str:
+    fecha = (d.fecha or date.today()).strftime("%d/%m/%Y")
+    controles = sorted(d.catalogo.values(), key=lambda c: (ORDEN_AREAS.index(c.area) if c.area in ORDEN_AREAS
+                                                           else len(ORDEN_AREAS), c.id))
+    estado = {c.id: (d.hallazgos[c.id].estado if c.id in d.hallazgos else Estado.NO_EVALUADO) for c in controles}
+    p, evaluados, aplicables = puntuacion(controles, d.hallazgos)
+    s: list[str] = []
+    w = s.append
+
+    w(f"# Diagnóstico inicial de ciberseguridad: {d.empresa}")
+    w("")
+    w(f"**Fecha:** {fecha}  ")
+    if d.dominio:
+        w(f"**Dominio analizado:** {d.dominio}  ")
+    w(f"**Versión de AuditorIA:** {__version__}  ")
+    w("**Estado:** BORRADOR pendiente de revisión y firma por un consultor.")
+    w("")
+
+    # 1. Resumen ejecutivo
+    w("## 1. Resumen ejecutivo")
+    w("")
+    cuenta = {e: sum(1 for x in estado.values() if x == e) for e in Estado}
+    w(f"Nivel general de protección: **{f'{p}/100' if p is not None else '—'} ({_nota(p)})**, "
+      f"calculado sobre {evaluados} de {aplicables} controles aplicables "
+      f"({cuenta[Estado.CUMPLE]} cumplen, {cuenta[Estado.PARCIAL]} parcialmente, "
+      f"{cuenta[Estado.NO_CUMPLE]} no cumplen, {cuenta[Estado.NO_EVALUADO]} sin evaluar).")
+    w("")
+    if aplicables and evaluados < aplicables:
+        w(f"> Quedan {aplicables - evaluados} controles sin evaluar. En el análisis de riesgos cuentan como "
+          "no protegidos hasta que se comprueben.")
+        w("")
+    principales = [r for r in d.riesgos if r.nivel >= 10][:3] or d.riesgos[:3]
+    if principales:
+        w("**Riesgos principales:**")
+        w("")
+        for r in principales:
+            w(f"- {_ICONO_NIVEL[r.nivel_texto]} **{r.escenario.nombre}**: riesgo {r.nivel_texto} ({r.nivel}/25).")
+        w("")
+    urgentes = [a for a in d.acciones if a.plazo_dias == 30][:5]
+    if urgentes:
+        w("**Lo más urgente (próximos 30 días):**")
+        w("")
+        for a in urgentes:
+            w(f"- {a.descripcion} ({a.control_id})")
+        w("")
+
+    # 2. Estado por área
+    w("## 2. Estado por área")
+    w("")
+    w("| Área | Nivel | Cumple | Parcial | No cumple | Sin evaluar | Verificados |")
+    w("|---|---|---|---|---|---|---|")
+    for area in [a for a in ORDEN_AREAS if any(c.area == a for c in controles)] + \
+            sorted({c.area for c in controles} - set(ORDEN_AREAS)):
+        del_area = [c for c in controles if c.area == area]
+        pa, _, _ = puntuacion(del_area, d.hallazgos)
+        n = {e: sum(1 for c in del_area if estado[c.id] == e) for e in Estado}
+        verif = sum(1 for c in del_area if c.id in d.hallazgos and d.hallazgos[c.id].respaldo == Respaldo.VERIFICADO
+                    and estado[c.id] != Estado.NO_EVALUADO)
+        w(f"| {NOMBRE_AREA.get(area, area)} | {f'{pa}/100' if pa is not None else '—'} | {n[Estado.CUMPLE]} | "
+          f"{n[Estado.PARCIAL]} | {n[Estado.NO_CUMPLE]} | {n[Estado.NO_EVALUADO]} | {verif} |")
+    w("")
+    w("*Verificados*: comprobados técnicamente o con una prueba. El resto se basa en lo que declaró la empresa.")
+    w("")
+
+    # 3. Riesgos
+    w("## 3. Análisis de riesgos")
+    w("")
+    w("Método MAGERIT simplificado: probabilidad (1-5) × impacto (1-5). La probabilidad parte de la habitual "
+      "en pymes y baja según la eficacia de las salvaguardas evaluadas.")
+    w("")
+    w("| Riesgo | Probabilidad | Impacto | Nivel | Justificación |")
+    w("|---|---|---|---|---|")
+    for r in d.riesgos:
+        w(f"| **{r.escenario.nombre}**<br>{_celda(r.escenario.descripcion)} | {r.probabilidad} | {r.impacto} | "
+          f"{_ICONO_NIVEL[r.nivel_texto]} {r.nivel} ({r.nivel_texto}) | {_celda(r.justificacion)} |")
+    w("")
+
+    # 4. Plan de acción
+    w("## 4. Plan de acción")
+    w("")
+    if not d.acciones:
+        w("No hay acciones pendientes con los datos disponibles.")
+        w("")
+    for plazo in (30, 90, 180):
+        del_plazo = [a for a in d.acciones if a.plazo_dias == plazo]
+        if not del_plazo:
+            continue
+        w(f"### En {plazo} días")
+        w("")
+        w("| Control | Acción | Responsable | Motivo | Reduce |")
+        w("|---|---|---|---|---|")
+        for a in del_plazo:
+            w(f"| {a.control_id} | {_celda(a.descripcion)} | {_RESPONSABLE[a.responsable]} | {_celda(a.motivo)} | "
+              f"{', '.join(a.riesgos) or '—'} |")
+        w("")
+
+    # 5. Cumplimiento
+    w("## 5. Mapa de cumplimiento")
+    w("")
+    w("Correspondencia orientativa entre los controles evaluados y las normas. No sustituye una auditoría de "
+      "certificación ni un análisis jurídico.")
+    w("")
+    w("### NIS2, artículo 21.2")
+    w("")
+    w("| Letra | Medida | Controles | Situación |")
+    w("|---|---|---|---|")
+    for letra, texto in NIS2_LETRAS.items():
+        ids = [c.id for c in controles if f"21.2.{letra}" in c.referencias.nis2]
+        w(f"| {letra}) | {texto} | {', '.join(ids) or '—'} | {_situacion(ids, estado, d.catalogo)} |")
+    w("")
+    w("### NIST CSF 2.0 por función")
+    w("")
+    w("| Función | Controles | Situación |")
+    w("|---|---|---|")
+    for clave, nombre in FUNCIONES_CSF.items():
+        ids = [c.id for c in controles if any(x.startswith(clave + ".") for x in c.referencias.nist_csf)]
+        w(f"| {nombre} ({clave}) | {', '.join(ids) or '—'} | {_situacion(ids, estado, d.catalogo)} |")
+    w("")
+    w("### Otras normas")
+    w("")
+    for etiqueta, attr in (("RGPD art. 32", "rgpd"), ("ENS (RD 311/2022)", "ens"),
+                           ("ISO/IEC 27001:2022 anexo A", "iso27001"), ("CIS Controls v8.1", "cis")):
+        ids = [c.id for c in controles if getattr(c.referencias, attr)]
+        w(f"- **{etiqueta}:** {len(ids)} controles relacionados; {_situacion(ids, estado, d.catalogo).lower()}.")
+    w("")
+
+    # 6. Anexo técnico
+    w("## 6. Anexo técnico")
+    w("")
+    for c in controles:
+        h = d.hallazgos.get(c.id)
+        e = estado[c.id]
+        w(f"### {_ICONO[e]} {c.id} · {c.titulo}")
+        w("")
+        respaldo = ("verificado" if h and h.respaldo == Respaldo.VERIFICADO else "declarado") if h else "—"
+        linea = f"**Estado:** {_TEXTO_ESTADO[e]}"
+        if h and e in (Estado.NO_CUMPLE, Estado.PARCIAL):
+            linea += f" · **Severidad:** {h.severidad.value}"
+        w(linea + f" · **Respaldo:** {respaldo}{' · Control crítico' if c.critico else ''}  ")
+        w(f"**Resultado:** {h.resumen if h else 'No evaluado en este diagnóstico.'}")
+        for det in (h.detalles if h else [])[:10]:
+            w(f"- {det}")
+        if e in (Estado.NO_CUMPLE, Estado.PARCIAL, Estado.NO_EVALUADO):
+            w(f"\n**Recomendación:** {c.recomendacion}")
+        refs = c.referencias
+        partes = [f"{n} {', '.join(v)}" for n, v in (("CIS", refs.cis), ("NIST CSF", refs.nist_csf),
+                                                     ("NIS2", refs.nis2), ("RGPD", refs.rgpd), ("ENS", refs.ens),
+                                                     ("ISO 27001", refs.iso27001)) if v]
+        w(f"\n*Referencias: {' · '.join(partes)}*")
+        w("")
+
+    # 7. Metodología
+    w("## 7. Metodología y limitaciones")
+    w("")
+    w("- Catálogo basado en CIS Controls v8.1 (grupo IG1), estructurado según NIST CSF 2.0, con "
+      "correspondencias a NIS2, RGPD, ENS e ISO/IEC 27001:2022.")
+    w("- El análisis externo es pasivo: solo consulta información pública (DNS, web, registros de "
+      "certificados). No se han hecho pruebas de intrusión.")
+    w("- Lo *declarado* se basa en la entrevista y no se ha comprobado. Un control crítico solo declarado no "
+      "se da por cumplido.")
+    w("- La entrevista la conduce un asistente de inteligencia artificial y este informe lo genera un "
+      "programa; un consultor humano lo revisa antes de entregarlo.")
+    w("- El resultado refleja la situación en la fecha indicada.")
+    w("")
+    return "\n".join(s)
+
+
+def _situacion(ids: list[str], estado: dict[str, Estado], catalogo: dict[str, Control]) -> str:
+    if not ids:
+        return "No cubierto por este diagnóstico"
+    aplicables = [i for i in ids if estado[i] != Estado.NO_APLICA]
+    evaluados = [i for i in aplicables if estado[i] != Estado.NO_EVALUADO]
+    if not evaluados:
+        return "Sin evaluar"
+    malos = [i for i in evaluados if estado[i] == Estado.NO_CUMPLE]
+    parciales = [i for i in evaluados if estado[i] == Estado.PARCIAL]
+    texto = "Cubierto" if not malos and not parciales else ("Con carencias" if malos else "Parcial")
+    if len(evaluados) < len(aplicables):
+        texto += f" ({len(aplicables) - len(evaluados)} sin evaluar)"
+    return texto

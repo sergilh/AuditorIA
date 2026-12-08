@@ -46,6 +46,17 @@ auditoria entrevistar --sesion sesiones/prueba.sesion.json --areas mfa --sin-ia 
 
 Si se vuelve a lanzar con el mismo fichero de sesión, retoma donde se quedó. Las sesiones contienen datos del cliente: la carpeta `sesiones/` está excluida de git.
 
+### Riesgos e informe
+
+```bash
+auditoria escanear empresa.es --salida informes/empresa.escaneo.json
+auditoria informe --escaneo informes/empresa.escaneo.json --sesion sesiones/pyme-x.sesion.json --salida informes/pyme-x.md
+```
+
+Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los ocho escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25), propone el plan a 30, 90 y 180 días y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
+
+Reglas del cálculo: un control sin evaluar cuenta como no protegido; un «cumple» solo declarado protege al 75 %; los controles críticos pesan el doble.
+
 En Windows con Control de aplicaciones activo, usar `python -m pip ...`, `python -m auditoria.cli ...` y `python -m pytest`.
 
 crt.sh es un servicio público gratuito y a veces tarda o no responde; en ese caso los controles de subdominios quedan como no evaluados.

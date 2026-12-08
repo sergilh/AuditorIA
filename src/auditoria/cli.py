@@ -1,4 +1,4 @@
-"""Línea de comandos: `auditoria catalogo` y `auditoria escanear <dominio>`."""
+"""Línea de comandos: catalogo, escanear, entrevistar e informe."""
 
 from __future__ import annotations
 
@@ -45,8 +45,16 @@ def _cmd_escanear(args) -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
+    datos = json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2)
+    if args.salida:
+        from pathlib import Path
+
+        ruta = Path(args.salida)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(datos, encoding="utf-8")
+        print(f"Resultado guardado en {ruta}")
     if args.json:
-        print(json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2))
+        print(datos)
         return 0
     for h in hallazgos:
         control = catalogo[h.control_id]
@@ -88,6 +96,55 @@ def _cmd_entrevistar(args) -> int:
     return 0
 
 
+def _leer_json(ruta) -> object:
+    """Lee JSON en UTF-8 o UTF-16 (PowerShell guarda en UTF-16 al redirigir con >)."""
+    crudo = ruta.read_bytes()
+    if crudo[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return json.loads(crudo.decode("utf-16"))
+    return json.loads(crudo.decode("utf-8-sig"))
+
+
+def _cmd_informe(args) -> int:
+    from pathlib import Path
+
+    from auditoria.informe import DatosInforme, combinar_hallazgos, generar_informe
+    from auditoria.modelos import Hallazgo
+    from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
+
+    if not args.escaneo and not args.sesion:
+        print("Indica al menos --escaneo o --sesion.", file=sys.stderr)
+        return 2
+    catalogo = cargar_catalogo()
+    fuentes, empresa, dominio = [], args.empresa, args.dominio
+    try:
+        if args.escaneo:
+            datos = _leer_json(Path(args.escaneo))
+            escaneo = [Hallazgo.model_validate(h) for h in datos]
+            fuentes.append(escaneo)
+            dominio = dominio or next((h.evidencia.get("dominio") for h in escaneo if h.evidencia.get("dominio")), None)
+        if args.sesion:
+            sesion = _leer_json(Path(args.sesion))
+            fuentes.append([Hallazgo.model_validate(c["hallazgo"]) for c in sesion["controles"].values()])
+            empresa = empresa or sesion.get("empresa")
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"No se pudo leer la entrada: {exc}", file=sys.stderr)
+        return 2
+    hallazgos = combinar_hallazgos(catalogo, *fuentes)
+    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    texto = generar_informe(DatosInforme(empresa or dominio or "Empresa", dominio, catalogo, hallazgos,
+                                         riesgos, acciones))
+    salida = Path(args.salida)
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    salida.write_text(texto, encoding="utf-8")
+    print(f"Informe guardado en {salida}")
+    for r in riesgos[:3]:
+        print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
+    print(f"  Acciones: {sum(a.plazo_dias == 30 for a in acciones)} a 30 días, "
+          f"{sum(a.plazo_dias == 90 for a in acciones)} a 90, {sum(a.plazo_dias == 180 for a in acciones)} a 180")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="auditoria", description="Diagnóstico de ciberseguridad para pymes")
     sub = parser.add_subparsers(dest="orden", required=True)
@@ -97,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="Salida en JSON")
     p.add_argument("--sin-web", action="store_true", help="No visitar la web del dominio")
     p.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
+    p.add_argument("--salida", help="Guardar también el resultado en este fichero JSON (para el informe)")
     p.set_defaults(func=_cmd_escanear)
     e = sub.add_parser("entrevistar", help="Entrevista guiada por IA sobre los controles no visibles desde fuera")
     e.add_argument("--sesion", required=True, help="Fichero JSON donde se guarda (y desde el que se retoma) la entrevista")
@@ -106,6 +164,13 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--sin-ia", action="store_true",
                    help="Sin IA ni créditos: preguntas del catálogo y elección del criterio por número")
     e.set_defaults(func=_cmd_entrevistar)
+    i = sub.add_parser("informe", help="Riesgos, plan de acción e informe a partir del escaneo y la entrevista")
+    i.add_argument("--escaneo", help="JSON guardado con: escanear DOMINIO --salida RUTA")
+    i.add_argument("--sesion", help="Fichero de la entrevista")
+    i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
+    i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
+    i.add_argument("--salida", default="informes/informe.md", help="Fichero Markdown de salida")
+    i.set_defaults(func=_cmd_informe)
     args = parser.parse_args(argv)
     return args.func(args)
 
