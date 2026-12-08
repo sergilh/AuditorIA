@@ -256,3 +256,18 @@ def test_wifi_abierta_no_cumple(catalogo):
     eqs[0]["wifi"]["seguridad_conectada"] = "wpa"
     assert wifi_protegida(eqs, None).estado == Estado.PARCIAL
     assert wifi_protegida([{"nombre": "PC3", "wifi": {"adaptador": False}}], None) is None
+
+
+@pytest.mark.parametrize("script", ["recolector.ps1", "sonda.ps1"])
+def test_powershell_no_pisa_sus_parametros(script):
+    """PowerShell no distingue mayúsculas: `$red = ...` cambiaba el parámetro -Red y la red no se revisaba."""
+    import re
+    from pathlib import Path
+
+    texto = (Path(__file__).parents[1] / "recolector" / "windows" / script).read_text(encoding="utf-8-sig")
+    bloque = re.search(r"param\s*\((.*?)\n\)", texto, re.S | re.I).group(1)
+    parametros = {p.lower() for p in re.findall(r"\$(\w+)", bloque)}
+    cuerpo = texto[texto.index(bloque) + len(bloque):]
+    asignados = {v.lower() for v in re.findall(r"^\s*\$(\w+)\s*=", cuerpo, re.M)}
+    pisados = parametros & asignados - {"credencial"}  # la sonda pide la credencial si no se pasó: es a propósito
+    assert not pisados, f"Variables que pisan parámetros: {pisados}"

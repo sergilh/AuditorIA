@@ -21,8 +21,8 @@ jobs:
       # Windows PowerShell 5.1, la que tienen los equipos de los clientes. Sin -Red: no se escanea la red de GitHub.
       - name: Recolector (Windows PowerShell 5.1)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Red -Salida salida
-      - run: python scripts/validar_recolector.py salida --red
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Salida salida
+      - run: python scripts/validar_recolector.py salida
       # La sonda lee "otro" equipo a distancia: aquí el mismo runner por su nombre (WMI + Admin$), con la sesión actual.
       - name: Recursos compartidos del runner
         shell: powershell
