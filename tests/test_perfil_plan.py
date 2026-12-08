@@ -99,3 +99,16 @@ def test_salir_en_el_alta_cancela_sin_guardar(monkeypatch, tmp_path):
     monkeypatch.setattr("builtins.input", lambda _: next(respuestas))
     assert cli.main(["alta", "--sesion", str(tmp_path / "s.json"), "--empresa", "P"]) == 1
     assert not (tmp_path / "s.json").exists()
+
+
+def test_plan_con_controles_que_no_aplican(catalogo):
+    from auditoria.modelos import Estado, Hallazgo, Respaldo
+    from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
+
+    hallazgos = {"MFA-03": Hallazgo(control_id="MFA-03", estado=Estado.NO_APLICA, respaldo=Respaldo.DECLARADO,
+                                    severidad="baja", resumen="Sin acceso remoto"),
+                 "COP-03": Hallazgo(control_id="COP-03", estado=Estado.NO_CUMPLE, respaldo=Respaldo.DECLARADO,
+                                    severidad="alta", resumen="Nunca")}
+    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    assert [a.control_id for a in acciones if a.control_id in hallazgos] == ["COP-03"]

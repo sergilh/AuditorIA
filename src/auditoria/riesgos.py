@@ -17,7 +17,9 @@ from auditoria.perfil import Perfil
 RUTA_ESCENARIOS = Path(__file__).resolve().parents[2] / "riesgos" / "escenarios.yaml"
 
 # Cuánto mitiga cada control según su estado. No evaluado cuenta como no mitigado (criterio prudente).
-_MITIGACION = {Estado.CUMPLE: 1.0, Estado.PARCIAL: 0.5, Estado.NO_CUMPLE: 0.0, Estado.NO_EVALUADO: 0.0}
+# "No aplica" cuenta como protegido: el riesgo que cubre ese control no existe en la empresa.
+_MITIGACION = {Estado.CUMPLE: 1.0, Estado.PARCIAL: 0.5, Estado.NO_CUMPLE: 0.0, Estado.NO_EVALUADO: 0.0,
+               Estado.NO_APLICA: 1.0}
 _MITIGACION_DECLARADA = 0.75  # un "cumple" solo declarado no vale lo mismo que uno verificado
 
 
