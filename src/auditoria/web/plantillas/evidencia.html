@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}{{ ev.id }} · AuditorIA{% endblock %}
+{% block contenido %}
+<p><a href="/clientes/{{ dominio }}#tecnica">Volver al cliente</a> · <a href="/clientes/{{ dominio }}/evidencias?agente={{ ev.agente }}">Evidencias de esta área</a></p>
+<div class="tarjeta">
+<h1>{{ ev.id }}</h1>
+<p class="suave">{{ sujeto }} · {{ ev.tipo }} · fuente {{ ev.fuente }}{% if ev.control_id %} · control {{ ev.control_id }}{% endif %} · recogida {{ ev.recogida }}
+{% if recogida and recogida.demostracion %} <span class="etiqueta">demostración</span>{% endif %}</p>
+<div class="aviso">Con los nombres reales: así solo la ve el consultor. A la IA le llegan con seudónimos.</div>
+<pre style="white-space:pre-wrap;font-size:13px;background:#f5f7fa;padding:12px;border-radius:6px">{{ datos }}</pre>
+</div>
+{% if citado %}<div class="tarjeta"><h2>Hallazgos que la citan</h2><ul>
+{% for h in citado %}<li><a href="/clientes/{{ dominio }}#{{ h.control_id }}"><b>{{ h.control_id }}</b></a> <span class="e-{{ h.estado.value }}">{{ TEXTO_ESTADO[h.estado.value] }}</span>: {{ h.resumen }}</li>{% endfor %}
+</ul></div>{% endif %}
+{% endblock %}

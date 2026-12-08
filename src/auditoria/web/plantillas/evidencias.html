@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Evidencias · AuditorIA{% endblock %}
+{% block contenido %}
+<p><a href="/clientes/{{ dominio }}#tecnica">Volver al cliente</a></p>
+<div class="tarjeta">
+<h1>Evidencias de {{ dominio }}{% if agente %} · {{ AGENTES[agente][0] if agente in AGENTES else agente }}{% endif %}</h1>
+{% if inst %}<p class="suave">Huella de la instantánea {{ inst.huella()[:16] }} · {{ evidencias|length }} evidencias.
+Áreas:{% for a, t in AGENTES.items() %} <a href="?agente={{ a }}">{{ t[0] }}</a>{% endfor %} · <a href="?">todas</a></p>
+<table><tr><th>Evidencia</th><th>Sujeto</th><th>Tipo</th><th>Fuente</th></tr>
+{% for e in evidencias %}<tr><td><a href="/clientes/{{ dominio }}/evidencias/{{ e.id }}">{{ e.id }}</a></td><td>{{ revelar(e.sujeto) }}</td><td>{{ e.tipo }}</td><td>{{ e.fuente }}</td></tr>{% endfor %}
+</table>{% else %}<p>Aún no hay instantánea. Sube los ficheros del recolector o lanza la auditoría por áreas.</p>{% endif %}
+</div>
+{% endblock %}

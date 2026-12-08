@@ -17,11 +17,19 @@ Usa la misma carpeta `informes/` que la línea de órdenes, así que un diagnós
 - Firma: no deja firmar si quedan pruebas sin revisar o revisiones de IA sin confirmar.
 - Informe: se regenera al abrirlo; el botón «Guardar como PDF» usa la impresión del navegador.
 
+### Revisión técnica (equipos, red y agentes por área)
+
+- **Ficheros del recolector**: se suben todos a la vez (uno por equipo). Se validan antes de guardar ninguno, se copian a `informes/recolector/<dominio>/` y se comprueban los controles de equipos (antivirus, cifrado, parches...). «Equipos de demostración» carga la gestoría ficticia.
+- **Auditoría por áreas**: rehace la instantánea con todo lo recogido (escaneo, M365 y su detalle en bruto, Google, recolector) y lanza los nueve agentes. Con `web --ia` y clave de la API, con IA y el cierre (riesgos, resumen y revisión de calidad); si no, cada área se queda con las comprobaciones automáticas. Guarda `DOMINIO.agentes.json` y `DOMINIO.auditoria.json`, igual que `auditoria auditar`.
+- Tabla por área: estado, evidencias, hallazgos, riesgos y gasto. Debajo, los riesgos concretos (con sus evidencias) y la información que falta.
+- **Evidencias**: cada hallazgo enlaza las evidencias que cita. La ficha de una evidencia enseña los datos con los nombres reales (la IA los recibe con seudónimos) y los hallazgos que la citan. `/clientes/<dominio>/evidencias` las lista por área.
+
 ## Portal del cliente (`/c/<enlace>`)
 
 El enlace aparece en la ficha del cliente. El cliente:
 
 - Responde la entrevista por formulario: las preguntas de referencia y la opción que mejor le describe (sin IA, las mismas reglas que en la terminal). No se le pregunta lo que ya está verificado por escaneo o conectores.
+- Ve la «Información que nos falta» que pidió la auditoría por áreas, y la aporta desde la página de pruebas (esos puntos salen primero).
 - Sube pruebas para los controles que las admiten. La web sí guarda estos ficheros, en `informes/pruebas/<dominio>/`, porque el consultor tiene que poder abrirlos.
 
 ## Limitaciones de esta versión

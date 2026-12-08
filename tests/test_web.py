@@ -78,3 +78,53 @@ def test_subida_no_admitida(web):
     enlace = re.search(r'href="(/c/[\w-]+)"', web.get("/clientes/pyme.es").text).group(1)
     r = web.post(f"{enlace}/pruebas", data={"control": "COP-03"}, files={"fichero": ("virus.exe", b"MZ")})
     assert "Formato no admitido" in r.text
+
+
+def test_revision_tecnica_con_recolector_y_agentes(web):
+    from auditoria.recolector.importar import ficheros_demo
+
+    web.post("/clientes/pyme.es/escanear")
+    web.post("/clientes/pyme.es/demo/m365")
+    # sin nada del recolector, la auditoría por áreas funciona igual sobre lo recogido
+    ficheros = [("ficheros", (r.name, r.read_bytes(), "application/json")) for r in ficheros_demo()[:2]]
+    r = web.post("/clientes/pyme.es/recolector", files=ficheros)
+    assert r.status_code == 200 and "Equipos del recolector: 2" in r.text
+    assert "Sin evaluar" in r.text
+    r = web.post("/clientes/pyme.es/recolector/demo")
+    assert "Equipos del recolector: 5" in r.text and "demostración" in r.text
+
+    pagina = web.post("/clientes/pyme.es/auditar").text
+    assert "Comprobaciones automáticas" in pagina and "Repetir auditoría por áreas" in pagina
+    # cada hallazgo del recolector enlaza sus evidencias, y la evidencia muestra quién la cita
+    cita = re.search(r'href="/clientes/pyme.es/evidencias/(recolector/[^"]+)"', pagina).group(1)
+    evidencia = web.get(f"/clientes/pyme.es/evidencias/{cita}").text
+    assert "Hallazgos que la citan" in evidencia and "nombres reales" in evidencia
+    assert "m365/" in web.get("/clientes/pyme.es/evidencias").text
+    assert web.get("/clientes/pyme.es/evidencias/no/existe").status_code == 404
+    informe = web.get("/clientes/pyme.es/informe").text
+    assert "Recolector" in informe or "recolector" in informe
+
+
+def test_recolector_rechaza_ficheros_ajenos(web):
+    r = web.post("/clientes/pyme.es/recolector", files=[("ficheros", ("x.json", b'{"a": 1}', "application/json"))])
+    assert r.status_code == 400 and "recolector" in r.text
+    assert "Equipos del recolector: ninguno" in web.get("/clientes/pyme.es").text
+    assert web.post("/clientes/pyme.es/auditar").status_code == 400  # aún no hay nada recogido
+
+
+def test_peticiones_en_el_portal(web, tmp_path):
+    import json
+
+    web.post("/clientes/pyme.es/recolector/demo")
+    (tmp_path / "pyme.es.agentes.json").write_text(json.dumps({
+        "dominio": "pyme.es", "fecha": "2026-12-08T10:00:00Z", "coste_dolares": 0.2, "agentes": [
+            {"agente": "copias", "modelo": "x", "estado": "ok", "pasos": 3, "coste_dolares": 0.02, "error": "",
+             "hallazgos": [], "riesgos": [{"titulo": "Copias sin probar", "descripcion": "Nadie restaura.",
+                                          "gravedad": "alta", "citas": ["recolector/x/copias"]}],
+             "peticiones": [{"control_id": "COP-03", "que_falta": "Una captura de la última restauración"}]}],
+        "cierre": None}), encoding="utf-8")
+    pagina = web.get("/clientes/pyme.es").text
+    assert "Copias sin probar" in pagina and "Una captura de la última restauración" in pagina
+    enlace = re.search(r'href="(/c/[\w-]+)"', pagina).group(1)
+    assert "Información que nos falta" in web.get(enlace).text
+    assert "Lo pide la revisión técnica" in web.get(f"{enlace}/pruebas").text
