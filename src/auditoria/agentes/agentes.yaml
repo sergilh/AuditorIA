@@ -30,3 +30,9 @@ agentes:
   copias: {}
   datos: {}
   gobierno: {}
+
+# Cierre: una llamada cada uno, sobre los hallazgos ya reunidos.
+cierre:
+  analista_riesgos: {modelo: claude-sonnet-5-5, esfuerzo: medium}
+  redactor: {modelo: claude-sonnet-5-5, esfuerzo: medium}
+  revisor: {modelo: claude-sonnet-5-5, esfuerzo: medium}

@@ -107,12 +107,19 @@ def _leer_json(ruta) -> object:
     return json.loads(crudo.decode("utf-8-sig"))
 
 
-def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, revision=None, anterior=None):
+def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, revision=None, anterior=None,
+                     agentes=None):
     """Combina hallazgos, aplica la revisión del consultor, calcula riesgos y plan, y escribe el informe.
 
     Guarda también una instantánea de los hallazgos finales (.hallazgos.json) para compararla el año siguiente.
+    Si junto al informe hay un DOMINIO.agentes.json (auditoría con agentes), se usan su resumen y sus riesgos.
     """
     from pathlib import Path
+
+    from auditoria.agentes.cierre import cargar_para_informe
+
+    if agentes is None and dominio:
+        agentes = cargar_para_informe(Path(salida).parent / f"{dominio}.agentes.json")
 
     from auditoria.html import markdown_a_html
     from auditoria.informe import DatosInforme, combinar_hallazgos, generar_informe
@@ -126,7 +133,7 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, r
     evolucion = comparar(catalogo, anterior, hallazgos) if anterior else None
     firma = firma_vigente(revision, hallazgos)
     texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones, perfil=perfil,
-                                         firma=firma, evolucion=evolucion))
+                                         firma=firma, evolucion=evolucion, agentes=agentes))
     salida = Path(salida).with_suffix(".md")
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text(texto, encoding="utf-8")
@@ -176,7 +183,12 @@ def _cmd_informe(args) -> int:
     except (OSError, ValueError, KeyError) as exc:
         print(f"No se pudo leer la entrada: {exc}", file=sys.stderr)
         return 2
-    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida, perfil, revision, anterior)
+    agentes = None
+    if args.agentes:
+        from auditoria.agentes.cierre import cargar_para_informe
+
+        agentes = cargar_para_informe(Path(str(args.agentes).replace(".auditoria.json", ".agentes.json")))
+    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida, perfil, revision, anterior, agentes)
     return 0
 
 
@@ -778,6 +790,8 @@ def _cmd_auditar(args) -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
+    if modelo is not None and not args.sin_cierre:
+        resultado.cierre = _cierre_auditoria(base, args.dominio, inst, catalogo, config, previos, resultado)
     resultado.guardar(base / f"{args.dominio}.agentes.json")
     _guardar_hallazgos(base / f"{args.dominio}.auditoria.json", resultado.hallazgos())
     print(f"\nGasto total: {resultado.coste:.3f} $ · {len(resultado.hallazgos())} hallazgos con evidencia")
@@ -794,6 +808,38 @@ def _cmd_auditar(args) -> int:
     print(f"\nGuardado en {base / (args.dominio + '.agentes.json')}. El informe los incluye con "
           f"`informe --agentes` o al relanzar diagnosticar.")
     return 0
+
+
+def _cierre_auditoria(base, dominio, inst, catalogo, config, previos, resultado, modelos=None):
+    """Analista de riesgos, redactor y revisor sobre todos los hallazgos reunidos (con la entrevista, si la hay)."""
+    from auditoria.agentes.cierre import cerrar
+    from auditoria.agentes.motor import Gasto
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.informe import combinar_hallazgos
+    from auditoria.perfil import Perfil
+    from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
+
+    fuentes, perfil = [previos, resultado.hallazgos()], None
+    ruta_sesion = base / f"{dominio}.sesion.json"
+    if ruta_sesion.exists():
+        sesion = Sesion.abrir(ruta_sesion, dominio)
+        fuentes.append(sesion.hallazgos())
+        perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
+    hallazgos = combinar_hallazgos(catalogo, *fuentes)
+    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    if modelos is None:
+        from auditoria.entrevista.modelo import ModeloClaude
+
+        modelos = {papel: ModeloClaude(modelo=c["modelo"]) for papel, c in config.cierre.items()}
+    gasto = Gasto(config.presupuesto, config.precios)
+    gasto.total = resultado.coste
+    print("\nCierre: analista de riesgos, redactor y revisor de calidad...")
+    cierre = cerrar(inst, catalogo, hallazgos, riesgos, acciones, resultado.riesgos(), modelos, config.cierre, gasto)
+    resultado.coste += cierre.coste
+    print(f"  {cierre.estado} · {len(cierre.riesgos_extra)} riesgos propios de la empresa · {cierre.coste:.3f} $"
+          f"{' · ' + cierre.error if cierre.error else ''}")
+    return cierre
 
 
 def _titulo_agente(nombre):
@@ -940,6 +986,8 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("--presupuesto", type=float, help="Gasto máximo en dólares (por defecto, el de agentes.yaml)")
     au.add_argument("--config", help="Fichero de configuración de agentes (copia de agentes.yaml)")
     au.add_argument("--rehacer", action="store_true", help="Rehacer la instantánea antes de auditar")
+    au.add_argument("--sin-cierre", action="store_true",
+                    help="Sin analista de riesgos, redactor ni revisor (solo los agentes de área)")
     au.set_defaults(func=_cmd_auditar)
     args = parser.parse_args(argv)
     from auditoria.perfil import AltaCancelada

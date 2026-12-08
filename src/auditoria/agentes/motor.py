@@ -41,6 +41,7 @@ class Config:
     presupuesto: float
     paralelo: int
     agentes: dict[str, ConfigAgente]
+    cierre: dict[str, dict] = field(default_factory=dict)
 
     @classmethod
     def cargar(cls, ruta: Path | None = None) -> Config:
@@ -54,7 +55,13 @@ class Config:
         for a in agentes.values():
             if a.modelo not in precios:
                 raise ValueError(f"Falta el precio del modelo {a.modelo} en la configuración de agentes.")
-        return cls(precios, float(datos.get("presupuesto_dolares", 3.0)), int(datos.get("paralelo", 4)), agentes)
+        cierre = {k: {"modelo": "claude-sonnet-5-5", "esfuerzo": "medium", **(v or {})}
+                  for k, v in (datos.get("cierre") or {}).items()}
+        for c in cierre.values():
+            if c["modelo"] not in precios:
+                raise ValueError(f"Falta el precio del modelo {c['modelo']} en la configuración de agentes.")
+        return cls(precios, float(datos.get("presupuesto_dolares", 3.0)), int(datos.get("paralelo", 4)), agentes,
+                   cierre)
 
 
 class Gasto:
