@@ -26,8 +26,8 @@ def escenarios(catalogo):
 
 
 def test_escenarios_validos(escenarios):
-    assert len(escenarios) == 13
-    assert len({e.id for e in escenarios}) == 13
+    assert len(escenarios) == 20
+    assert len({e.id for e in escenarios}) == 20
 
 
 def test_escenario_con_control_desconocido(catalogo, tmp_path):

@@ -106,7 +106,7 @@ auditoria escanear empresa.es --salida informes/empresa.escaneo.json
 auditoria informe --escaneo informes/empresa.escaneo.json --sesion sesiones/pyme-x.sesion.json --salida informes/pyme-x.md
 ```
 
-Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los 13 escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25, ajustado por el perfil del cliente), propone el plan a 30, 90 y 180 días con esfuerzo y coste orientativo (primero lo que más riesgo quita con menos esfuerzo) y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
+Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los 20 escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25, ajustado por el perfil del cliente), propone el plan a 30, 90 y 180 días con esfuerzo y coste orientativo (primero lo que más riesgo quita con menos esfuerzo) y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
 
 Puntuación por área y por función de NIST CSF: cumple 2 puntos, parcial 1, no cumple 0, los controles críticos pesan ×3; semáforo verde ≥ 80 %, ámbar ≥ 50 %, rojo < 50 %. No hay nota global a propósito.
 
