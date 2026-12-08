@@ -18,6 +18,36 @@ powershell -ExecutionPolicy Bypass -File .\recolector.ps1
 
 Lo que lee: versión y parches, antivirus (Defender u otro), cortafuegos, BitLocker, administradores locales, bloqueo de sesión, macros de Office, USB y reproducción automática, escritorio remoto y SMBv1, software instalado y copias de seguridad.
 
+## Sonda: toda la oficina desde un solo equipo (Windows)
+
+Para no pasar por cada ordenador. Por asistencia remota (el cliente solo pulsa «Permitir» en Asistencia rápida), copia **`sonda.ps1` y `recolector.ps1` juntos** a un equipo fijo de la oficina, mejor el servidor, y en PowerShell como administrador:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\sonda.ps1
+```
+
+Pide una cuenta de administrador (del dominio, o local si todos los equipos comparten la misma) y hace, sin más intervención:
+
+1. Revisa ese equipo, la red local (`-Red`) y el Directorio Activo si lo hay.
+2. Reúne los ordenadores: los del Directorio Activo, los vistos en la red con puertos de Windows (135 o 3389) y los que pases con `-Equipos PC-01,PC-02`.
+3. **Comprobación previa** de cada uno: responde, puertos 135/445, WMI y recurso `Admin$`.
+4. En los accesibles copia el recolector a `C:\Windows\Temp\auditoria-sonda`, lo ejecuta por WMI, se trae el resultado y **borra lo copiado**. Es el mismo método que usan herramientas como Network Detective.
+5. Deja un **`.zip`** para subir al panel (o `auditoria recolector empresa.es fichero.zip`) y **lista los equipos que no ha podido leer y por qué**. En esos, pasa el recolector a mano en la misma sesión; si no, cuentan como «sin revisar» en el control RED-09.
+
+Requisitos en los demás equipos (los habituales en un dominio; en un grupo de trabajo casi nunca se cumplen): encendidos, en la misma red, con «Instrumental de administración de Windows (WMI)» y «Compartir archivos e impresoras» permitidos en el cortafuegos, y la cuenta como administradora. Opciones: `-SinRed`, `-SinCredencial` (usa la sesión actual), `-EsperaSegundos` (por defecto 300 por equipo).
+
+La autorización firmada debe cubrir la revisión interna de la red y la ejecución temporal del recolector en los equipos.
+
+## Vulnerabilidades de router, NAS, cámaras e impresoras
+
+Con `-Red` (o la sonda), el recolector guarda además lo que cada dispositivo **muestra de sí mismo** al conectarse: la cabecera `Server` y el título de su web, el certificado HTTPS, el saludo de SSH y FTP y el servidor RTSP de las cámaras. No envía contraseñas ni intenta nada más.
+
+Al incorporar los ficheros (`auditoria recolector` o el panel), AuditorIA deduce marca, tipo y versión (TP-Link, Synology, Hikvision, HP...; OpenSSH, Dropbear, lighttpd, nginx, Apache, Boa, vsftpd...) y las cruza con la base pública de vulnerabilidades del **NIST (NVD)** y el catálogo de vulnerabilidades **explotadas de CISA (KEV)**. El resultado (`vulnerabilidades-red.json`, junto a los ficheros del recolector) verifica el control **RED-11**; los dispositivos que no muestran versión salen con la recomendación de revisar firmware y contraseña de fábrica.
+
+- Sin clave, NIST limita a una consulta cada 6 segundos; con una clave gratuita (`AUDITORIA_NVD_CLAVE`, se pide en nvd.nist.gov) va diez veces más rápido. Las respuestas se guardan 7 días en `informes/cache/`.
+- `--sin-vulnerabilidades` lo omite. La demostración usa datos de ejemplo sin conexión.
+- Es una detección por versión, como la de cualquier escáner de vulnerabilidades: puede haber falsos positivos (parches aplicados sin cambiar la versión) que el consultor confirma.
+
 ## Mac
 
 Copia `recolector/macos/recolector.sh` y, en Terminal:
@@ -34,6 +64,7 @@ Lo que lee: versión de macOS, FileVault, Gatekeeper, SIP, XProtect, cortafuegos
 
 ```powershell
 python -m auditoria.cli recolector empresa.es C:\ruta\a\los\ficheros
+python -m auditoria.cli recolector empresa.es C:\auditoria\sonda-SERVIDOR-20261208-1200.zip
 ```
 
 Valida los ficheros, los guarda en `informes/recolector/empresa.es/`, rehace la instantánea de evidencias y comprueba hasta 29 controles:

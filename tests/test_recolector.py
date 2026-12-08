@@ -109,7 +109,7 @@ def test_cli_recolector_ficheros_reales(tmp_path):
     origen.mkdir()
     (origen / "auditoria-mac.json").write_text(json.dumps(_demo("macbook")), encoding="utf-8")
     carpeta = tmp_path / "informes"
-    assert main(["recolector", "cliente.es", str(origen), "--carpeta", str(carpeta)]) == 0
+    assert main(["recolector", "cliente.es", str(origen), "--carpeta", str(carpeta), "--sin-vulnerabilidades"]) == 0
     inst = Instantanea.cargar(carpeta / "cliente.es.instantanea.json")
     assert not inst.recogidas[0].demostracion and len(equipos_de(inst)) == 1
     malo = tmp_path / "malo.json"
@@ -157,3 +157,62 @@ def test_software_sin_soporte_y_acceso_remoto():
     r = acceso_remoto(eqs, None)
     assert r.estado == Estado.NO_CUMPLE and r.evidencia["marcas"] == ["AnyDesk", "TeamViewer"]
     assert acceso_remoto([{"nombre": "PC2", "software": [{"nombre": "Chrome"}]}], None).estado == Estado.CUMPLE
+
+
+def _zip_sonda(tmp_path, objetivos, ficheros=None, extra=None):
+    import zipfile
+
+    ruta = tmp_path / "sonda-SERVIDOR-20261208-1200.zip"
+    manifiesto = {"formato": "auditoria-sonda", "version": 1, "recogido": "2026-12-08T12:00:00Z",
+                  "equipo_sonda": "SERVIDOR", "credencial": "dominio", "red_revisada": True, "objetivos": objetivos}
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr("sonda.json", json.dumps(manifiesto))
+        for f in ficheros if ficheros is not None else ficheros_demo():
+            z.write(f, f.name)
+        for nombre, contenido in (extra or {}).items():
+            z.writestr(nombre, contenido)
+    return ruta
+
+
+OBJETIVOS = [
+    {"equipo": "PC-RECEPCION", "ip": "192.168.1.41", "origen": ["directorio", "red"], "estado": "leido",
+     "motivo": None, "fichero": "auditoria-pc-recepcion.json"},
+    {"equipo": "PC-ALMACEN", "ip": None, "origen": ["directorio"], "estado": "sin_respuesta",
+     "motivo": "No responde", "fichero": None},
+    {"equipo": "PORTATIL-NUEVO", "ip": "192.168.1.77", "origen": ["red"], "estado": "wmi_bloqueado",
+     "motivo": "Cortafuegos", "fichero": None},
+]
+
+
+def test_zip_de_la_sonda_y_cobertura(tmp_path, catalogo):
+    from auditoria.recolector.importar import extraer_zip
+
+    rutas = extraer_zip(_zip_sonda(tmp_path, OBJETIVOS, extra={"../../fuera.json": json.dumps(
+        {"formato": "auditoria-sonda", "version": 1, "objetivos": []})}), tmp_path / "x")
+    assert all(r.parent == tmp_path / "x" for r in rutas)  # sin rutas que salgan de la carpeta
+    inst = Instantanea(dominio="gestoria-demo.es")
+    equipos = importar(inst, rutas)
+    assert len(equipos) == 5 and inst.obtener("sonda/cobertura")
+    h = {x.control_id: x for x in evaluar_recolector(inst, catalogo)}
+    red09 = h["RED-09"]
+    assert red09.estado == Estado.PARCIAL and "PC-ALMACEN (no responde)" in red09.detalles[0]
+    assert "PORTATIL-NUEVO (WMI bloqueado)" in red09.detalles[0]
+    assert "sonda/cobertura" in red09.evidencia["citas"]
+
+
+def test_zip_no_valido(tmp_path):
+    from auditoria.recolector.importar import extraer_zip
+
+    malo = tmp_path / "malo.zip"
+    malo.write_bytes(b"no es un zip")
+    with pytest.raises(ErrorRecolector):
+        extraer_zip(malo, tmp_path / "x")
+    with pytest.raises(ErrorRecolector):
+        extraer_zip(_zip_sonda(tmp_path, OBJETIVOS, ficheros=[], extra={"otro.json": "{}"}), tmp_path / "y")
+
+
+def test_cli_recolector_con_zip(tmp_path, capsys):
+    zip_ = _zip_sonda(tmp_path, OBJETIVOS)
+    assert main(["recolector", "gestoria-demo.es", str(zip_), "--carpeta", str(tmp_path / "informes"), "--sin-vulnerabilidades"]) == 0
+    salida = capsys.readouterr().out
+    assert "RED-09" in salida and "PC-ALMACEN" in salida

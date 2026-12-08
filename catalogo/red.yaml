@@ -231,3 +231,26 @@
     nis2: ["21.2.h"]
     ens: [mp.com.2]
     iso27001: [A.8.20, A.8.24]
+
+- id: RED-11
+  area: red
+  titulo: Dispositivos de red sin vulnerabilidades conocidas
+  descripcion: El router, el NAS, las cámaras y demás dispositivos de la red no usan versiones con vulnerabilidades graves conocidas. Se comprueba sin atacar nada, con la versión que muestra cada dispositivo cruzada con la base pública del NIST (NVD) y el catálogo de vulnerabilidades explotadas de CISA.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector o de la sonda con el descubrimiento de la red (opción -Red)
+    - Captura de la versión de firmware del router, el NAS y las cámaras
+  criterios:
+    cumple: Ningún dispositivo con versión visible tiene vulnerabilidades altas o críticas conocidas.
+    parcial: Algún dispositivo con vulnerabilidades altas conocidas.
+    no_cumple: Algún dispositivo con vulnerabilidades críticas o que se están explotando.
+  recomendacion: Actualizar el firmware del router, el NAS, las cámaras y las impresoras (o pedírselo al operador o al instalador), activar las actualizaciones automáticas si las tienen, sustituir los equipos que ya no reciben actualizaciones y no exponerlos a internet.
+  esfuerzo: medio
+  coste_orientativo: "0 € actualizar; 80-300 € sustituir un equipo sin soporte"
+  referencias:
+    cis: ["7.1", "7.4", "12.1"]
+    nist_csf: [ID.RA-01, PR.PS-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8]
