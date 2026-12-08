@@ -24,11 +24,14 @@ def test_demo_premium_recorre_paginas_y_concluye(catalogo):
     assert h["PRO-01"].estado == Estado.PARCIAL and "TD-TALLER-01" in h["PRO-01"].detalles[0]
     assert "pedro.personal@gmail.com" in h["COR-06"].detalles[0]
     assert "marta.gerente" not in h["COR-06"].detalles[0]  # redirección interna
+    assert h["MFA-05"].estado == Estado.CUMPLE
+    assert h["GOB-05"].estado == Estado.PARCIAL and "53 %" in h["GOB-05"].resumen
 
 
 def test_demo_sin_licencias_premium(catalogo):
     hallazgos, faltan = evaluar_m365(ClienteGraphDemo("estandar", AHORA), catalogo, AHORA)
-    assert [h.control_id for h in hallazgos] == ["COR-06"]  # lo único que no necesita P1 ni Intune
+    # lo único que no necesita P1 ni Intune
+    assert [h.control_id for h in hallazgos] == ["COR-06", "MFA-05", "GOB-05"]
     assert "Entra ID P1" in faltan["registro_mfa"] and "Intune" in faltan["equipos"]
     assert "inicio_sesion" in faltan
 

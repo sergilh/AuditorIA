@@ -91,6 +91,16 @@ class DatosM365:
             f"/deviceManagement/managedDevices/{equipo_id}/windowsProtectionState"),
             "Falta el permiso DeviceManagementManagedDevices.Read.All.")
 
+    def puntuacion_seguridad(self) -> dict | None:
+        r = self._consultar("puntuacion_seguridad", lambda: (self.graph.obtener(
+            "/security/secureScores?$top=1").get("value") or [None])[0],
+            "Falta el permiso SecurityEvents.Read.All.")
+        return r if isinstance(r, dict) else None
+
+    def perfiles_puntuacion(self) -> list[dict] | None:
+        return self._consultar("perfiles_puntuacion", lambda: self.graph.listar(
+            "/security/secureScoreControlProfiles"), "Falta el permiso SecurityEvents.Read.All.")
+
     def reglas_buzon(self, usuario_id: str) -> list[dict] | None:
         """Un usuario sin buzón (sin licencia de Exchange) da 404: se ignora."""
         try:
@@ -319,6 +329,85 @@ def reenvio_externo(datos: DatosM365) -> Resultado | None:
                      [f"Reenvíos: {', '.join(hallados[:20])}"], {"reenvios_externos": len(hallados)})
 
 
+_HEREDADA = {"exchangeActiveSync", "other"}
+
+
+def _bloquea_heredada(p: dict) -> bool:
+    cond = p.get("conditions") or {}
+    apps = (cond.get("applications") or {}).get("includeApplications") or []
+    usuarios = (cond.get("users") or {}).get("includeUsers") or []
+    return ("block" in ((p.get("grantControls") or {}).get("builtInControls") or [])
+            and _HEREDADA <= set(cond.get("clientAppTypes") or []) and "All" in apps and "All" in usuarios)
+
+
+def autenticacion_heredada(datos: DatosM365) -> Resultado | None:
+    """Bloqueada si están activos los valores predeterminados o una política de acceso condicional lo impide."""
+    predeterminados = datos.valores_predeterminados()
+    if predeterminados:
+        return Resultado(Estado.CUMPLE, "Los valores de seguridad predeterminados bloquean la autenticación heredada.",
+                         [], {"valores_predeterminados": True})
+    politicas = datos.acceso_condicional()
+    if politicas is None:
+        if predeterminados is None:
+            return None
+        return Resultado(Estado.PARCIAL, "Ninguna política bloquea la autenticación heredada: los valores de seguridad "
+                         "predeterminados están desactivados y sin Entra ID P1 no hay acceso condicional.",
+                         ["Microsoft ya retiró la autenticación básica en casi todos los protocolos, pero el SMTP AUTH "
+                          "básico (impresoras, escáneres, programas antiguos) puede seguir activo."],
+                         {"valores_predeterminados": False, "acceso_condicional": None})
+    bloqueo = [p for p in politicas if _bloquea_heredada(p)]
+    activas = [p["displayName"] for p in bloqueo if p.get("state") == "enabled"]
+    if activas:
+        return Resultado(Estado.CUMPLE, f"La política «{activas[0]}» bloquea la autenticación heredada.", [],
+                         {"politicas": activas})
+    detalles = ["Microsoft ya retiró la autenticación básica en casi todos los protocolos, pero el SMTP AUTH básico "
+                "puede seguir activo."]
+    if bloqueo:
+        detalles.insert(0, "Hay una política de bloqueo solo en modo informe: " + ", ".join(
+            p["displayName"] for p in bloqueo))
+    return Resultado(Estado.PARCIAL, "Ninguna política activa bloquea la autenticación heredada.", detalles,
+                     {"politicas": []})
+
+
+def _num(x: float) -> str:
+    return f"{float(x):g}".replace(".", ",")
+
+
+UMBRAL_PUNTUACION_BIEN = 70
+UMBRAL_PUNTUACION_MAL = 40
+
+
+def puntuacion_seguridad(datos: DatosM365) -> Resultado | None:
+    """Puntuación de seguridad de Microsoft. Umbrales orientativos de AuditorIA."""
+    p = datos.puntuacion_seguridad()
+    if not p or not p.get("maxScore"):
+        return None
+    pct = round(100 * float(p.get("currentScore") or 0) / float(p["maxScore"]))
+    perfiles = {x.get("id"): x for x in (datos.perfiles_puntuacion() or []) if not x.get("deprecated")}
+    huecos = []
+    for c in p.get("controlScores") or []:
+        perfil = perfiles.get(c.get("controlName"))
+        if perfil and perfil.get("maxScore"):
+            falta = float(perfil["maxScore"]) - float(c.get("score") or 0)
+            if falta > 0:
+                huecos.append((falta, perfil.get("title") or c["controlName"]))
+    huecos.sort(reverse=True)
+    detalles = [f"{titulo} (+{_num(falta)} puntos)" for falta, titulo in huecos[:5]]
+    media = next((a.get("averageScore") for a in p.get("averageComparativeScores") or []
+                  if a.get("basis") == "AllTenants"), None)
+    resumen = (f"Puntuación de seguridad de Microsoft: {pct} % ({_num(p.get('currentScore') or 0)} de "
+               f"{_num(p['maxScore'])} puntos)")
+    if media is not None:
+        resumen += f"; la media de las organizaciones es {_num(media)} puntos"
+    evidencia = {"porcentaje": pct, "actual": p.get("currentScore"), "maximo": p["maxScore"],
+                 "fecha": p.get("createdDateTime")}
+    if detalles:
+        detalles.insert(0, "Mejoras con más puntos pendientes:")
+    estado = (Estado.CUMPLE if pct >= UMBRAL_PUNTUACION_BIEN else
+              Estado.PARCIAL if pct >= UMBRAL_PUNTUACION_MAL else Estado.NO_CUMPLE)
+    return Resultado(estado, resumen + ".", detalles, evidencia)
+
+
 COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "MFA-01": mfa_usuarios,
     "MFA-02": mfa_admins,
@@ -327,6 +416,8 @@ COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "PRO-03": cifrado,
     "PAR-03": sistemas_soportados,
     "COR-06": reenvio_externo,
+    "MFA-05": autenticacion_heredada,
+    "GOB-05": puntuacion_seguridad,
 }
 
 

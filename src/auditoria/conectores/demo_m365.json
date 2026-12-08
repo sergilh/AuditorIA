@@ -1,33 +1,150 @@
 {
-  "_descripcion": "Empresa ficticia 'Talleres Demo S.L.' (talleresdemo.es) con Microsoft 365 Business Premium. Respuestas con el mismo formato que Microsoft Graph v1.0. {hace:N} se sustituye por la fecha de hace N días.",
+  "_descripcion": "Empresa ficticia 'Talleres Demo S.L.' (talleresdemo.es) con Microsoft 365 Business Premium. Respuestas con el mismo formato que Microsoft Graph v1.0. {hace:N} se sustituye por la fecha de hace N días. Los nombres de las mejoras de la Puntuación de seguridad son ilustrativos.",
   "/users": [
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users(id,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity)",
       "@odata.nextLink": "https://graph.microsoft.com/v1.0/users?$select=id,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity&$top=500&$skiptoken=RFNwdAIAAQAAAB",
       "value": [
-        {"id": "5f1a2c30-0001-4d6e-9a11-0000000000a1", "userPrincipalName": "marta.gerente@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2021-03-02T09:14:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:0}", "lastSignInRequestId": "a1", "lastNonInteractiveSignInDateTime": "{hace:0}", "lastNonInteractiveSignInRequestId": "a1n", "lastSuccessfulSignInDateTime": "{hace:0}", "lastSuccessfulSignInRequestId": "a1s"}},
-        {"id": "5f1a2c30-0002-4d6e-9a11-0000000000a2", "userPrincipalName": "admin@talleresdemo.onmicrosoft.com", "accountEnabled": true, "userType": "Member", "createdDateTime": "2021-03-01T08:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:12}", "lastSignInRequestId": "a2", "lastNonInteractiveSignInDateTime": null, "lastNonInteractiveSignInRequestId": null, "lastSuccessfulSignInDateTime": "{hace:12}", "lastSuccessfulSignInRequestId": "a2s"}},
-        {"id": "5f1a2c30-0003-4d6e-9a11-0000000000a3", "userPrincipalName": "jordi.taller@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2022-05-10T10:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:1}", "lastSignInRequestId": "a3", "lastNonInteractiveSignInDateTime": "{hace:1}", "lastNonInteractiveSignInRequestId": "a3n", "lastSuccessfulSignInDateTime": "{hace:1}", "lastSuccessfulSignInRequestId": "a3s"}},
-        {"id": "5f1a2c30-0004-4d6e-9a11-0000000000a4", "userPrincipalName": "laura.admon@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2022-09-01T07:30:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:0}", "lastSignInRequestId": "a4", "lastNonInteractiveSignInDateTime": "{hace:0}", "lastNonInteractiveSignInRequestId": "a4n", "lastSuccessfulSignInDateTime": "{hace:0}", "lastSuccessfulSignInRequestId": "a4s"}}
+        {
+          "id": "5f1a2c30-0001-4d6e-9a11-0000000000a1",
+          "userPrincipalName": "marta.gerente@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2021-03-02T09:14:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:0}",
+            "lastSignInRequestId": "a1",
+            "lastNonInteractiveSignInDateTime": "{hace:0}",
+            "lastNonInteractiveSignInRequestId": "a1n",
+            "lastSuccessfulSignInDateTime": "{hace:0}",
+            "lastSuccessfulSignInRequestId": "a1s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0002-4d6e-9a11-0000000000a2",
+          "userPrincipalName": "admin@talleresdemo.onmicrosoft.com",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2021-03-01T08:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:12}",
+            "lastSignInRequestId": "a2",
+            "lastNonInteractiveSignInDateTime": null,
+            "lastNonInteractiveSignInRequestId": null,
+            "lastSuccessfulSignInDateTime": "{hace:12}",
+            "lastSuccessfulSignInRequestId": "a2s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0003-4d6e-9a11-0000000000a3",
+          "userPrincipalName": "jordi.taller@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2022-05-10T10:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:1}",
+            "lastSignInRequestId": "a3",
+            "lastNonInteractiveSignInDateTime": "{hace:1}",
+            "lastNonInteractiveSignInRequestId": "a3n",
+            "lastSuccessfulSignInDateTime": "{hace:1}",
+            "lastSuccessfulSignInRequestId": "a3s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0004-4d6e-9a11-0000000000a4",
+          "userPrincipalName": "laura.admon@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2022-09-01T07:30:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:0}",
+            "lastSignInRequestId": "a4",
+            "lastNonInteractiveSignInDateTime": "{hace:0}",
+            "lastNonInteractiveSignInRequestId": "a4n",
+            "lastSuccessfulSignInDateTime": "{hace:0}",
+            "lastSuccessfulSignInRequestId": "a4s"
+          }
+        }
       ]
     },
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users(id,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity)",
       "value": [
-        {"id": "5f1a2c30-0005-4d6e-9a11-0000000000a5", "userPrincipalName": "pedro.comercial@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2023-01-15T09:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:3}", "lastSignInRequestId": "a5", "lastNonInteractiveSignInDateTime": "{hace:2}", "lastNonInteractiveSignInRequestId": "a5n", "lastSuccessfulSignInDateTime": "{hace:3}", "lastSuccessfulSignInRequestId": "a5s"}},
-        {"id": "5f1a2c30-0006-4d6e-9a11-0000000000a6", "userPrincipalName": "becario2024@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2024-06-03T09:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:160}", "lastSignInRequestId": "a6", "lastNonInteractiveSignInDateTime": null, "lastNonInteractiveSignInRequestId": null, "lastSuccessfulSignInDateTime": "{hace:160}", "lastSuccessfulSignInRequestId": "a6s"}},
-        {"id": "5f1a2c30-0007-4d6e-9a11-0000000000a7", "userPrincipalName": "recepcion@talleresdemo.es", "accountEnabled": true, "userType": "Member", "createdDateTime": "2021-03-05T09:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:0}", "lastSignInRequestId": "a7", "lastNonInteractiveSignInDateTime": "{hace:0}", "lastNonInteractiveSignInRequestId": "a7n", "lastSuccessfulSignInDateTime": "{hace:0}", "lastSuccessfulSignInRequestId": "a7s"}},
-        {"id": "5f1a2c30-0008-4d6e-9a11-0000000000a8", "userPrincipalName": "antonio.exempleado@talleresdemo.es", "accountEnabled": false, "userType": "Member", "createdDateTime": "2021-04-01T09:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:300}", "lastSignInRequestId": "a8", "lastNonInteractiveSignInDateTime": null, "lastNonInteractiveSignInRequestId": null, "lastSuccessfulSignInDateTime": "{hace:300}", "lastSuccessfulSignInRequestId": "a8s"}},
-        {"id": "5f1a2c30-0009-4d6e-9a11-0000000000a9", "userPrincipalName": "gestoria_talleresdemo.com#EXT#@talleresdemo.onmicrosoft.com", "accountEnabled": true, "userType": "Guest", "createdDateTime": "2023-02-01T09:00:00Z",
-         "signInActivity": {"lastSignInDateTime": "{hace:90}", "lastSignInRequestId": "a9", "lastNonInteractiveSignInDateTime": null, "lastNonInteractiveSignInRequestId": null, "lastSuccessfulSignInDateTime": "{hace:90}", "lastSuccessfulSignInRequestId": "a9s"}}
+        {
+          "id": "5f1a2c30-0005-4d6e-9a11-0000000000a5",
+          "userPrincipalName": "pedro.comercial@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2023-01-15T09:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:3}",
+            "lastSignInRequestId": "a5",
+            "lastNonInteractiveSignInDateTime": "{hace:2}",
+            "lastNonInteractiveSignInRequestId": "a5n",
+            "lastSuccessfulSignInDateTime": "{hace:3}",
+            "lastSuccessfulSignInRequestId": "a5s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0006-4d6e-9a11-0000000000a6",
+          "userPrincipalName": "becario2024@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2024-06-03T09:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:160}",
+            "lastSignInRequestId": "a6",
+            "lastNonInteractiveSignInDateTime": null,
+            "lastNonInteractiveSignInRequestId": null,
+            "lastSuccessfulSignInDateTime": "{hace:160}",
+            "lastSuccessfulSignInRequestId": "a6s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0007-4d6e-9a11-0000000000a7",
+          "userPrincipalName": "recepcion@talleresdemo.es",
+          "accountEnabled": true,
+          "userType": "Member",
+          "createdDateTime": "2021-03-05T09:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:0}",
+            "lastSignInRequestId": "a7",
+            "lastNonInteractiveSignInDateTime": "{hace:0}",
+            "lastNonInteractiveSignInRequestId": "a7n",
+            "lastSuccessfulSignInDateTime": "{hace:0}",
+            "lastSuccessfulSignInRequestId": "a7s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0008-4d6e-9a11-0000000000a8",
+          "userPrincipalName": "antonio.exempleado@talleresdemo.es",
+          "accountEnabled": false,
+          "userType": "Member",
+          "createdDateTime": "2021-04-01T09:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:300}",
+            "lastSignInRequestId": "a8",
+            "lastNonInteractiveSignInDateTime": null,
+            "lastNonInteractiveSignInRequestId": null,
+            "lastSuccessfulSignInDateTime": "{hace:300}",
+            "lastSuccessfulSignInRequestId": "a8s"
+          }
+        },
+        {
+          "id": "5f1a2c30-0009-4d6e-9a11-0000000000a9",
+          "userPrincipalName": "gestoria_talleresdemo.com#EXT#@talleresdemo.onmicrosoft.com",
+          "accountEnabled": true,
+          "userType": "Guest",
+          "createdDateTime": "2023-02-01T09:00:00Z",
+          "signInActivity": {
+            "lastSignInDateTime": "{hace:90}",
+            "lastSignInRequestId": "a9",
+            "lastNonInteractiveSignInDateTime": null,
+            "lastNonInteractiveSignInRequestId": null,
+            "lastSuccessfulSignInDateTime": "{hace:90}",
+            "lastSuccessfulSignInRequestId": "a9s"
+          }
+        }
       ]
     }
   ],
@@ -35,14 +152,163 @@
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#reports/authenticationMethods/userRegistrationDetails",
       "value": [
-        {"id": "5f1a2c30-0001-4d6e-9a11-0000000000a1", "userPrincipalName": "marta.gerente@talleresdemo.es", "userDisplayName": "Marta (Gerencia)", "userType": "member", "isAdmin": true, "isSsprRegistered": true, "isSsprEnabled": true, "isSsprCapable": true, "isMfaRegistered": true, "isMfaCapable": true, "isPasswordlessCapable": false, "methodsRegistered": ["microsoftAuthenticatorPush", "softwareOneTimePasscode"], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": ["push"], "userPreferredMethodForSecondaryAuthentication": "push", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0002-4d6e-9a11-0000000000a2", "userPrincipalName": "admin@talleresdemo.onmicrosoft.com", "userDisplayName": "Administrador", "userType": "member", "isAdmin": true, "isSsprRegistered": false, "isSsprEnabled": true, "isSsprCapable": false, "isMfaRegistered": false, "isMfaCapable": false, "isPasswordlessCapable": false, "methodsRegistered": [], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": [], "userPreferredMethodForSecondaryAuthentication": "none", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0003-4d6e-9a11-0000000000a3", "userPrincipalName": "jordi.taller@talleresdemo.es", "userDisplayName": "Jordi (Taller)", "userType": "member", "isAdmin": false, "isSsprRegistered": false, "isSsprEnabled": true, "isSsprCapable": false, "isMfaRegistered": false, "isMfaCapable": false, "isPasswordlessCapable": false, "methodsRegistered": [], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": [], "userPreferredMethodForSecondaryAuthentication": "none", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0004-4d6e-9a11-0000000000a4", "userPrincipalName": "laura.admon@talleresdemo.es", "userDisplayName": "Laura (Administración)", "userType": "member", "isAdmin": false, "isSsprRegistered": true, "isSsprEnabled": true, "isSsprCapable": true, "isMfaRegistered": true, "isMfaCapable": true, "isPasswordlessCapable": false, "methodsRegistered": ["mobilePhone"], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": ["sms"], "userPreferredMethodForSecondaryAuthentication": "sms", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0005-4d6e-9a11-0000000000a5", "userPrincipalName": "pedro.comercial@talleresdemo.es", "userDisplayName": "Pedro (Comercial)", "userType": "member", "isAdmin": false, "isSsprRegistered": true, "isSsprEnabled": true, "isSsprCapable": true, "isMfaRegistered": true, "isMfaCapable": true, "isPasswordlessCapable": false, "methodsRegistered": ["microsoftAuthenticatorPush"], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": ["push"], "userPreferredMethodForSecondaryAuthentication": "push", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0006-4d6e-9a11-0000000000a6", "userPrincipalName": "becario2024@talleresdemo.es", "userDisplayName": "Becario 2024", "userType": "member", "isAdmin": false, "isSsprRegistered": false, "isSsprEnabled": true, "isSsprCapable": false, "isMfaRegistered": false, "isMfaCapable": false, "isPasswordlessCapable": false, "methodsRegistered": [], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": [], "userPreferredMethodForSecondaryAuthentication": "none", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0007-4d6e-9a11-0000000000a7", "userPrincipalName": "recepcion@talleresdemo.es", "userDisplayName": "Recepción (cuenta compartida)", "userType": "member", "isAdmin": false, "isSsprRegistered": false, "isSsprEnabled": true, "isSsprCapable": false, "isMfaRegistered": false, "isMfaCapable": false, "isPasswordlessCapable": false, "methodsRegistered": [], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": [], "userPreferredMethodForSecondaryAuthentication": "none", "lastUpdatedDateTime": "{hace:2}"},
-        {"id": "5f1a2c30-0009-4d6e-9a11-0000000000a9", "userPrincipalName": "gestoria_talleresdemo.com#EXT#@talleresdemo.onmicrosoft.com", "userDisplayName": "Gestoría (invitado)", "userType": "guest", "isAdmin": false, "isSsprRegistered": false, "isSsprEnabled": false, "isSsprCapable": false, "isMfaRegistered": false, "isMfaCapable": false, "isPasswordlessCapable": false, "methodsRegistered": [], "isSystemPreferredAuthenticationMethodEnabled": true, "systemPreferredAuthenticationMethods": [], "userPreferredMethodForSecondaryAuthentication": "none", "lastUpdatedDateTime": "{hace:2}"}
+        {
+          "id": "5f1a2c30-0001-4d6e-9a11-0000000000a1",
+          "userPrincipalName": "marta.gerente@talleresdemo.es",
+          "userDisplayName": "Marta (Gerencia)",
+          "userType": "member",
+          "isAdmin": true,
+          "isSsprRegistered": true,
+          "isSsprEnabled": true,
+          "isSsprCapable": true,
+          "isMfaRegistered": true,
+          "isMfaCapable": true,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [
+            "microsoftAuthenticatorPush",
+            "softwareOneTimePasscode"
+          ],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [
+            "push"
+          ],
+          "userPreferredMethodForSecondaryAuthentication": "push",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0002-4d6e-9a11-0000000000a2",
+          "userPrincipalName": "admin@talleresdemo.onmicrosoft.com",
+          "userDisplayName": "Administrador",
+          "userType": "member",
+          "isAdmin": true,
+          "isSsprRegistered": false,
+          "isSsprEnabled": true,
+          "isSsprCapable": false,
+          "isMfaRegistered": false,
+          "isMfaCapable": false,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [],
+          "userPreferredMethodForSecondaryAuthentication": "none",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0003-4d6e-9a11-0000000000a3",
+          "userPrincipalName": "jordi.taller@talleresdemo.es",
+          "userDisplayName": "Jordi (Taller)",
+          "userType": "member",
+          "isAdmin": false,
+          "isSsprRegistered": false,
+          "isSsprEnabled": true,
+          "isSsprCapable": false,
+          "isMfaRegistered": false,
+          "isMfaCapable": false,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [],
+          "userPreferredMethodForSecondaryAuthentication": "none",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0004-4d6e-9a11-0000000000a4",
+          "userPrincipalName": "laura.admon@talleresdemo.es",
+          "userDisplayName": "Laura (Administración)",
+          "userType": "member",
+          "isAdmin": false,
+          "isSsprRegistered": true,
+          "isSsprEnabled": true,
+          "isSsprCapable": true,
+          "isMfaRegistered": true,
+          "isMfaCapable": true,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [
+            "mobilePhone"
+          ],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [
+            "sms"
+          ],
+          "userPreferredMethodForSecondaryAuthentication": "sms",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0005-4d6e-9a11-0000000000a5",
+          "userPrincipalName": "pedro.comercial@talleresdemo.es",
+          "userDisplayName": "Pedro (Comercial)",
+          "userType": "member",
+          "isAdmin": false,
+          "isSsprRegistered": true,
+          "isSsprEnabled": true,
+          "isSsprCapable": true,
+          "isMfaRegistered": true,
+          "isMfaCapable": true,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [
+            "microsoftAuthenticatorPush"
+          ],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [
+            "push"
+          ],
+          "userPreferredMethodForSecondaryAuthentication": "push",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0006-4d6e-9a11-0000000000a6",
+          "userPrincipalName": "becario2024@talleresdemo.es",
+          "userDisplayName": "Becario 2024",
+          "userType": "member",
+          "isAdmin": false,
+          "isSsprRegistered": false,
+          "isSsprEnabled": true,
+          "isSsprCapable": false,
+          "isMfaRegistered": false,
+          "isMfaCapable": false,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [],
+          "userPreferredMethodForSecondaryAuthentication": "none",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0007-4d6e-9a11-0000000000a7",
+          "userPrincipalName": "recepcion@talleresdemo.es",
+          "userDisplayName": "Recepción (cuenta compartida)",
+          "userType": "member",
+          "isAdmin": false,
+          "isSsprRegistered": false,
+          "isSsprEnabled": true,
+          "isSsprCapable": false,
+          "isMfaRegistered": false,
+          "isMfaCapable": false,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [],
+          "userPreferredMethodForSecondaryAuthentication": "none",
+          "lastUpdatedDateTime": "{hace:2}"
+        },
+        {
+          "id": "5f1a2c30-0009-4d6e-9a11-0000000000a9",
+          "userPrincipalName": "gestoria_talleresdemo.com#EXT#@talleresdemo.onmicrosoft.com",
+          "userDisplayName": "Gestoría (invitado)",
+          "userType": "guest",
+          "isAdmin": false,
+          "isSsprRegistered": false,
+          "isSsprEnabled": false,
+          "isSsprCapable": false,
+          "isMfaRegistered": false,
+          "isMfaCapable": false,
+          "isPasswordlessCapable": false,
+          "methodsRegistered": [],
+          "isSystemPreferredAuthenticationMethodEnabled": true,
+          "systemPreferredAuthenticationMethods": [],
+          "userPreferredMethodForSecondaryAuthentication": "none",
+          "lastUpdatedDateTime": "{hace:2}"
+        }
       ]
     }
   ],
@@ -57,14 +323,124 @@
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#identity/conditionalAccess/policies",
       "value": [
-        {"id": "b1c2d3e4-0001-4f00-8000-00000000c001", "displayName": "Exigir MFA a administradores", "createdDateTime": "2023-05-02T10:00:00Z", "modifiedDateTime": null, "state": "enabled",
-         "conditions": {"clientAppTypes": ["all"], "applications": {"includeApplications": ["All"], "excludeApplications": []},
-                        "users": {"includeUsers": [], "excludeUsers": [], "includeGroups": [], "excludeGroups": [], "includeRoles": ["62e90394-69f5-4237-9190-012177145e10", "194ae4cb-b126-40b2-bd5b-6091b380977d"], "excludeRoles": []}},
-         "grantControls": {"operator": "OR", "builtInControls": ["mfa"], "customAuthenticationFactors": [], "termsOfUse": [], "authenticationStrength": null}, "sessionControls": null},
-        {"id": "b1c2d3e4-0002-4f00-8000-00000000c002", "displayName": "Exigir MFA a todos (pendiente de activar)", "createdDateTime": "2024-11-20T10:00:00Z", "modifiedDateTime": null, "state": "enabledForReportingButNotEnforced",
-         "conditions": {"clientAppTypes": ["all"], "applications": {"includeApplications": ["All"], "excludeApplications": []},
-                        "users": {"includeUsers": ["All"], "excludeUsers": ["5f1a2c30-0002-4d6e-9a11-0000000000a2"], "includeGroups": [], "excludeGroups": [], "includeRoles": [], "excludeRoles": []}},
-         "grantControls": {"operator": "OR", "builtInControls": ["mfa"], "customAuthenticationFactors": [], "termsOfUse": [], "authenticationStrength": null}, "sessionControls": null}
+        {
+          "id": "b1c2d3e4-0001-4f00-8000-00000000c001",
+          "displayName": "Exigir MFA a administradores",
+          "createdDateTime": "2023-05-02T10:00:00Z",
+          "modifiedDateTime": null,
+          "state": "enabled",
+          "conditions": {
+            "clientAppTypes": [
+              "all"
+            ],
+            "applications": {
+              "includeApplications": [
+                "All"
+              ],
+              "excludeApplications": []
+            },
+            "users": {
+              "includeUsers": [],
+              "excludeUsers": [],
+              "includeGroups": [],
+              "excludeGroups": [],
+              "includeRoles": [
+                "62e90394-69f5-4237-9190-012177145e10",
+                "194ae4cb-b126-40b2-bd5b-6091b380977d"
+              ],
+              "excludeRoles": []
+            }
+          },
+          "grantControls": {
+            "operator": "OR",
+            "builtInControls": [
+              "mfa"
+            ],
+            "customAuthenticationFactors": [],
+            "termsOfUse": [],
+            "authenticationStrength": null
+          },
+          "sessionControls": null
+        },
+        {
+          "id": "b1c2d3e4-0002-4f00-8000-00000000c002",
+          "displayName": "Exigir MFA a todos (pendiente de activar)",
+          "createdDateTime": "2024-11-20T10:00:00Z",
+          "modifiedDateTime": null,
+          "state": "enabledForReportingButNotEnforced",
+          "conditions": {
+            "clientAppTypes": [
+              "all"
+            ],
+            "applications": {
+              "includeApplications": [
+                "All"
+              ],
+              "excludeApplications": []
+            },
+            "users": {
+              "includeUsers": [
+                "All"
+              ],
+              "excludeUsers": [
+                "5f1a2c30-0002-4d6e-9a11-0000000000a2"
+              ],
+              "includeGroups": [],
+              "excludeGroups": [],
+              "includeRoles": [],
+              "excludeRoles": []
+            }
+          },
+          "grantControls": {
+            "operator": "OR",
+            "builtInControls": [
+              "mfa"
+            ],
+            "customAuthenticationFactors": [],
+            "termsOfUse": [],
+            "authenticationStrength": null
+          },
+          "sessionControls": null
+        },
+        {
+          "id": "b1c2d3e4-0003-4f00-8000-00000000c003",
+          "displayName": "Bloquear autenticación heredada",
+          "createdDateTime": "2023-05-02T10:05:00Z",
+          "modifiedDateTime": null,
+          "state": "enabled",
+          "conditions": {
+            "clientAppTypes": [
+              "exchangeActiveSync",
+              "other"
+            ],
+            "applications": {
+              "includeApplications": [
+                "All"
+              ],
+              "excludeApplications": []
+            },
+            "users": {
+              "includeUsers": [
+                "All"
+              ],
+              "excludeUsers": [],
+              "includeGroups": [],
+              "excludeGroups": [],
+              "includeRoles": [],
+              "excludeRoles": []
+            }
+          },
+          "grantControls": {
+            "operator": "OR",
+            "builtInControls": [
+              "block"
+            ],
+            "customAuthenticationFactors": [],
+            "termsOfUse": [],
+            "authenticationStrength": null
+          },
+          "sessionControls": null
+        }
       ]
     }
   ],
@@ -72,8 +448,31 @@
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#domains",
       "value": [
-        {"authenticationType": "Managed", "id": "talleresdemo.es", "isAdminManaged": true, "isDefault": true, "isInitial": false, "isRoot": true, "isVerified": true, "supportedServices": ["Email", "OfficeCommunicationsOnline"]},
-        {"authenticationType": "Managed", "id": "talleresdemo.onmicrosoft.com", "isAdminManaged": true, "isDefault": false, "isInitial": true, "isRoot": true, "isVerified": true, "supportedServices": ["Email"]}
+        {
+          "authenticationType": "Managed",
+          "id": "talleresdemo.es",
+          "isAdminManaged": true,
+          "isDefault": true,
+          "isInitial": false,
+          "isRoot": true,
+          "isVerified": true,
+          "supportedServices": [
+            "Email",
+            "OfficeCommunicationsOnline"
+          ]
+        },
+        {
+          "authenticationType": "Managed",
+          "id": "talleresdemo.onmicrosoft.com",
+          "isAdminManaged": true,
+          "isDefault": false,
+          "isInitial": true,
+          "isRoot": true,
+          "isVerified": true,
+          "supportedServices": [
+            "Email"
+          ]
+        }
       ]
     }
   ],
@@ -81,31 +480,497 @@
     {
       "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#deviceManagement/managedDevices(id,deviceName,operatingSystem,osVersion,isEncrypted,complianceState,lastSyncDateTime,userPrincipalName)",
       "value": [
-        {"id": "d0000001-aaaa-4bbb-8ccc-000000000001", "deviceName": "TD-GERENCIA", "operatingSystem": "Windows", "osVersion": "10.0.26200.7462", "isEncrypted": true, "complianceState": "compliant", "lastSyncDateTime": "{hace:0}", "userPrincipalName": "marta.gerente@talleresdemo.es"},
-        {"id": "d0000002-aaaa-4bbb-8ccc-000000000002", "deviceName": "TD-ADMON", "operatingSystem": "Windows", "osVersion": "10.0.26100.6584", "isEncrypted": true, "complianceState": "noncompliant", "lastSyncDateTime": "{hace:1}", "userPrincipalName": "laura.admon@talleresdemo.es"},
-        {"id": "d0000003-aaaa-4bbb-8ccc-000000000003", "deviceName": "TD-TALLER-01", "operatingSystem": "Windows", "osVersion": "10.0.19045.6216", "isEncrypted": false, "complianceState": "noncompliant", "lastSyncDateTime": "{hace:4}", "userPrincipalName": "jordi.taller@talleresdemo.es"},
-        {"id": "d0000004-aaaa-4bbb-8ccc-000000000004", "deviceName": "TD-COMERCIAL-PORTATIL", "operatingSystem": "Windows", "osVersion": "10.0.26200.7462", "isEncrypted": true, "complianceState": "compliant", "lastSyncDateTime": "{hace:2}", "userPrincipalName": "pedro.comercial@talleresdemo.es"},
-        {"id": "d0000005-aaaa-4bbb-8ccc-000000000005", "deviceName": "MacBook-Marta", "operatingSystem": "macOS", "osVersion": "15.6", "isEncrypted": false, "complianceState": "noncompliant", "lastSyncDateTime": "{hace:6}", "userPrincipalName": "marta.gerente@talleresdemo.es"},
-        {"id": "d0000006-aaaa-4bbb-8ccc-000000000006", "deviceName": "iPhone de Pedro", "operatingSystem": "iOS", "osVersion": "26.1", "isEncrypted": true, "complianceState": "compliant", "lastSyncDateTime": "{hace:0}", "userPrincipalName": "pedro.comercial@talleresdemo.es"}
+        {
+          "id": "d0000001-aaaa-4bbb-8ccc-000000000001",
+          "deviceName": "TD-GERENCIA",
+          "operatingSystem": "Windows",
+          "osVersion": "10.0.26200.7462",
+          "isEncrypted": true,
+          "complianceState": "compliant",
+          "lastSyncDateTime": "{hace:0}",
+          "userPrincipalName": "marta.gerente@talleresdemo.es"
+        },
+        {
+          "id": "d0000002-aaaa-4bbb-8ccc-000000000002",
+          "deviceName": "TD-ADMON",
+          "operatingSystem": "Windows",
+          "osVersion": "10.0.26100.6584",
+          "isEncrypted": true,
+          "complianceState": "noncompliant",
+          "lastSyncDateTime": "{hace:1}",
+          "userPrincipalName": "laura.admon@talleresdemo.es"
+        },
+        {
+          "id": "d0000003-aaaa-4bbb-8ccc-000000000003",
+          "deviceName": "TD-TALLER-01",
+          "operatingSystem": "Windows",
+          "osVersion": "10.0.19045.6216",
+          "isEncrypted": false,
+          "complianceState": "noncompliant",
+          "lastSyncDateTime": "{hace:4}",
+          "userPrincipalName": "jordi.taller@talleresdemo.es"
+        },
+        {
+          "id": "d0000004-aaaa-4bbb-8ccc-000000000004",
+          "deviceName": "TD-COMERCIAL-PORTATIL",
+          "operatingSystem": "Windows",
+          "osVersion": "10.0.26200.7462",
+          "isEncrypted": true,
+          "complianceState": "compliant",
+          "lastSyncDateTime": "{hace:2}",
+          "userPrincipalName": "pedro.comercial@talleresdemo.es"
+        },
+        {
+          "id": "d0000005-aaaa-4bbb-8ccc-000000000005",
+          "deviceName": "MacBook-Marta",
+          "operatingSystem": "macOS",
+          "osVersion": "15.6",
+          "isEncrypted": false,
+          "complianceState": "noncompliant",
+          "lastSyncDateTime": "{hace:6}",
+          "userPrincipalName": "marta.gerente@talleresdemo.es"
+        },
+        {
+          "id": "d0000006-aaaa-4bbb-8ccc-000000000006",
+          "deviceName": "iPhone de Pedro",
+          "operatingSystem": "iOS",
+          "osVersion": "26.1",
+          "isEncrypted": true,
+          "complianceState": "compliant",
+          "lastSyncDateTime": "{hace:0}",
+          "userPrincipalName": "pedro.comercial@talleresdemo.es"
+        }
       ]
     }
   ],
-  "/deviceManagement/managedDevices/d0000001-aaaa-4bbb-8ccc-000000000001/windowsProtectionState": {"@odata.type": "#microsoft.graph.windowsProtectionState", "id": "p1", "malwareProtectionEnabled": true, "deviceState": "clean", "realTimeProtectionEnabled": true, "networkInspectionSystemEnabled": true, "quickScanOverdue": false, "fullScanOverdue": false, "signatureUpdateOverdue": false, "rebootRequired": false, "fullScanRequired": false, "engineVersion": "1.1.25100.9", "signatureVersion": "1.441.120.0", "antiMalwareVersion": "4.18.25100.9", "lastQuickScanDateTime": "{hace:1}", "lastFullScanDateTime": "{hace:20}", "lastReportedDateTime": "{hace:0}", "productStatus": "noStatus", "isVirtualMachine": false, "tamperProtectionEnabled": true},
-  "/deviceManagement/managedDevices/d0000002-aaaa-4bbb-8ccc-000000000002/windowsProtectionState": {"@odata.type": "#microsoft.graph.windowsProtectionState", "id": "p2", "malwareProtectionEnabled": true, "deviceState": "clean", "realTimeProtectionEnabled": true, "networkInspectionSystemEnabled": true, "quickScanOverdue": false, "fullScanOverdue": true, "signatureUpdateOverdue": false, "rebootRequired": true, "fullScanRequired": false, "engineVersion": "1.1.25090.3", "signatureVersion": "1.441.80.0", "antiMalwareVersion": "4.18.25090.3", "lastQuickScanDateTime": "{hace:3}", "lastFullScanDateTime": "{hace:95}", "lastReportedDateTime": "{hace:1}", "productStatus": "rebootPending", "isVirtualMachine": false, "tamperProtectionEnabled": true},
-  "/deviceManagement/managedDevices/d0000003-aaaa-4bbb-8ccc-000000000003/windowsProtectionState": {"@odata.type": "#microsoft.graph.windowsProtectionState", "id": "p3", "malwareProtectionEnabled": true, "deviceState": "clean", "realTimeProtectionEnabled": false, "networkInspectionSystemEnabled": false, "quickScanOverdue": true, "fullScanOverdue": true, "signatureUpdateOverdue": true, "rebootRequired": false, "fullScanRequired": false, "engineVersion": "1.1.24030.4", "signatureVersion": "1.411.2.0", "antiMalwareVersion": "4.18.24030.9", "lastQuickScanDateTime": "{hace:40}", "lastFullScanDateTime": null, "lastReportedDateTime": "{hace:4}", "productStatus": "serviceNotRunning", "isVirtualMachine": false, "tamperProtectionEnabled": false},
-  "/deviceManagement/managedDevices/d0000004-aaaa-4bbb-8ccc-000000000004/windowsProtectionState": {"@odata.type": "#microsoft.graph.windowsProtectionState", "id": "p4", "malwareProtectionEnabled": true, "deviceState": "clean", "realTimeProtectionEnabled": true, "networkInspectionSystemEnabled": true, "quickScanOverdue": false, "fullScanOverdue": false, "signatureUpdateOverdue": false, "rebootRequired": false, "fullScanRequired": false, "engineVersion": "1.1.25100.9", "signatureVersion": "1.441.118.0", "antiMalwareVersion": "4.18.25100.9", "lastQuickScanDateTime": "{hace:2}", "lastFullScanDateTime": "{hace:15}", "lastReportedDateTime": "{hace:2}", "productStatus": "noStatus", "isVirtualMachine": false, "tamperProtectionEnabled": true},
-  "/users/5f1a2c30-0001-4d6e-9a11-0000000000a1/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0001-4d6e-9a11-0000000000a1')/mailFolders('inbox')/messageRules", "value": []}],
-  "/users/5f1a2c30-0002-4d6e-9a11-0000000000a2/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0002-4d6e-9a11-0000000000a2')/mailFolders('inbox')/messageRules", "value": []}],
-  "/users/5f1a2c30-0003-4d6e-9a11-0000000000a3/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0003-4d6e-9a11-0000000000a3')/mailFolders('inbox')/messageRules", "value": []}],
-  "/users/5f1a2c30-0004-4d6e-9a11-0000000000a4/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0004-4d6e-9a11-0000000000a4')/mailFolders('inbox')/messageRules", "value": [
-    {"id": "AQAAAJ5dZp8=", "displayName": "Facturas a carpeta", "sequence": 1, "isEnabled": true, "hasError": false, "isReadOnly": false, "conditions": {"subjectContains": ["Factura"]}, "actions": {"moveToFolder": "AAMkAGI2TAAA=", "stopProcessingRules": true}, "exceptions": null}
-  ]}],
-  "/users/5f1a2c30-0005-4d6e-9a11-0000000000a5/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0005-4d6e-9a11-0000000000a5')/mailFolders('inbox')/messageRules", "value": [
-    {"id": "AQAAAJ5dZq0=", "displayName": "Copia al móvil", "sequence": 1, "isEnabled": true, "hasError": false, "isReadOnly": false, "conditions": {}, "actions": {"forwardTo": [{"emailAddress": {"name": "Pedro", "address": "pedro.personal@gmail.com"}}], "stopProcessingRules": false}, "exceptions": null}
-  ]}],
-  "/users/5f1a2c30-0006-4d6e-9a11-0000000000a6/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0006-4d6e-9a11-0000000000a6')/mailFolders('inbox')/messageRules", "value": []}],
-  "/users/5f1a2c30-0007-4d6e-9a11-0000000000a7/mailFolders/inbox/messageRules": [{"@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0007-4d6e-9a11-0000000000a7')/mailFolders('inbox')/messageRules", "value": [
-    {"id": "AQAAAJ5dZr1=", "displayName": "Pedidos a la gerente", "sequence": 1, "isEnabled": true, "hasError": false, "isReadOnly": false, "conditions": {"subjectContains": ["Pedido"]}, "actions": {"redirectTo": [{"emailAddress": {"name": "Marta", "address": "marta.gerente@talleresdemo.es"}}], "stopProcessingRules": false}, "exceptions": null}
-  ]}],
-  "/users/5f1a2c30-0009-4d6e-9a11-0000000000a9/mailFolders/inbox/messageRules": {"_error": 404, "error": {"code": "ErrorItemNotFound", "message": "The specified object was not found in the store."}}
+  "/deviceManagement/managedDevices/d0000001-aaaa-4bbb-8ccc-000000000001/windowsProtectionState": {
+    "@odata.type": "#microsoft.graph.windowsProtectionState",
+    "id": "p1",
+    "malwareProtectionEnabled": true,
+    "deviceState": "clean",
+    "realTimeProtectionEnabled": true,
+    "networkInspectionSystemEnabled": true,
+    "quickScanOverdue": false,
+    "fullScanOverdue": false,
+    "signatureUpdateOverdue": false,
+    "rebootRequired": false,
+    "fullScanRequired": false,
+    "engineVersion": "1.1.25100.9",
+    "signatureVersion": "1.441.120.0",
+    "antiMalwareVersion": "4.18.25100.9",
+    "lastQuickScanDateTime": "{hace:1}",
+    "lastFullScanDateTime": "{hace:20}",
+    "lastReportedDateTime": "{hace:0}",
+    "productStatus": "noStatus",
+    "isVirtualMachine": false,
+    "tamperProtectionEnabled": true
+  },
+  "/deviceManagement/managedDevices/d0000002-aaaa-4bbb-8ccc-000000000002/windowsProtectionState": {
+    "@odata.type": "#microsoft.graph.windowsProtectionState",
+    "id": "p2",
+    "malwareProtectionEnabled": true,
+    "deviceState": "clean",
+    "realTimeProtectionEnabled": true,
+    "networkInspectionSystemEnabled": true,
+    "quickScanOverdue": false,
+    "fullScanOverdue": true,
+    "signatureUpdateOverdue": false,
+    "rebootRequired": true,
+    "fullScanRequired": false,
+    "engineVersion": "1.1.25090.3",
+    "signatureVersion": "1.441.80.0",
+    "antiMalwareVersion": "4.18.25090.3",
+    "lastQuickScanDateTime": "{hace:3}",
+    "lastFullScanDateTime": "{hace:95}",
+    "lastReportedDateTime": "{hace:1}",
+    "productStatus": "rebootPending",
+    "isVirtualMachine": false,
+    "tamperProtectionEnabled": true
+  },
+  "/deviceManagement/managedDevices/d0000003-aaaa-4bbb-8ccc-000000000003/windowsProtectionState": {
+    "@odata.type": "#microsoft.graph.windowsProtectionState",
+    "id": "p3",
+    "malwareProtectionEnabled": true,
+    "deviceState": "clean",
+    "realTimeProtectionEnabled": false,
+    "networkInspectionSystemEnabled": false,
+    "quickScanOverdue": true,
+    "fullScanOverdue": true,
+    "signatureUpdateOverdue": true,
+    "rebootRequired": false,
+    "fullScanRequired": false,
+    "engineVersion": "1.1.24030.4",
+    "signatureVersion": "1.411.2.0",
+    "antiMalwareVersion": "4.18.24030.9",
+    "lastQuickScanDateTime": "{hace:40}",
+    "lastFullScanDateTime": null,
+    "lastReportedDateTime": "{hace:4}",
+    "productStatus": "serviceNotRunning",
+    "isVirtualMachine": false,
+    "tamperProtectionEnabled": false
+  },
+  "/deviceManagement/managedDevices/d0000004-aaaa-4bbb-8ccc-000000000004/windowsProtectionState": {
+    "@odata.type": "#microsoft.graph.windowsProtectionState",
+    "id": "p4",
+    "malwareProtectionEnabled": true,
+    "deviceState": "clean",
+    "realTimeProtectionEnabled": true,
+    "networkInspectionSystemEnabled": true,
+    "quickScanOverdue": false,
+    "fullScanOverdue": false,
+    "signatureUpdateOverdue": false,
+    "rebootRequired": false,
+    "fullScanRequired": false,
+    "engineVersion": "1.1.25100.9",
+    "signatureVersion": "1.441.118.0",
+    "antiMalwareVersion": "4.18.25100.9",
+    "lastQuickScanDateTime": "{hace:2}",
+    "lastFullScanDateTime": "{hace:15}",
+    "lastReportedDateTime": "{hace:2}",
+    "productStatus": "noStatus",
+    "isVirtualMachine": false,
+    "tamperProtectionEnabled": true
+  },
+  "/users/5f1a2c30-0001-4d6e-9a11-0000000000a1/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0001-4d6e-9a11-0000000000a1')/mailFolders('inbox')/messageRules",
+      "value": []
+    }
+  ],
+  "/users/5f1a2c30-0002-4d6e-9a11-0000000000a2/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0002-4d6e-9a11-0000000000a2')/mailFolders('inbox')/messageRules",
+      "value": []
+    }
+  ],
+  "/users/5f1a2c30-0003-4d6e-9a11-0000000000a3/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0003-4d6e-9a11-0000000000a3')/mailFolders('inbox')/messageRules",
+      "value": []
+    }
+  ],
+  "/users/5f1a2c30-0004-4d6e-9a11-0000000000a4/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0004-4d6e-9a11-0000000000a4')/mailFolders('inbox')/messageRules",
+      "value": [
+        {
+          "id": "AQAAAJ5dZp8=",
+          "displayName": "Facturas a carpeta",
+          "sequence": 1,
+          "isEnabled": true,
+          "hasError": false,
+          "isReadOnly": false,
+          "conditions": {
+            "subjectContains": [
+              "Factura"
+            ]
+          },
+          "actions": {
+            "moveToFolder": "AAMkAGI2TAAA=",
+            "stopProcessingRules": true
+          },
+          "exceptions": null
+        }
+      ]
+    }
+  ],
+  "/users/5f1a2c30-0005-4d6e-9a11-0000000000a5/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0005-4d6e-9a11-0000000000a5')/mailFolders('inbox')/messageRules",
+      "value": [
+        {
+          "id": "AQAAAJ5dZq0=",
+          "displayName": "Copia al móvil",
+          "sequence": 1,
+          "isEnabled": true,
+          "hasError": false,
+          "isReadOnly": false,
+          "conditions": {},
+          "actions": {
+            "forwardTo": [
+              {
+                "emailAddress": {
+                  "name": "Pedro",
+                  "address": "pedro.personal@gmail.com"
+                }
+              }
+            ],
+            "stopProcessingRules": false
+          },
+          "exceptions": null
+        }
+      ]
+    }
+  ],
+  "/users/5f1a2c30-0006-4d6e-9a11-0000000000a6/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0006-4d6e-9a11-0000000000a6')/mailFolders('inbox')/messageRules",
+      "value": []
+    }
+  ],
+  "/users/5f1a2c30-0007-4d6e-9a11-0000000000a7/mailFolders/inbox/messageRules": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('5f1a2c30-0007-4d6e-9a11-0000000000a7')/mailFolders('inbox')/messageRules",
+      "value": [
+        {
+          "id": "AQAAAJ5dZr1=",
+          "displayName": "Pedidos a la gerente",
+          "sequence": 1,
+          "isEnabled": true,
+          "hasError": false,
+          "isReadOnly": false,
+          "conditions": {
+            "subjectContains": [
+              "Pedido"
+            ]
+          },
+          "actions": {
+            "redirectTo": [
+              {
+                "emailAddress": {
+                  "name": "Marta",
+                  "address": "marta.gerente@talleresdemo.es"
+                }
+              }
+            ],
+            "stopProcessingRules": false
+          },
+          "exceptions": null
+        }
+      ]
+    }
+  ],
+  "/users/5f1a2c30-0009-4d6e-9a11-0000000000a9/mailFolders/inbox/messageRules": {
+    "_error": 404,
+    "error": {
+      "code": "ErrorItemNotFound",
+      "message": "The specified object was not found in the store."
+    }
+  },
+  "/security/secureScores": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#security/secureScores",
+    "value": [
+      {
+        "id": "9c8b7a60-0000-4000-8000-0000000000d1_{hace:0}",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "activeUserCount": 9,
+        "createdDateTime": "{hace:0}",
+        "currentScore": 41.5,
+        "enabledServices": [
+          "HasExchange",
+          "HasSharePoint",
+          "HasOD4B",
+          "HasInTune"
+        ],
+        "licensedUserCount": 10,
+        "maxScore": 78.0,
+        "averageComparativeScores": [
+          {
+            "basis": "AllTenants",
+            "averageScore": 36.4
+          },
+          {
+            "basis": "TotalSeats",
+            "averageScore": 33.1
+          }
+        ],
+        "controlScores": [
+          {
+            "controlCategory": "Identity",
+            "controlName": "AdminMFAV2",
+            "description": "Exigir MFA a los roles administrativos",
+            "score": 10.0
+          },
+          {
+            "controlCategory": "Identity",
+            "controlName": "MFARegistrationV2",
+            "description": "Garantizar que todos los usuarios pueden completar MFA",
+            "score": 4.5
+          },
+          {
+            "controlCategory": "Identity",
+            "controlName": "BlockLegacyAuthentication",
+            "description": "Bloquear la autenticación heredada",
+            "score": 8.0
+          },
+          {
+            "controlCategory": "Data",
+            "controlName": "mdo_autoforwardingrule",
+            "description": "Bloquear el reenvío automático externo",
+            "score": 0.0
+          },
+          {
+            "controlCategory": "Device",
+            "controlName": "BlockOfficeMacros",
+            "description": "Bloquear macros de Office de internet",
+            "score": 0.0
+          },
+          {
+            "controlCategory": "Apps",
+            "controlName": "mdo_safeattachments",
+            "description": "Activar Datos adjuntos seguros",
+            "score": 0.0
+          },
+          {
+            "controlCategory": "Identity",
+            "controlName": "SelfServicePasswordReset",
+            "description": "Restablecimiento de contraseña de autoservicio",
+            "score": 1.0
+          },
+          {
+            "controlCategory": "Apps",
+            "controlName": "mdo_safelinksforemail",
+            "description": "Activar Vínculos seguros",
+            "score": 18.0
+          }
+        ],
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "providerVersion": null,
+          "subProvider": null,
+          "vendor": "Microsoft"
+        }
+      }
+    ]
+  },
+  "/security/secureScoreControlProfiles": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#security/secureScoreControlProfiles",
+    "value": [
+      {
+        "id": "AdminMFAV2",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Exigir MFA a los roles administrativos",
+        "maxScore": 10,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 1,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "MFARegistrationV2",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Garantizar que todos los usuarios pueden completar MFA",
+        "maxScore": 9,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 2,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "BlockLegacyAuthentication",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Bloquear la autenticación heredada",
+        "maxScore": 8,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 3,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "mdo_autoforwardingrule",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Bloquear el reenvío automático a dominios externos",
+        "maxScore": 8,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 4,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "BlockOfficeMacros",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Bloquear macros de Office en archivos de internet",
+        "maxScore": 6,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 5,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "mdo_safeattachments",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Activar Datos adjuntos seguros",
+        "maxScore": 8,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 6,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "SelfServicePasswordReset",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Activar el restablecimiento de contraseña de autoservicio",
+        "maxScore": 1,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 7,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "mdo_safelinksforemail",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Activar Vínculos seguros para el correo",
+        "maxScore": 18,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 8,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      },
+      {
+        "id": "ScanAttachedUSB",
+        "azureTenantId": "9c8b7a60-0000-4000-8000-0000000000d1",
+        "title": "Analizar unidades extraíbles con el antivirus",
+        "maxScore": 10,
+        "deprecated": false,
+        "controlCategory": "Identity",
+        "implementationCost": "Low",
+        "userImpact": "Low",
+        "rank": 9,
+        "vendorInformation": {
+          "provider": "SecureScore",
+          "vendor": "Microsoft"
+        }
+      }
+    ]
+  }
 }

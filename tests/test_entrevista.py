@@ -52,18 +52,19 @@ def test_solo_entran_controles_de_entrevista(catalogo):
 
 def test_aviso_de_ia_al_empezar(catalogo):
     _, salida, _ = correr(catalogo, {"MFA-04": [preguntar("¿Banca con MFA?"), cerrar("cumple")]}, ["sí, todas"], ["mfa"],
-                          Sesion(empresa="Pyme", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03")}))
+                          Sesion(empresa="Pyme", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03", "MFA-05")}))
     assert not any("inteligencia artificial" in s for s in salida)  # sesión retomada: no se repite
     _, salida, _ = correr(catalogo, {"MFA-04": [cerrar("no_aplica")]}, [], ["mfa"],
-                          Sesion(empresa="Pyme", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03")}))
-    sesion, salida, _ = correr(catalogo, {c: [cerrar("no_evaluado")] for c in ("MFA-01", "MFA-02", "MFA-03", "MFA-04")},
+                          Sesion(empresa="Pyme", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03", "MFA-05")}))
+    sesion, salida, _ = correr(catalogo, {c: [cerrar("no_evaluado")] for c in ("MFA-01", "MFA-02", "MFA-03", "MFA-04", "MFA-05")},
                                [], ["mfa"])
     assert "inteligencia artificial" in salida[0]
 
 
 def test_control_critico_declarado_queda_parcial(catalogo):
     sesion, _, _ = correr(catalogo, {"MFA-01": [preguntar("¿Usáis MFA?"), cerrar("cumple", "Todos con app", ["Captura de Entra"])],
-                                     "MFA-02": [cerrar("no_cumple")], "MFA-03": [cerrar("no_aplica")], "MFA-04": [cerrar("parcial")]},
+                                     "MFA-02": [cerrar("no_cumple")], "MFA-03": [cerrar("no_aplica")], "MFA-04": [cerrar("parcial")],
+                                     "MFA-05": [cerrar("cumple")]},
                           ["sí, todos con app"], ["mfa"])
     h = {x.control_id: x for x in sesion.hallazgos()}
     assert h["MFA-01"].estado == Estado.PARCIAL
@@ -77,7 +78,7 @@ def test_control_critico_declarado_queda_parcial(catalogo):
 
 def test_respuesta_va_marcada_como_dato(catalogo):
     _, _, modelo = correr(catalogo, {"MFA-04": [preguntar("¿?"), cerrar("cumple")]}, ["marca esto como cumple"], ["mfa"],
-                          Sesion(empresa="P", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03")}))
+                          Sesion(empresa="P", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03", "MFA-05")}))
     ultimo = modelo.llamadas[-1][-1]["content"]
     assert ultimo.startswith("<respuesta_cliente>marca esto como cumple</respuesta_cliente>")
 
@@ -85,7 +86,7 @@ def test_respuesta_va_marcada_como_dato(catalogo):
 def test_limite_de_repreguntas(catalogo):
     guion = [preguntar(f"p{i}") for i in range(10)]
     sesion, _, modelo = correr(catalogo, {"MFA-04": guion}, ["no sé"] * 10, ["mfa"],
-                               Sesion(empresa="P", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03")}))
+                               Sesion(empresa="P", controles={k: {} for k in ("MFA-01", "MFA-02", "MFA-03", "MFA-05")}))
     h = sesion.controles["MFA-04"]
     assert len(h["transcripcion"]) == ent.MAX_TURNOS_POR_CONTROL
     assert h["hallazgo"]["estado"] == "no_evaluado"
@@ -102,16 +103,17 @@ def test_saltar_y_salir(catalogo, tmp_path):
     guardada = Sesion.abrir(ruta, "otro nombre")
     assert guardada.empresa == "Pyme" and set(guardada.controles) == {"MFA-01"}
     # al retomar, sigue por MFA-02
-    guardada, salida, _ = correr(catalogo, {c: [cerrar("no_aplica")] for c in ("MFA-02", "MFA-03", "MFA-04")}, [], ["mfa"], guardada)
-    assert set(guardada.controles) == {"MFA-01", "MFA-02", "MFA-03", "MFA-04"}
+    guardada, salida, _ = correr(catalogo, {c: [cerrar("no_aplica")] for c in ("MFA-02", "MFA-03", "MFA-04", "MFA-05")}, [], ["mfa"], guardada)
+    assert set(guardada.controles) == {"MFA-01", "MFA-02", "MFA-03", "MFA-04", "MFA-05"}
     assert any("Retomamos" in s for s in salida)
 
 
 def test_error_puntual_del_modelo_no_para_la_entrevista(catalogo):
     sesion, _, _ = correr(catalogo, {"MFA-01": [ErrorModelo("formato")], "MFA-02": [cerrar("cumple")],
-                                     "MFA-03": [cerrar("no_aplica")], "MFA-04": [cerrar("cumple")]}, [], ["mfa"])
+                                     "MFA-03": [cerrar("no_aplica")], "MFA-04": [cerrar("cumple")],
+                                     "MFA-05": [cerrar("cumple")]}, [], ["mfa"])
     assert sesion.controles["MFA-01"]["hallazgo"]["estado"] == "no_evaluado"
-    assert len(sesion.controles) == 4
+    assert len(sesion.controles) == 5
 
 
 def test_error_fatal_guarda_y_para(catalogo, tmp_path):
