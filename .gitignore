@@ -10,3 +10,4 @@ build/
 # Sesiones de entrevista: contienen datos de clientes
 sesiones/
 *.sesion.json
+informes/

@@ -1,0 +1,69 @@
+# Escenarios de riesgo típicos de una pyme pequeña (MAGERIT simplificado).
+# probabilidad_base: probabilidad de 1 a 5 sin ninguna salvaguarda (riesgo potencial).
+# impacto: daño de 1 a 5 si ocurre (económico, operativo, legal y reputacional). El consultor puede ajustarlo por cliente.
+# controles: salvaguardas del catálogo que reducen la probabilidad. Las críticas pesan el doble.
+# Fuentes de los escenarios: INCIBE (Protege tu empresa), ENISA Threat Landscape y CCN-CERT Ciberamenazas y tendencias.
+
+- id: R01
+  nombre: Ransomware
+  descripcion: Un programa cifra equipos y servidores, y a menudo roba datos antes, para pedir un rescate.
+  probabilidad_base: 4
+  impacto: 5
+  dimensiones: [disponibilidad, confidencialidad]
+  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02]
+
+- id: R02
+  nombre: Fraude por suplantación de correo
+  descripcion: Alguien se hace pasar por la empresa, un directivo o un proveedor para cambiar una cuenta bancaria o pedir un pago.
+  probabilidad_base: 4
+  impacto: 4
+  dimensiones: [integridad, autenticidad]
+  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04]
+
+- id: R03
+  nombre: Robo de cuentas por phishing o contraseñas filtradas
+  descripcion: Un atacante entra con credenciales robadas en el correo, la nube o las aplicaciones de la empresa.
+  probabilidad_base: 4
+  impacto: 4
+  dimensiones: [confidencialidad, integridad]
+  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05]
+
+- id: R04
+  nombre: Intrusión por acceso remoto o equipos de red expuestos
+  descripcion: Se entra por una VPN, escritorio remoto, herramienta de soporte o router sin segundo factor o sin actualizar.
+  probabilidad_base: 3
+  impacto: 5
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01]
+
+- id: R05
+  nombre: Explotación de vulnerabilidades sin parchear
+  descripcion: Un fallo conocido en un sistema, aplicación o servicio publicado se aprovecha antes de que se actualice.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [PAR-01, PAR-02, PAR-03, PAR-04, EXT-01, WEB-03]
+
+- id: R06
+  nombre: Pérdida de datos por avería, error o robo de un equipo
+  descripcion: Se pierden datos de negocio por un disco que falla, un borrado accidental o un portátil robado.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [disponibilidad, confidencialidad]
+  controles: [COP-01, COP-02, COP-03, COP-04]
+
+- id: R07
+  nombre: Compromiso o suplantación de la web y los subdominios
+  descripcion: La web o un subdominio se modifica, se secuestra o se usa para engañar a clientes.
+  probabilidad_base: 3
+  impacto: 3
+  dimensiones: [integridad, autenticidad]
+  controles: [WEB-01, WEB-02, WEB-03, EXT-01, EXT-02, DNS-02, DNS-03]
+
+- id: R08
+  nombre: Abuso de cuentas con privilegios
+  descripcion: Una cuenta de administrador o compartida se usa para tomar el control de los sistemas o borrar copias.
+  probabilidad_base: 3
+  impacto: 5
+  dimensiones: [integridad, disponibilidad]
+  controles: [MFA-02, CON-01, CON-02, COP-02, COP-04]
