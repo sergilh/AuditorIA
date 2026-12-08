@@ -125,8 +125,11 @@ class Entrevistador:
         self.preguntar = preguntar
         self.mostrar = mostrar
 
-    def entrevistar(self, sesion: Sesion, areas: list[str] | None = None) -> Sesion:
-        pendientes = [c for c in controles_de_entrevista(self.catalogo, areas) if c.id not in sesion.controles]
+    def entrevistar(self, sesion: Sesion, areas: list[str] | None = None, omitir: set[str] | None = None) -> Sesion:
+        """omitir: controles ya verificados por otra vía (por ejemplo, el conector de Microsoft 365)."""
+        omitir = omitir or set()
+        pendientes = [c for c in controles_de_entrevista(self.catalogo, areas)
+                      if c.id not in sesion.controles and c.id not in omitir]
         if not sesion.controles:
             self.mostrar(self.aviso)
         else:
