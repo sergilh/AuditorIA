@@ -351,14 +351,26 @@ $red = $null
 if ($Red) {
     $red = Intentar "red" {
         $PUERTOS = 21, 22, 23, 80, 135, 139, 443, 445, 554, 3389, 5900, 8080, 8443, 9100
-        $ip = Get-NetIPAddress -AddressFamily IPv4 |
-            Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" } |
-            Sort-Object InterfaceMetric | Select-Object -First 1
+        # La red de la oficina es la de la tarjeta que lleva a internet (ruta por defecto). Así no se escoge
+        # una tarjeta virtual de WSL, Hyper-V, Docker, VirtualBox o una VPN.
+        $virtuales = "vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|VPN|TAP|WireGuard|Tailscale|ZeroTier|Loopback"
+        $rutas = @(Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
+            Where-Object { $_.NextHop -and $_.NextHop -ne "0.0.0.0" } |
+            Sort-Object { $_.RouteMetric + (Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).InterfaceMetric })
+        $ruta = $rutas | Where-Object { $_.InterfaceAlias -notmatch $virtuales } | Select-Object -First 1
+        if (-not $ruta) { $ruta = $rutas | Select-Object -First 1 }
+        $candidatas = Get-NetIPAddress -AddressFamily IPv4 |
+            Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" }
+        $ip = $null
+        if ($ruta) { $ip = $candidatas | Where-Object { $_.InterfaceIndex -eq $ruta.InterfaceIndex } | Select-Object -First 1 }
+        if (-not $ip) {
+            $ip = $candidatas | Where-Object { $_.InterfaceAlias -notmatch $virtuales } |
+                Sort-Object InterfaceMetric | Select-Object -First 1
+        }
         if (-not $ip) { throw "No hay dirección IPv4 de red local." }
         $partes = $ip.IPAddress.Split(".")
         $prefijo = "$($partes[0]).$($partes[1]).$($partes[2])"
-        $puerta = (Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
-            Sort-Object RouteMetric | Select-Object -First 1).NextHop
+        $puerta = if ($ruta) { $ruta.NextHop } else { $null }
         $ping = @{}
         $tareas = @{}
         foreach ($i in 1..254) {
@@ -414,6 +426,7 @@ if ($Red) {
         }
         [ordered]@{
             segmento      = "$prefijo.0/24"
+            tarjeta       = "$($ip.InterfaceAlias)"
             prefijo_real  = $ip.PrefixLength
             puerta_enlace = $puerta
             dns           = @((Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceIndex $ip.InterfaceIndex).ServerAddresses)
