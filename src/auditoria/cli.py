@@ -166,13 +166,22 @@ def _ejecutar_m365(args, catalogo):
     from auditoria.conectores.graph import ClienteGraphReal
     from auditoria.conectores.m365 import evaluar_m365
 
-    client_id = args.m365_app or os.environ.get("AUDITORIA_M365_APP")
-    secreto = os.environ.get("AUDITORIA_M365_SECRETO")
-    if not client_id or not secreto:
-        raise SystemExit("Faltan AUDITORIA_M365_APP (o --m365-app) y AUDITORIA_M365_SECRETO. Ver docs/m365.md.")
-    hallazgos, faltan = evaluar_m365(ClienteGraphReal(args.m365_tenant, client_id, secreto), catalogo)
+    if getattr(args, "m365_demo", None):
+        from auditoria.conectores.demo import ClienteGraphDemo
+
+        print(f"    (DEMOSTRACIÓN: empresa ficticia con licencia {args.m365_demo}, no es un tenant real)")
+        graph = ClienteGraphDemo(args.m365_demo)
+    else:
+        client_id = args.m365_app or os.environ.get("AUDITORIA_M365_APP")
+        secreto = os.environ.get("AUDITORIA_M365_SECRETO")
+        if not client_id or not secreto:
+            raise SystemExit("Faltan AUDITORIA_M365_APP (o --m365-app) y AUDITORIA_M365_SECRETO. Ver docs/m365.md.")
+        graph = ClienteGraphReal(args.m365_tenant, client_id, secreto)
+    hallazgos, faltan = evaluar_m365(graph, catalogo)
     for h in hallazgos:
         print(f"    {_ICONO[h.estado]}{h.control_id}  {h.resumen}")
+        for d in h.detalles[:3]:
+            print(f"         - {d}")
     for motivo in sorted(set(faltan.values())):
         print(f"    (no se pudo leer: {motivo})")
     return hallazgos
@@ -184,6 +193,9 @@ def _cmd_m365(args) -> int:
 
     from auditoria.conectores.graph import url_consentimiento
 
+    if not args.m365_tenant and not args.m365_demo:
+        print("Indica --m365-tenant (tenant real) o --demo.", file=sys.stderr)
+        return 2
     if args.consentimiento:
         client_id = args.m365_app or os.environ.get("AUDITORIA_M365_APP")
         if not client_id:
@@ -193,7 +205,7 @@ def _cmd_m365(args) -> int:
         print(url_consentimiento(args.m365_tenant, client_id))
         return 0
     catalogo = cargar_catalogo()
-    print(f"Leyendo Microsoft 365 de {args.m365_tenant}...")
+    print(f"Leyendo Microsoft 365 de {args.m365_tenant or 'la empresa de demostración'}...")
     hallazgos = _ejecutar_m365(args, catalogo)
     if args.salida:
         ruta = Path(args.salida)
@@ -218,7 +230,8 @@ def _cmd_diagnosticar(args) -> int:
         print(exc, file=sys.stderr)
         return 2
     base = Path(args.carpeta)
-    pasos = 4 if args.m365_tenant else 3
+    usa_m365 = bool(args.m365_tenant or args.m365_demo)
+    pasos = 4 if usa_m365 else 3
     print(f"1/{pasos} Escaneo pasivo de {dominio}...")
     ctx = Contexto(resolutor=ResolutorDNS(), web=None if args.sin_web else ClienteWebReal(),
                    ct=None if args.sin_subdominios else FuenteCrtSh())
@@ -232,7 +245,7 @@ def _cmd_diagnosticar(args) -> int:
           f"{n[Estado.NO_EVALUADO]} sin evaluar. Guardado en {ruta_escaneo}")
 
     m365 = []
-    if args.m365_tenant:
+    if usa_m365:
         print(f"\n2/{pasos} Microsoft 365 (solo lectura)")
         m365 = _ejecutar_m365(args, catalogo)
         (base / f"{dominio}.m365.json").write_text(
@@ -297,9 +310,14 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
     g.add_argument("--m365-tenant", help="Dominio o id del tenant de Microsoft 365 del cliente (opcional)")
     g.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
+    g.add_argument("--m365-demo", nargs="?", const="premium", choices=["premium", "estandar"],
+                   help="Usar la empresa de demostración de Microsoft 365 en lugar de un tenant real")
     g.set_defaults(func=_cmd_diagnosticar)
     m = sub.add_parser("m365", help="Lee Microsoft 365 del cliente (solo lectura) y verifica controles")
-    m.add_argument("--m365-tenant", required=True, help="Dominio (empresa.onmicrosoft.com) o id del tenant")
+    m.add_argument("--m365-tenant", help="Dominio (empresa.onmicrosoft.com) o id del tenant")
+    m.add_argument("--demo", dest="m365_demo", nargs="?", const="premium", choices=["premium", "estandar"],
+                   help="Empresa ficticia con respuestas reales de Graph (premium: Business Premium; "
+                        "estandar: sin Entra ID P1 ni Intune)")
     m.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
     m.add_argument("--consentimiento", action="store_true", help="Solo muestra el enlace de consentimiento")
     m.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
