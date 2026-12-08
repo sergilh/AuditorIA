@@ -122,6 +122,30 @@
     "historial_archivos": false,
     "onedrive_carpetas": true
   },
+  "wifi": {
+    "adaptador": true,
+    "conectada": "Gestoria-Oficina",
+    "perfiles": [
+      {
+        "red": "Gestoria-Oficina",
+        "autenticacion": "WPA2PSK",
+        "cifrado": "AES",
+        "automatica": true
+      },
+      {
+        "red": "Gestoria-Invitados",
+        "autenticacion": "WPA2PSK",
+        "cifrado": "AES",
+        "automatica": false
+      },
+      {
+        "red": "Aeropuerto-Free",
+        "autenticacion": "open",
+        "cifrado": "none",
+        "automatica": false
+      }
+    ]
+  },
   "software": [
     {
       "nombre": "Google Chrome",

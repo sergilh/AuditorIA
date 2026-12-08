@@ -74,6 +74,12 @@
     "time_machine_auto": true,
     "software": []
   },
+  "wifi": {
+    "adaptador": true,
+    "conectada": "Gestoria-Oficina",
+    "seguridad": "spairport_security_mode_wpa2_personal",
+    "perfiles": null
+  },
   "software": [
     {
       "nombre": "Adobe Photoshop 2026",

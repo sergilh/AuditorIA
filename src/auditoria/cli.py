@@ -765,6 +765,30 @@ def _cmd_recolector(args) -> int:
     return 0
 
 
+def _cmd_documento(args) -> int:
+    """Plan de auditoría o acta de cierre del cliente, en Markdown y HTML imprimible."""
+    from pathlib import Path
+
+    from auditoria import documentos
+    from auditoria.web.almacen import AlmacenLocal
+
+    almacen = AlmacenLocal(Path(args.carpeta))
+    try:
+        if args.tipo == "acta" and not almacen.existe(args.dominio):
+            raise ValueError(f"No hay datos de {args.dominio} en {args.carpeta}: haz antes el alta y la recogida.")
+        md = documentos.desde_almacen(almacen, cargar_catalogo(), args.dominio, args.tipo)
+        ruta = almacen.ruta(args.dominio, f"{args.tipo}.md")
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    ruta.write_text(md, encoding="utf-8")
+    ruta.with_suffix(".html").write_text(
+        documentos.a_html(md, f"{documentos.TIPOS[args.tipo].capitalize()} · {args.dominio}"), encoding="utf-8")
+    print(f"Documento guardado en {ruta} y {ruta.with_suffix('.html').name}"
+          " (ábrelo en el navegador y guárdalo como PDF).")
+    return 0
+
+
 def _cmd_auditar(args) -> int:
     """Auditoría multiagente sobre la instantánea de evidencias."""
     from pathlib import Path
@@ -1003,6 +1027,11 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--sin-vulnerabilidades", action="store_true",
                     help="No consultar NVD/CISA las vulnerabilidades de los dispositivos de la red")
     rc.set_defaults(func=_cmd_recolector)
+    do = sub.add_parser("documento", help="Plan de auditoría (al empezar) o acta de cierre (al entregar)")
+    do.add_argument("tipo", choices=["plan", "acta"])
+    do.add_argument("dominio")
+    do.add_argument("--carpeta", default="informes")
+    do.set_defaults(func=_cmd_documento)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")

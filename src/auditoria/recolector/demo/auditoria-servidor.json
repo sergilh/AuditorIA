@@ -118,6 +118,11 @@
     "historial_archivos": false,
     "onedrive_carpetas": false
   },
+  "wifi": {
+    "adaptador": false,
+    "conectada": null,
+    "perfiles": []
+  },
   "software": [
     {
       "nombre": "a3ASESOR",

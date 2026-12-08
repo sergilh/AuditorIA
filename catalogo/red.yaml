@@ -4,7 +4,7 @@
   titulo: Wifi protegida
   descripcion: La wifi de la empresa usa WPA2 o WPA3, con una clave robusta distinta de la de fábrica que se cambia al irse alguien.
   severidad_si_falla: media
-  metodos: [prueba, entrevista]
+  metodos: [recolector, prueba, entrevista]
   preguntas:
     - La clave de la wifi, ¿es la que venía en la pegatina del router o la habéis cambiado?
     - ¿Cuándo se cambió por última vez? ¿Se cambia cuando se va un empleado?
@@ -254,3 +254,25 @@
     nis2: ["21.2.e"]
     ens: [op.exp.4]
     iso27001: [A.8.8]
+
+- id: RED-12
+  area: red
+  titulo: Equipos sin wifis abiertas de conexión automática
+  descripcion: Los portátiles no se conectan solos a redes wifi abiertas o con WEP (hoteles, cafeterías), donde un atacante puede crear una red falsa con el mismo nombre.
+  severidad_si_falla: baja
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+  criterios:
+    cumple: Ningún equipo tiene guardadas redes abiertas o WEP con conexión automática.
+    parcial: Un equipo con alguna red abierta de conexión automática.
+    no_cumple: Varios equipos con redes abiertas de conexión automática.
+  recomendacion: Olvidar las redes abiertas guardadas o quitarles la conexión automática, y usar el móvil como punto de acceso o una VPN fuera de la oficina.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.1", "12.6"]
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1]
+    iso27001: [A.8.20]

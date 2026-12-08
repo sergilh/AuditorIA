@@ -120,6 +120,30 @@
     "historial_archivos": false,
     "onedrive_carpetas": true
   },
+  "wifi": {
+    "adaptador": true,
+    "conectada": "Gestoria-Oficina",
+    "perfiles": [
+      {
+        "red": "Gestoria-Oficina",
+        "autenticacion": "WPA2PSK",
+        "cifrado": "AES",
+        "automatica": true
+      },
+      {
+        "red": "Hotel-Playa-WiFi",
+        "autenticacion": "open",
+        "cifrado": "none",
+        "automatica": true
+      },
+      {
+        "red": "Movil-Comercial",
+        "autenticacion": "WPA2PSK",
+        "cifrado": "AES",
+        "automatica": true
+      }
+    ]
+  },
   "software": [
     {
       "nombre": "Google Chrome",

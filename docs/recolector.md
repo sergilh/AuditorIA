@@ -16,7 +16,7 @@ powershell -ExecutionPolicy Bypass -File .\recolector.ps1
 - `-Dominio`: si el equipo está en un dominio de Windows, lee la política de contraseñas, las cuentas, los administradores y los equipos del Directorio Activo. Basta con ejecutarlo en un equipo del dominio.
 - `-Salida CARPETA`: dónde guardar el fichero.
 
-Lo que lee: versión y parches, antivirus (Defender u otro), cortafuegos, BitLocker, administradores locales, bloqueo de sesión, macros de Office, USB y reproducción automática, escritorio remoto y SMBv1, software instalado y copias de seguridad.
+Lo que lee: versión y parches, antivirus (Defender u otro), cortafuegos, BitLocker, administradores locales, bloqueo de sesión, macros de Office, USB y reproducción automática, escritorio remoto y SMBv1, wifi (red conectada y redes guardadas con su seguridad, sin las claves), software instalado y copias de seguridad.
 
 ## Sonda: toda la oficina desde un solo equipo (Windows)
 
@@ -58,7 +58,14 @@ sudo bash recolector.sh
 
 Sin `sudo` también funciona, pero no se lee Time Machine. Con `-u` consulta además las actualizaciones pendientes (tarda 1 o 2 minutos).
 
-Lo que lee: versión de macOS, FileVault, Gatekeeper, SIP, XProtect, cortafuegos, administradores, bloqueo de pantalla, actualizaciones automáticas e historial, SSH, compartir pantalla y archivos, Time Machine y aplicaciones.
+Lo que lee: versión de macOS, FileVault, Gatekeeper, SIP, XProtect, cortafuegos, administradores, bloqueo de pantalla, actualizaciones automáticas e historial, SSH, compartir pantalla y archivos, wifi conectada y su seguridad (sin la clave), Time Machine y aplicaciones.
+
+## Wifi
+
+La wifi se lee en cada equipo, sin la clave: Windows exporta los perfiles con `netsh wlan export profile` (sin `key=clear`) a una carpeta temporal que se borra al momento; el Mac usa `system_profiler`. Los nombres de red llegan a la IA con seudónimo.
+
+- **RED-01**: seguridad de la red a la que estaban conectados los equipos (abierta o WEP: no cumple; WPA o TKIP: parcial; WPA2, WPA3 o empresarial: cumple). La robustez de la clave no se comprueba, porque exigiría probarla.
+- **RED-12**: portátiles con redes abiertas o WEP guardadas con conexión automática (riesgo de red falsa con el mismo nombre). Solo en Windows: macOS no indica la seguridad de las redes guardadas.
 
 ## Incorporar los ficheros
 

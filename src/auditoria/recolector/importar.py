@@ -308,6 +308,59 @@ def _sin_nombres(datos: dict, inst: Instantanea) -> dict:
     return d
 
 
+# Seguridad de la wifi normalizada: abierta | wep | wpa (WPA1 o TKIP) | wpa2 | wpa3 | empresarial | desconocida
+_SEGURIDAD_WINDOWS = {"open": "abierta", "shared": "wep", "wpa": "wpa", "wpapsk": "wpa", "wpa2": "empresarial",
+                      "wpa2psk": "wpa2", "wpa3": "empresarial", "wpa3ent": "empresarial",
+                      "wpa3ent192": "empresarial", "wpa3sae": "wpa3", "owe": "wpa3"}
+
+
+def seguridad_wifi(autenticacion: str | None, cifrado: str | None = None) -> str:
+    """Traduce la seguridad que dan Windows (netsh) o macOS (system_profiler) a un nivel común."""
+    a = (autenticacion or "").strip().lower()
+    if not a:
+        return "desconocida"
+    if a.startswith("spairport_security_mode_"):  # macOS
+        m = a.removeprefix("spairport_security_mode_")
+        if m == "none":
+            return "abierta"
+        if m.startswith("wep"):
+            return "wep"
+        if "enterprise" in m:
+            return "empresarial"
+        if m.startswith("wpa3") or m == "owe":
+            return "wpa3"
+        if m.startswith("wpa2"):
+            return "wpa2"  # incluye el modo de transición WPA2/WPA3
+        if m.startswith("wpa"):
+            return "wpa"  # WPA1 o mixto WPA/WPA2
+        return "desconocida"
+    nivel = _SEGURIDAD_WINDOWS.get(a, "desconocida")
+    if nivel == "abierta" and (cifrado or "").strip().lower() == "wep":
+        return "wep"
+    if nivel in ("wpa2", "empresarial") and (cifrado or "").strip().lower() == "tkip":
+        return "wpa"
+    return nivel
+
+
+def wifi_normalizada(wifi: dict | None, inst: Instantanea) -> dict | None:
+    """Wifi del equipo con los nombres de red cambiados por seudónimos (pueden incluir nombres de personas)."""
+    if not isinstance(wifi, dict):
+        return None
+    perfiles = []
+    for p in _lista(wifi.get("perfiles")):
+        if isinstance(p, dict) and p.get("red"):
+            perfiles.append({"red": inst.seudonimo(str(p["red"]), "wifi"),
+                             "seguridad": seguridad_wifi(p.get("autenticacion"), p.get("cifrado")),
+                             "automatica": bool(p.get("automatica"))})
+    conectada = str(wifi.get("conectada") or "").strip() or None
+    seguridad = seguridad_wifi(wifi.get("seguridad")) if wifi.get("seguridad") else None
+    if conectada and seguridad is None:
+        alias = inst.seudonimo(conectada, "wifi")
+        seguridad = next((p["seguridad"] for p in perfiles if p["red"] == alias), "desconocida")
+    return {"adaptador": wifi.get("adaptador"), "conectada": inst.seudonimo(conectada, "wifi") if conectada else None,
+            "seguridad_conectada": seguridad, "perfiles": perfiles if wifi.get("perfiles") is not None else None}
+
+
 def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
     """Añade a la instantánea las evidencias de un fichero del recolector y devuelve el equipo normalizado."""
     equipo = normalizar(datos, inst)
@@ -337,6 +390,9 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
     ev("servicios", "red", "equipo_servicios", {"servicios": d.get("servicios"),
                                                 "riesgos": equipo.servicios_riesgo})
     ev("copias", "copias", "equipo_copias", {"copias": d.get("copias"), "encontradas": equipo.copias})
+    wifi = wifi_normalizada(datos.get("wifi"), inst)
+    if wifi:
+        ev("wifi", "red", "equipo_wifi", wifi)
     if d.get("red"):
         ev("red", "red", "descubrimiento_red", d["red"])
     if d.get("directorio"):
@@ -421,6 +477,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         servicios = inst.obtener(f"{base}/servicios")
         copias = inst.obtener(f"{base}/copias")
         software = inst.obtener(f"{base}/software")
+        wifi = inst.obtener(f"{base}/wifi")
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -432,6 +489,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "servicios": (servicios.datos.get("servicios") or {}) if servicios else {},
             "original": ev.datos.get("original") or {},
             "software": software.datos.get("software", []) if software else [],
+            "wifi": wifi.datos if wifi else None,
             "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
                   else "windows",
         })

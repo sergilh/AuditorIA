@@ -16,6 +16,7 @@ Usa la misma carpeta `informes/` que la línea de órdenes, así que un diagnós
 - Pruebas que ha subido el cliente: se abren con un clic y se marcan como cumple, parcial, no cumple o no válida.
 - Firma: no deja firmar si quedan pruebas sin revisar o revisiones de IA sin confirmar.
 - Informe: se regenera al abrirlo; el botón «Guardar como PDF» usa la impresión del navegador.
+- **Plan de auditoría** (para firmar con el cliente al empezar: alcance, fuentes, reglas, calendario y responsabilidades) y **acta de cierre** (trabajo hecho, cobertura, limitaciones, equipos que no se pudieron leer, resultado, firma del informe y cierre de accesos). También con `auditoria documento plan|acta DOMINIO`.
 
 ### Revisión técnica (equipos, red y agentes por área)
 

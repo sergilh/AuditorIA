@@ -29,7 +29,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03, MFA-05, CON-04, CON-05, ACC-06]
+  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03, MFA-05, CON-04, CON-05, ACC-06, RED-12]
   ajustes:
     datos_sensibles: {impacto: 1}
 
