@@ -29,7 +29,8 @@ param(
     [switch]$SinCredencial,   # usar la sesión actual (cuenta de administrador del dominio ya iniciada)
     [System.Management.Automation.PSCredential]$Credencial,
     [string]$Salida = ".",
-    [int]$EsperaSegundos = 300
+    [int]$EsperaSegundos = 300,
+    [switch]$IncluirEste      # solo para pruebas: leer también este equipo como si fuera otro
 )
 
 $ErrorActionPreference = "Stop"
@@ -72,7 +73,7 @@ $datosLocal = [IO.File]::ReadAllText($local.FullName) | ConvertFrom-Json
 $objetivos = [ordered]@{}
 function Anadir([string]$nombre, [string]$ip, [string]$origen) {
     if (-not $nombre -and -not $ip) { return }
-    $clave = if ($nombre) { ($nombre -split "\.")[0].ToUpper() } else { $ip }
+    $clave = if ($nombre -and $nombre -notmatch "^\d+(\.\d+){3}$") { ($nombre -split "\.")[0].ToUpper() } elseif ($nombre) { $nombre } else { $ip }
     if (-not $objetivos.Contains($clave)) {
         $objetivos[$clave] = [ordered]@{ equipo = $clave; destino = $(if ($nombre) { $nombre } else { $ip });
                                          ip = $ip; origen = @(); estado = $null; motivo = $null; fichero = $null }
@@ -94,7 +95,7 @@ if ($datosLocal.red) {
 }
 # Este equipo ya está revisado.
 foreach ($clave in @($objetivos.Keys)) {
-    if (EsLocal $objetivos[$clave].destino) { $objetivos.Remove($clave) }
+    if ((EsLocal $objetivos[$clave].destino) -and -not $IncluirEste) { $objetivos.Remove($clave) }
 }
 Write-Host ("2/4 Ordenadores encontrados además de este: {0}" -f $objetivos.Count)
 
@@ -111,6 +112,7 @@ foreach ($o in $objetivos.Values) {
     $destino = $o.destino
     Write-Host ("3/4 [{0}/{1}] {2}: " -f $n, $objetivos.Count, $o.equipo) -NoNewline
     $unidad = "AuditoriaSonda$n"
+    $remota = $null
     try {
         if (-not ((Puerto $destino 445) -or (Puerto $destino 135))) {
             $o.estado = "sin_respuesta"; $o.motivo = "No responde en los puertos de Windows (apagado, fuera de la oficina o cortafuegos)."
@@ -128,12 +130,16 @@ foreach ($o in $objetivos.Values) {
             $o.estado = "wmi_bloqueado"; $o.motivo = "WMI no accesible (cortafuegos de Windows o servicio): $($_.Exception.Message)"; throw "saltar"
         }
         $windir = $so.WindowsDirectory
+        $raiz = "\\$destino\ADMIN$"
         try {
-            $null = New-PSDrive -Name $unidad -PSProvider FileSystem -Root "\\$destino\ADMIN$" @conCredencial -ErrorAction Stop
+            if ($Credencial) {
+                $null = New-PSDrive -Name $unidad -PSProvider FileSystem -Root $raiz @conCredencial -ErrorAction Stop
+                $raiz = "${unidad}:"
+            } elseif (-not (Test-Path -LiteralPath "$raiz\Temp")) { throw "No se puede abrir $raiz" }
         } catch {
             $o.estado = "sin_admin_share"; $o.motivo = "El recurso Admin$ no es accesible: $($_.Exception.Message)"; throw "saltar"
         }
-        $remota = "${unidad}:\Temp\auditoria-sonda"
+        $remota = "$raiz\Temp\auditoria-sonda"
         $null = New-Item -ItemType Directory -Force -Path "$remota\salida"
         Copy-Item $recolector "$remota\recolector.ps1" -Force
         $local_remota = Join-Path $windir "Temp\auditoria-sonda"
@@ -153,10 +159,8 @@ foreach ($o in $objetivos.Values) {
     } catch {
         if ($_.Exception.Message -ne "saltar" -and -not $o.estado) { $o.estado = "error"; $o.motivo = $_.Exception.Message }
     } finally {
-        if (Get-PSDrive -Name $unidad -ErrorAction SilentlyContinue) {
-            Remove-Item "${unidad}:\Temp\auditoria-sonda" -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-PSDrive -Name $unidad -ErrorAction SilentlyContinue
-        }
+        if ($remota) { Remove-Item -LiteralPath $remota -Recurse -Force -ErrorAction SilentlyContinue; $remota = $null }
+        if (Get-PSDrive -Name $unidad -ErrorAction SilentlyContinue) { Remove-PSDrive -Name $unidad -ErrorAction SilentlyContinue }
     }
     Write-Host $(if ($o.estado -eq "leido") { "leído" } else { "NO leído ($($o.motivo))" })
 }
