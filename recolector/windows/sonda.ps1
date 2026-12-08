@@ -38,6 +38,7 @@ $VERSION_FORMATO = 1
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
 if (-not (Test-Path $recolector)) { throw "Falta recolector.ps1 junto a la sonda." }
+$hashRecolector = (Get-FileHash $recolector).Hash
 
 $marca = Get-Date -Format "yyyyMMdd-HHmm"
 $base = Join-Path (New-Item -ItemType Directory -Force -Path $Salida).FullName "sonda-$env:COMPUTERNAME-$marca"
@@ -145,10 +146,15 @@ foreach ($o in $objetivos.Values) {
         } catch {
             $o.estado = "sin_admin_share"; $o.motivo = "El recurso Admin$ no es accesible: $($_.Exception.Message)"; throw "saltar"
         }
-        $remota = "$raiz\Temp\auditoria-sonda"
-        $null = New-Item -ItemType Directory -Force -Path "$remota\salida"
-        Copy-Item $recolector "$remota\recolector.ps1" -Force
-        $local_remota = Join-Path $windir "Temp\auditoria-sonda"
+        # Carpeta de nombre aleatorio y nueva: un usuario del equipo no puede haberla preparado de antemano para
+        # cambiar el script que se ejecutará con permisos de administrador.
+        $carpetaRemota = "auditoria-sonda-" + [guid]::NewGuid().ToString("N")
+        $remota = "$raiz\Temp\$carpetaRemota"
+        $null = New-Item -ItemType Directory -Path $remota -ErrorAction Stop
+        $null = New-Item -ItemType Directory -Path "$remota\salida" -ErrorAction Stop
+        Copy-Item $recolector "$remota\recolector.ps1"
+        if ((Get-FileHash "$remota\recolector.ps1").Hash -ne $hashRecolector) { $o.estado = "error"; $o.motivo = "La copia del recolector no coincide con el original."; throw "saltar" }
+        $local_remota = Join-Path $windir "Temp\$carpetaRemota"
         $orden = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$local_remota\recolector.ps1`" -Salida `"$local_remota\salida`""
         $r = Invoke-WmiMethod -Class Win32_Process -Name Create -ArgumentList $orden -ComputerName $destino @conCredencial
         if ($r.ReturnValue -ne 0) { $o.estado = "error"; $o.motivo = "No se pudo lanzar el recolector (código $($r.ReturnValue))."; throw "saltar" }

@@ -20,6 +20,8 @@ FORMATO = "auditoria-recolector"
 FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
 FORMATO_VULNERABILIDADES = "auditoria-vulnerabilidades-red"  # lo genera vulnerabilidades_red.py
 MAX_FICHERO = 30 * 1024 * 1024
+MAX_ZIP = 300 * 1024 * 1024  # descomprimido: una oficina grande con la sonda no llega a esto
+MAX_MIEMBROS_ZIP = 500
 DEMO = Path(__file__).parent / "demo"
 
 # Windows Server 2016 (14393) tiene soporte hasta el 12-1-2027; 2012 R2 (9600) ya no. Revisar en enero.
@@ -462,12 +464,18 @@ def extraer_zip(ruta: Path, destino: Path) -> list[Path]:
             miembros = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith(".json")]
             if not miembros:
                 raise ErrorRecolector(f"{Path(ruta).name}: el .zip no contiene ficheros de la sonda.")
+            if len(miembros) > MAX_MIEMBROS_ZIP or sum(m.file_size for m in miembros) > MAX_ZIP:
+                raise ErrorRecolector(f"{Path(ruta).name}: el .zip es demasiado grande para ser de la sonda.")
             for m in miembros:
                 if m.file_size > MAX_FICHERO:
                     raise ErrorRecolector(f"{m.filename}: demasiado grande.")
                 nombre = re.sub(r"[^\w.-]", "_", Path(m.filename.replace("\\", "/")).name)[-100:]
                 fichero = destino / nombre
-                fichero.write_bytes(z.read(m))
+                with z.open(m) as origen:
+                    contenido = origen.read(MAX_FICHERO + 1)
+                if len(contenido) > MAX_FICHERO:
+                    raise ErrorRecolector(f"{m.filename}: demasiado grande.")
+                fichero.write_bytes(contenido)
                 leer(fichero)
                 salida.append(fichero)
     except zipfile.BadZipFile as exc:

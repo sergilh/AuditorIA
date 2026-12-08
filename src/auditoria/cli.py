@@ -796,6 +796,32 @@ def _cmd_documento(args) -> int:
     return 0
 
 
+def _cmd_borrar(args) -> int:
+    """Borra todos los datos de un cliente (al acabar el plazo de conservación pactado)."""
+    from pathlib import Path
+
+    from auditoria.web.almacen import AlmacenLocal
+
+    almacen = AlmacenLocal(Path(args.carpeta))
+    try:
+        rutas = almacen.ficheros_de(args.dominio)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if not rutas:
+        print(f"No hay datos de {args.dominio} en {args.carpeta}.")
+        return 0
+    for r in rutas:
+        print(f"  {r}{'/ (carpeta)' if r.is_dir() else ''}")
+    if not args.confirmar:
+        print("No se ha borrado nada. Repite con --confirmar para borrarlo (no se puede deshacer).")
+        return 0
+    almacen.borrar(args.dominio)
+    print(f"Borrados {len(rutas)} elementos de {args.dominio}. Recuerda vaciar la papelera y las copias de este "
+          "equipo si las hay.")
+    return 0
+
+
 def _cmd_auditar(args) -> int:
     """Auditoría multiagente sobre la instantánea de evidencias."""
     from pathlib import Path
@@ -1039,6 +1065,11 @@ def main(argv: list[str] | None = None) -> int:
     do.add_argument("dominio")
     do.add_argument("--carpeta", default="informes")
     do.set_defaults(func=_cmd_documento)
+    bo = sub.add_parser("borrar", help="Borra todos los datos de un cliente (fin del plazo de conservación)")
+    bo.add_argument("dominio")
+    bo.add_argument("--carpeta", default="informes")
+    bo.add_argument("--confirmar", action="store_true", help="Sin esto solo enseña lo que se borraría")
+    bo.set_defaults(func=_cmd_borrar)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
