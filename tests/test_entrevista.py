@@ -161,3 +161,50 @@ def test_guardar_crea_la_carpeta(tmp_path):
     ruta = tmp_path / "sesiones" / "nueva.sesion.json"
     Sesion(empresa="P", ruta=ruta).guardar()
     assert ruta.exists()
+
+
+# ---------- errores reales de la API
+
+def _error_api(cls, status, mensaje):
+    import anthropic
+    import httpx2 as httpx
+
+    peticion = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    return cls(mensaje, response=httpx.Response(status, request=peticion), body=None)
+
+
+class ClienteQueFalla:
+    def __init__(self, errores, final=None):
+        self.errores = list(errores)
+        self.final = final
+        self.llamadas = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.llamadas.append(kwargs)
+        if self.errores:
+            raise self.errores.pop(0)
+        return self.final
+
+
+def test_400_por_fallbacks_reintenta_sin_respaldo():
+    import anthropic
+
+    turno = {"accion": "cerrar", "mensaje": "ok", "estado": "cumple", "resumen": "r", "pruebas_solicitadas": []}
+    cliente = ClienteQueFalla([_error_api(anthropic.BadRequestError, 400, "fallbacks: not available for this account")],
+                              respuesta_api(json.dumps(turno)))
+    modelo = ModeloClaude(cliente=cliente)
+    assert modelo.siguiente("s", []).estado == "cumple"
+    assert "fallbacks" in cliente.llamadas[0] and "fallbacks" not in cliente.llamadas[1]
+    assert modelo.respaldo_ante_rechazo is False
+
+
+@pytest.mark.parametrize("status,fatal", [(400, True), (404, True), (529, False)])
+def test_errores_4xx_son_fatales_y_5xx_no(status, fatal):
+    import anthropic
+
+    cls = {400: anthropic.BadRequestError, 404: anthropic.NotFoundError, 529: anthropic.APIStatusError}[status]
+    cliente = ClienteQueFalla([_error_api(cls, status, "model not found")])
+    with pytest.raises(ErrorModeloFatal if fatal else ErrorModelo) as info:
+        ModeloClaude(cliente=cliente).siguiente("s", [])
+    assert "model not found" in str(info.value)
