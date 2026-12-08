@@ -347,9 +347,9 @@ function LeerServicio([string]$ip, [int]$puerto) {
         return $null
     } catch { return $null } finally { $c.Close() }
 }
-$red = $null
+$redLocal = $null
 if ($Red) {
-    $red = Intentar "red" {
+    $redLocal = Intentar "red" {
         $PUERTOS = 21, 22, 23, 80, 135, 139, 443, 445, 554, 3389, 5900, 8080, 8443, 9100
         # La red de la oficina es la de la tarjeta que lleva a internet (ruta por defecto). Así no se escoge
         # una tarjeta virtual de WSL, Hyper-V, Docker, VirtualBox o una VPN.
@@ -524,7 +524,7 @@ $resultado = [ordered]@{
     wifi              = $wifi
     copias            = $copias
     software          = $software
-    red               = $red
+    red               = $redLocal
     directorio        = $directorio
     errores           = $errores
 }
