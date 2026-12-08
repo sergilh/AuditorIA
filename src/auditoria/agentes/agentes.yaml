@@ -1,0 +1,32 @@
+# Configuración de los agentes. Se puede copiar y pasar con --config para cambiarla.
+
+# Precio en dólares por millón de tokens (entrada, salida). Haiku 5.5 sube a 0,50 / 2,50 por encima
+# de 100 000 tokens de entrada por petición; las herramientas mantienen las peticiones por debajo.
+precios:
+  claude-haiku-5-5: [0.10, 0.50]
+  claude-sonnet-5-5: [2.0, 10.0]
+  claude-opus-5-5: [4.0, 20.0]
+
+# Gasto máximo de todos los agentes juntos en un diagnóstico. Al llegar, los agentes paran y su área
+# se queda con las comprobaciones sin IA.
+presupuesto_dolares: 3.0
+
+# Agentes en paralelo.
+paralelo: 4
+
+por_defecto:
+  modelo: claude-haiku-5-5
+  esfuerzo: medium      # low | medium | high
+  max_pasos: 14         # llamadas al modelo por agente
+  max_tokens: 8000      # salida por llamada
+
+agentes:
+  identidad: {}
+  equipos: {}
+  parches: {}
+  red: {}
+  correo: {}
+  exposicion: {}
+  copias: {}
+  datos: {}
+  gobierno: {}

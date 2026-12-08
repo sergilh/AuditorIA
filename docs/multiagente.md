@@ -12,7 +12,7 @@ Diseño aprobado el 8-12-2026: https://claude.ai/artifact/D8MPCmNSA8C7ja7NxCpH6m
 1. Instantánea de evidencias (hecho)
 2. Recolector Windows y Mac + empresa de demostración (hecho, ver docs/recolector.md)
 3. Conector Intune/Defender y enlaces compartidos de SharePoint/OneDrive (hecho: datos en bruto de M365 y Defender, ver docs/m365.md)
-4. Motor de agentes y 9 agentes por área (`agentes.yaml`)
+4. Motor de agentes y 9 agentes por área (`agentes.yaml`) (hecho: `auditoria auditar`, sin probar con la API real)
 5. Analista de riesgos, redactor y revisor de calidad
 6. Panel con hallazgos y evidencias
 7. Catálogo ampliado de equipos y red
