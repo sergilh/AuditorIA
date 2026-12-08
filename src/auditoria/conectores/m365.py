@@ -60,10 +60,20 @@ class DatosM365:
             "Falta el permiso Policy.Read.All o la licencia Entra ID P1.")
 
     def usuarios(self) -> list[dict] | None:
-        return self._consultar("usuarios", lambda: self.graph.listar(
-            "/users?$select=id,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity"
-            "&$top=500"),
-            "Falta el permiso User.Read.All/AuditLog.Read.All o la licencia Entra ID P1.")
+        """Usuarios con su último inicio de sesión; sin Entra ID P1, Graph rechaza signInActivity y se piden sin él."""
+        campos = "id,userPrincipalName,accountEnabled,userType,createdDateTime"
+
+        def leer():
+            try:
+                return self.graph.listar(f"/users?$select={campos},signInActivity&$top=500")
+            except ErrorGraph as exc:
+                if exc.estado not in (400, 403):
+                    raise
+                self.faltan["inicio_sesion"] = ("Sin datos de último inicio de sesión: requiere AuditLog.Read.All "
+                                                "y la licencia Entra ID P1.")
+                return self.graph.listar(f"/users?$select={campos}&$top=500")
+
+        return self._consultar("usuarios", leer, "Falta el permiso User.Read.All.")
 
     def dominios(self) -> list[str] | None:
         r = self._consultar("dominios", lambda: [d["id"].lower() for d in self.graph.listar("/domains")],
@@ -82,8 +92,15 @@ class DatosM365:
             "Falta el permiso DeviceManagementManagedDevices.Read.All.")
 
     def reglas_buzon(self, usuario_id: str) -> list[dict] | None:
-        return self._consultar(f"reglas:{usuario_id}", lambda: self.graph.listar(
-            f"/users/{usuario_id}/mailFolders/inbox/messageRules"), "Falta el permiso MailboxSettings.Read.")
+        """Un usuario sin buzón (sin licencia de Exchange) da 404: se ignora."""
+        try:
+            return self.graph.listar(f"/users/{usuario_id}/mailFolders/inbox/messageRules")
+        except ErrorGraph as exc:
+            if exc.estado == 404:
+                return None
+            self.faltan.setdefault("reglas", "Falta el permiso MailboxSettings.Read." if exc.estado in (401, 403)
+                                   else str(exc))
+            return None
 
 
 def _fecha(texto: str | None) -> datetime | None:
@@ -168,8 +185,6 @@ def mfa_admins(datos: DatosM365) -> Resultado | None:
 def cuentas_inactivas(datos: DatosM365) -> Resultado | None:
     usuarios = datos.usuarios()
     if not usuarios or not any("signInActivity" in u for u in usuarios):
-        if usuarios is not None:
-            datos.faltan.setdefault("inicio_sesion", "Sin datos de último inicio de sesión (requiere Entra ID P1).")
         return None
     limite = datos.ahora - timedelta(days=DIAS_INACTIVIDAD)
     activos = [u for u in usuarios if u.get("accountEnabled") and u.get("userType", "Member") == "Member"]
@@ -291,14 +306,16 @@ def reenvio_externo(datos: DatosM365) -> Resultado | None:
     if not usuarios or dominios is None:
         return None
     hallados = []
-    for u in [u for u in usuarios if u.get("accountEnabled")][:MAX_BUZONES]:
+    miembros = [u for u in usuarios if u.get("accountEnabled") and u.get("userType", "Member") == "Member"]
+    for u in miembros[:MAX_BUZONES]:
         for regla in datos.reglas_buzon(u["id"]) or []:
             if regla.get("isEnabled", True):
                 for d in _externos(regla, dominios):
                     hallados.append(f"{u['userPrincipalName']} → {d}")
     if not hallados:
         return None
-    return Resultado(Estado.NO_CUMPLE, f"{len(hallados)} reglas reenvían correo a buzones externos.",
+    texto = "1 regla reenvía" if len(hallados) == 1 else f"{len(hallados)} reglas reenvían"
+    return Resultado(Estado.NO_CUMPLE, f"{texto} correo a buzones externos.",
                      [f"Reenvíos: {', '.join(hallados[:20])}"], {"reenvios_externos": len(hallados)})
 
 
