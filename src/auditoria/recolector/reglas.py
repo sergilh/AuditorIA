@@ -6,6 +6,7 @@ cita las evidencias de la instantánea en las que se apoya.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 
@@ -18,6 +19,8 @@ from auditoria.recolector.importar import equipos_de
 BLOQUEO_MAXIMO = 900  # 15 minutos
 DIAS_PARCHE = 45
 DIAS_INACTIVIDAD = 45
+DIAS_CLAVE_ADMIN = 365
+DIAS_ADMIN_INTEGRADO = 30
 
 
 def _agregado(pares: list[tuple[str, bool | None]], que: str, bien: str, mal: str) -> Resultado | None:
@@ -190,6 +193,396 @@ def cuentas_inactivas(_eqs, inst):
                      f"{DIAS_INACTIVIDAD} días.", detalles, evidencia)
 
 
+def _por_numero(malos: list[str], total: int, que: str, bien: str, uno_parcial: bool = True,
+                evidencia: dict | None = None) -> Resultado:
+    """Cumple sin casos; parcial con uno (si `uno_parcial`); no cumple con más."""
+    evidencia = {"revisados": total, "con_problemas": len(malos), **(evidencia or {})}
+    detalles = [f"{que}: {', '.join(malos[:20])}"] if malos else []
+    if not malos:
+        return Resultado(Estado.CUMPLE, bien, detalles, evidencia)
+    estado = Estado.PARCIAL if len(malos) == 1 and uno_parcial else Estado.NO_CUMPLE
+    return Resultado(estado, f"{que}: {len(malos)} de {total}.", detalles, evidencia)
+
+
+def _puestos(eqs):
+    return [e for e in eqs if e["tipo"] != "servidor"]
+
+
+# --- Red interna: descubrimiento de la red y servicios de los equipos --------------------------------
+
+def _dispositivos(inst: Instantanea) -> list[dict]:
+    vistos, salida = set(), []
+    for ev in inst.buscar(tipo="descubrimiento_red"):
+        for d in ev.datos.get("dispositivos") or []:
+            if d.get("ip") not in vistos:
+                vistos.add(d.get("ip"))
+                salida.append(d)
+    return salida
+
+
+def _nombre_disp(d: dict) -> str:
+    return f"{d.get('ip')}" + (f" ({d['nombre'].split('.')[0]})" if d.get("nombre") else "")
+
+
+def _es_ordenador(d: dict) -> bool:
+    puertos = set(d.get("puertos") or [])
+    return bool(puertos & {135, 3389}) or bool(d.get("es_este_equipo"))
+
+
+INSEGUROS = {23: "Telnet", 21: "FTP", 5900: "VNC"}
+
+
+def protocolos_en_claro(eqs, inst):
+    disp = _dispositivos(inst)
+    if not disp:
+        return None
+    hallados, telnet = [], False
+    for d in disp:
+        malos = [INSEGUROS[p] for p in d.get("puertos") or [] if p in INSEGUROS]
+        if malos:
+            hallados.append(f"{_nombre_disp(d)}: {', '.join(malos)}")
+            telnet = telnet or "Telnet" in malos
+    evidencia = {"dispositivos": len(disp), "con_protocolos_en_claro": len(hallados)}
+    detalles = [f"Servicios sin cifrar: {'; '.join(hallados)}"] if hallados else []
+    if not hallados:
+        return Resultado(Estado.CUMPLE, f"Ninguno de los {len(disp)} dispositivos de la red ofrece Telnet, FTP ni "
+                         "VNC.", detalles, evidencia)
+    if telnet or len(hallados) > 1:
+        return Resultado(Estado.NO_CUMPLE, f"{len(hallados)} dispositivos de la red con servicios que envían las "
+                         "contraseñas sin cifrar" + (" (incluido Telnet)." if telnet else "."), detalles, evidencia)
+    return Resultado(Estado.PARCIAL, "Un dispositivo de la red ofrece FTP o VNC sin cifrar.", detalles, evidencia)
+
+
+def video_en_red(eqs, inst):
+    disp = _dispositivos(inst)
+    if not disp:
+        return None
+    camaras = [_nombre_disp(d) for d in disp if 554 in (d.get("puertos") or []) and not _es_ordenador(d)]
+    r = _por_numero(camaras, len(disp), "Cámaras o grabadores (vídeo RTSP) en la red de los ordenadores",
+                    "No hay cámaras ni grabadores en la red de los ordenadores.")
+    if camaras:
+        r.resumen = (f"{len(camaras)} {'cámara o grabador' if len(camaras) == 1 else 'cámaras o grabadores'} en la "
+                     "misma red que los ordenadores.")
+    return r
+
+
+def panel_sin_cifrar(eqs, inst):
+    disp = [d for d in _dispositivos(inst) if not _es_ordenador(d)]
+    con_web = [d for d in disp if set(d.get("puertos") or []) & {80, 8080, 443, 8443}]
+    if not con_web:
+        return None
+    solo_http = [d for d in con_web if not set(d.get("puertos") or []) & {443, 8443}]
+    graves = [d for d in solo_http if d.get("es_puerta_enlace") or "nas" in str(d.get("nombre") or "").lower()]
+    evidencia = {"con_panel_web": len(con_web), "solo_http": len(solo_http)}
+    detalles = [f"Panel web sin HTTPS: {', '.join(_nombre_disp(d) for d in solo_http)}"] if solo_http else []
+    if not solo_http:
+        return Resultado(Estado.CUMPLE, f"Los {len(con_web)} dispositivos con panel web lo ofrecen por HTTPS.",
+                         detalles, evidencia)
+    if graves:
+        return Resultado(Estado.NO_CUMPLE, "El router o el NAS solo se administran por HTTP, sin cifrar.", detalles,
+                         evidencia)
+    return Resultado(Estado.PARCIAL, f"{len(solo_http)} dispositivos solo con panel web sin cifrar (HTTP).",
+                     detalles, evidencia)
+
+
+def equipos_sin_revisar(eqs, inst):
+    disp = _dispositivos(inst)
+    if not disp:
+        return None
+    revisados = {e["nombre"].split(".")[0].upper() for e in eqs}
+    ordenadores = [d for d in disp if _es_ordenador(d)]
+    faltan = [_nombre_disp(d) for d in ordenadores if not d.get("es_este_equipo")
+              and (not d.get("nombre") or d["nombre"].split(".")[0].upper() not in revisados)]
+    evidencia = {"ordenadores_en_red": len(ordenadores), "revisados": len(eqs), "sin_revisar": len(faltan)}
+    detalles = [f"Ordenadores en la red sin revisar: {', '.join(faltan)}"] if faltan else []
+    if not faltan:
+        return Resultado(Estado.CUMPLE, f"Los {len(ordenadores)} ordenadores Windows vistos en la red están "
+                         "revisados.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
+                     f"{len(faltan)} ordenadores de la red sin revisar con el recolector.", detalles, evidencia)
+
+
+def escritorio_remoto(eqs, _inst):
+    windows = [e for e in eqs if e["so"] == "windows" and e["servicios"]]
+    if not windows:
+        return None
+    activos = [e for e in windows if e["servicios"].get("escritorio_remoto")]
+    sin_nla = [e["nombre"] for e in activos if not e["servicios"].get("rdp_nla")]
+    puestos = [e["nombre"] for e in activos if e["tipo"] != "servidor"]
+    evidencia = {"equipos_windows": len(windows), "con_escritorio_remoto": len(activos), "sin_nla": len(sin_nla)}
+    detalles = []
+    if sin_nla:
+        detalles.append(f"Escritorio remoto sin NLA: {', '.join(sin_nla)}")
+    if puestos:
+        detalles.append(f"Puestos con escritorio remoto activo: {', '.join(puestos)}")
+    if sin_nla:
+        return Resultado(Estado.NO_CUMPLE, f"{len(sin_nla)} {'equipo' if len(sin_nla) == 1 else 'equipos'} con "
+                         "escritorio remoto sin autenticación previa (NLA).", detalles, evidencia)
+    if puestos:
+        return Resultado(Estado.PARCIAL, f"Escritorio remoto activo (con NLA) en {len(puestos)} de los puestos.",
+                         detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Escritorio remoto desactivado en los puestos y con NLA donde se usa.", detalles,
+                     evidencia)
+
+
+def smb1(eqs, _inst):
+    windows = [e for e in eqs if e["so"] == "windows" and e["servicios"]]
+    if not windows:
+        return None
+    activos = [e for e in windows if e["servicios"].get("smb1_servidor")]
+    r = _por_numero([e["nombre"] for e in activos], len(windows), "Equipos con SMBv1 activo",
+                    f"SMBv1 desactivado en los {len(windows)} equipos Windows revisados.")
+    if any(e["tipo"] == "servidor" for e in activos):
+        r.estado = Estado.NO_CUMPLE
+    return r
+
+
+def compartir_en_puestos(eqs, _inst):
+    puestos = _puestos(eqs)
+    if not puestos:
+        return None
+    textos = ("pantalla", "archivos", "SSH")
+    malos = [f"{e['nombre']} ({'; '.join(x for x in e['servicios_riesgo'] if any(t in x for t in textos))})"
+             for e in puestos if any(any(t in x for t in textos) for x in e["servicios_riesgo"])]
+    return _por_numero(malos, len(puestos), "Puestos con servicios para entrar en ellos",
+                       f"Ninguno de los {len(puestos)} puestos tiene activado compartir pantalla, archivos ni SSH.")
+
+
+# --- Equipos ----------------------------------------------------------------------------------------------
+
+def uac(eqs, _inst):
+    windows = [e for e in eqs if e["so"] == "windows"]
+    if not windows:
+        return None
+    # Sin valor en el registro, Windows lo deja activado.
+    malos = [e["nombre"] for e in windows if str(e["original"].get("uac")) == "0"]
+    return _por_numero(malos, len(windows), "Control de cuentas de usuario desactivado",
+                       f"El control de cuentas de usuario está activado en los {len(windows)} equipos Windows.")
+
+
+def protecciones_mac(eqs, _inst):
+    macs = [e for e in eqs if e["so"] == "macos" and e["original"].get("protecciones")]
+    if not macs:
+        return None
+    malos, sip_off = [], False
+    for e in macs:
+        pr = e["original"]["protecciones"]
+        fallos = [n for n, k in (("Gatekeeper", "gatekeeper"), ("SIP", "sip")) if pr.get(k) is False]
+        if fallos:
+            malos.append(f"{e['nombre']} ({', '.join(fallos)} desactivado)")
+            sip_off = sip_off or "SIP" in fallos
+    r = _por_numero(malos, len(macs), "Mac con protecciones desactivadas",
+                    "Gatekeeper y SIP activados " + ("en el Mac." if len(macs) == 1 else f"en los {len(macs)} Mac."))
+    if sip_off:
+        r.estado = Estado.NO_CUMPLE
+    return r
+
+
+def cifrado_fijos(eqs, _inst):
+    fijos = [e for e in eqs if e["tipo"] != "portatil"]
+    if not fijos:
+        return None
+    return _agregado([(e["nombre"], e["cifrado_ok"]) for e in fijos], "cifrado",
+                     "(sobremesas y servidores) tienen el disco cifrado", "Sobremesa o servidor sin cifrar")
+
+
+# --- Copias -------------------------------------------------------------------------------------------
+
+def copia_puestos(eqs, _inst):
+    puestos = _puestos(eqs)
+    if not puestos:
+        return None
+    pares = [(e["nombre"], any(not c.startswith("Carpetas sincronizadas") for c in e["copias"])) for e in puestos]
+    r = _agregado(pares, "copias", "tienen copia de lo que guardan en local", "Sin copia de lo guardado en el equipo")
+    if r is not None:
+        r.detalles.append("Sincronizar con OneDrive no cuenta como copia.")
+    return r
+
+
+# --- Software -----------------------------------------------------------------------------------------
+
+def _version(texto: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", texto or "")[:3])
+
+
+FUERA_DE_SOPORTE: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"\bOffice\b.*\b(2007|2010|2013|2016|2019)\b", re.I), "sin soporte de Microsoft (2016 y 2019 desde el 14-10-2025)"),
+    (re.compile(r"Flash Player", re.I), "sin soporte desde el 31-12-2020"),
+    (re.compile(r"Silverlight", re.I), "sin soporte desde el 12-10-2021"),
+    (re.compile(r"QuickTime", re.I), "sin soporte en Windows desde 2016"),
+    (re.compile(r"(Reader|Acrobat)\s+(XI|X|2015|2017)\b", re.I), "versión clásica de Adobe sin soporte"),
+    (re.compile(r"\bJava\s*(\(TM\)\s*)?[67]\b", re.I), "Java 6 o 7 sin soporte"),
+]
+
+
+def _problema_software(s: dict) -> str | None:
+    nombre, version = str(s.get("nombre") or ""), str(s.get("version") or "")
+    for patron, motivo in FUERA_DE_SOPORTE:
+        if patron.search(nombre):
+            return f"{nombre}: {motivo}"
+    m = re.search(r"\bJava\s*8\s*Update\s*(\d+)", nombre, re.I)
+    if m and int(m.group(1)) <= 202:
+        return f"{nombre}: sin parches desde 2019 (la última versión gratuita de Java 8)"
+    if re.match(r"WinRAR", nombre, re.I) and _version(version or nombre) and _version(version or nombre) < (7, 13):
+        return f"{nombre}: versión con fallos explotados (CVE-2025-8088, corregido en 7.13)"
+    if re.match(r"7-Zip", nombre, re.I) and _version(version or nombre) and _version(version or nombre) < (24, 9):
+        return f"{nombre}: versión con fallos explotados (CVE-2025-0411, corregido en 24.09)"
+    return None
+
+
+def software_sin_soporte(eqs, _inst):
+    con_lista = [e for e in eqs if e["software"]]
+    if not con_lista:
+        return None
+    malos = []
+    for e in con_lista:
+        problemas = [p for p in (_problema_software(s) for s in e["software"]) if p]
+        if problemas:
+            malos.append(f"{e['nombre']}: {'; '.join(problemas)}")
+    r = _por_numero(malos, len(con_lista), "Equipos con programas sin soporte o con fallos graves conocidos",
+                    f"Ninguno de los {len(con_lista)} equipos tiene programas sin soporte conocidos.")
+    r.detalles = [f"Sin soporte o vulnerable: {m}" for m in malos]
+    return r
+
+
+ACCESO_REMOTO = {
+    "AnyDesk": r"AnyDesk", "TeamViewer": r"TeamViewer", "RustDesk": r"RustDesk", "Supremo": r"Supremo",
+    "Splashtop": r"Splashtop", "ScreenConnect": r"ScreenConnect|ConnectWise Control", "LogMeIn": r"LogMeIn",
+    "VNC": r"UltraVNC|TightVNC|RealVNC|VNC Server|TigerVNC", "Escritorio remoto de Chrome": r"Chrome Remote Desktop",
+    "GoTo Resolve": r"GoTo Resolve", "Zoho Assist": r"Zoho Assist", "DWService": r"DWAgent",
+}
+
+
+def acceso_remoto(eqs, _inst):
+    con_lista = [e for e in eqs if e["software"]]
+    if not con_lista:
+        return None
+    marcas: dict[str, list[str]] = {}
+    for e in con_lista:
+        for s in e["software"]:
+            for marca, patron in ACCESO_REMOTO.items():
+                if re.search(patron, str(s.get("nombre") or ""), re.I):
+                    marcas.setdefault(marca, [])
+                    if e["nombre"] not in marcas[marca]:
+                        marcas[marca].append(e["nombre"])
+    detalles = [f"{m}: {', '.join(n)}" for m, n in sorted(marcas.items())]
+    evidencia = {"equipos": len(con_lista), "marcas": sorted(marcas)}
+    if not marcas:
+        return Resultado(Estado.CUMPLE, "No hay herramientas de acceso remoto instaladas.", detalles, evidencia)
+    if len(marcas) == 1:
+        return Resultado(Estado.PARCIAL, f"Hay {next(iter(marcas))} instalado: confirmar que es la herramienta "
+                         "acordada con el proveedor y que está protegida.", detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{len(marcas)} herramientas distintas de acceso remoto instaladas.",
+                     detalles, evidencia)
+
+
+# --- Directorio activo (cuentas) ------------------------------------------------------------------------
+
+def _fecha_iso(texto):
+    return datetime.fromisoformat(texto.replace("Z", "+00:00")) if texto else None
+
+
+def _ahora(ev):
+    return ev.recogida if ev.recogida.tzinfo else ev.recogida.replace(tzinfo=timezone.utc)
+
+
+def bloqueo_cuentas(_eqs, inst):
+    ev = _directorio(inst)
+    pol = (ev.datos.get("politica") or {}) if ev else {}
+    if "bloqueo_intentos" not in pol:
+        return None
+    n = pol["bloqueo_intentos"] or 0
+    evidencia = {"bloqueo_intentos": n}
+    if n == 0:
+        return Resultado(Estado.NO_CUMPLE, "Las cuentas del dominio no se bloquean por intentos fallidos.", [],
+                         evidencia)
+    if n <= 10:
+        return Resultado(Estado.CUMPLE, f"Las cuentas se bloquean tras {n} intentos fallidos.", [], evidencia)
+    return Resultado(Estado.PARCIAL, f"Las cuentas se bloquean tras {n} intentos: demasiados.", [], evidencia)
+
+
+def cuentas_sin_clave(_eqs, inst):
+    ev = _directorio(inst)
+    usuarios = (ev.datos.get("usuarios") or []) if ev else []
+    if not usuarios:
+        return None
+    activas = [u.get("cuenta") for u in usuarios if u.get("sin_clave") and u.get("activa")]
+    inactivas = [u.get("cuenta") for u in usuarios if u.get("sin_clave") and not u.get("activa")]
+    evidencia = {"cuentas": len(usuarios), "activas_sin_clave": len(activas), "desactivadas_sin_clave": len(inactivas)}
+    if activas:
+        return Resultado(Estado.NO_CUMPLE, f"{len(activas)} cuentas activas no necesitan contraseña.",
+                         [f"Cuentas activas sin contraseña exigida: {', '.join(map(str, activas))}"], evidencia)
+    if inactivas:
+        return Resultado(Estado.PARCIAL, f"{len(inactivas)} cuentas desactivadas no necesitan contraseña.",
+                         [f"Cuentas desactivadas sin contraseña exigida: {', '.join(map(str, inactivas))}"], evidencia)
+    return Resultado(Estado.CUMPLE, f"Las {len(usuarios)} cuentas del dominio exigen contraseña.", [], evidencia)
+
+
+def _privilegiadas(ev):
+    return [u for u in ev.datos.get("usuarios") or [] if u.get("privilegiada") and u.get("activa")]
+
+
+def clave_admins(_eqs, inst):
+    ev = _directorio(inst)
+    if ev is None:
+        return None
+    privs = [u for u in _privilegiadas(ev) if u.get("clave_cambiada")]
+    if not privs:
+        return None
+    ahora = _ahora(ev)
+    edades = {u.get("cuenta"): (ahora - _fecha_iso(u["clave_cambiada"])).days for u in privs}
+    viejas = {c: d for c, d in edades.items() if d > DIAS_CLAVE_ADMIN}
+    evidencia = {"privilegiadas": len(privs), "dias_por_cuenta": edades}
+    detalles = [f"{c}: contraseña de hace {d} días" for c, d in viejas.items()]
+    if not viejas:
+        return Resultado(Estado.CUMPLE, f"Las {len(privs)} cuentas privilegiadas han cambiado la contraseña en el "
+                         "último año.", detalles, evidencia)
+    estado = Estado.NO_CUMPLE if max(viejas.values()) > 3 * 365 else Estado.PARCIAL
+    return Resultado(estado, f"{len(viejas)} cuentas privilegiadas con la contraseña de hace más de un año.",
+                     detalles, evidencia)
+
+
+def pocos_admins_dominio(_eqs, inst):
+    ev = _directorio(inst)
+    if ev is None or not ev.datos.get("usuarios"):
+        return None
+    privs = [u.get("cuenta") for u in _privilegiadas(ev)]
+    evidencia = {"privilegiadas": len(privs)}
+    detalles = [f"Cuentas activas con privilegios: {', '.join(map(str, privs))}"] if privs else []
+    n = len(privs)
+    if n <= 3:
+        return Resultado(Estado.CUMPLE, f"{n} cuentas con privilegios de administrador del dominio.", detalles,
+                         evidencia)
+    return Resultado(Estado.PARCIAL if n <= 5 else Estado.NO_CUMPLE,
+                     f"{n} cuentas con privilegios de administrador del dominio: demasiadas.", detalles, evidencia)
+
+
+_INTEGRADO = re.compile(r"^(administrador|administrator)$", re.I)
+
+
+def admin_integrado(_eqs, inst):
+    ev = _directorio(inst)
+    if ev is None or not ev.datos.get("usuarios"):
+        return None
+    usuarios = ev.datos["usuarios"]
+    integrado = next((u for u in usuarios if _INTEGRADO.match(inst.revelar(str(u.get("cuenta") or "")))), None)
+    if integrado is None:
+        return None
+    otros = [u for u in _privilegiadas(ev) if u is not integrado]
+    ultimo = _fecha_iso(integrado.get("ultimo_inicio"))
+    dias = (_ahora(ev) - ultimo).days if ultimo else None
+    evidencia = {"activa": bool(integrado.get("activa")), "dias_desde_ultimo_uso": dias,
+                 "otras_cuentas_admin": len(otros)}
+    if not integrado.get("activa") or dias is None or dias > DIAS_ADMIN_INTEGRADO:
+        return Resultado(Estado.CUMPLE, "La cuenta Administrador integrada no se usa en el día a día.", [], evidencia)
+    detalle = [f"Último inicio de sesión de la cuenta Administrador integrada: hace {dias} días."]
+    if otros:
+        return Resultado(Estado.PARCIAL, f"La cuenta Administrador integrada se ha usado hace {dias} días, aunque "
+                         "hay cuentas de administrador nominales.", detalle, evidencia)
+    return Resultado(Estado.NO_CUMPLE, "La cuenta Administrador integrada es la única de administrador y se usa.",
+                     detalle, evidencia)
+
+
 # control → (comprobación, tipos de evidencia en que se apoya)
 COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-01": (antivirus, ("equipo_proteccion",)),
@@ -203,6 +596,24 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PAR-03": (soportados, ("equipo_sistema",)),
     "CON-03": (politica_contrasenas, ("directorio_activo",)),
     "ACC-02": (cuentas_inactivas, ("directorio_activo",)),
+    "RED-04": (protocolos_en_claro, ("descubrimiento_red",)),
+    "RED-05": (video_en_red, ("descubrimiento_red",)),
+    "RED-06": (escritorio_remoto, ("equipo_servicios",)),
+    "RED-07": (smb1, ("equipo_servicios",)),
+    "RED-08": (compartir_en_puestos, ("equipo_servicios",)),
+    "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios")),
+    "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
+    "PRO-08": (uac, ("equipo_proteccion",)),
+    "PRO-09": (protecciones_mac, ("equipo_proteccion",)),
+    "PRO-10": (cifrado_fijos, ("equipo_proteccion",)),
+    "COP-05": (copia_puestos, ("equipo_copias",)),
+    "PAR-05": (software_sin_soporte, ("software_instalado",)),
+    "PAR-06": (acceso_remoto, ("software_instalado",)),
+    "CON-04": (bloqueo_cuentas, ("directorio_activo",)),
+    "CON-05": (cuentas_sin_clave, ("directorio_activo",)),
+    "CON-06": (clave_admins, ("directorio_activo",)),
+    "ACC-04": (pocos_admins_dominio, ("directorio_activo",)),
+    "ACC-05": (admin_integrado, ("directorio_activo",)),
 }
 
 
@@ -217,7 +628,7 @@ def evaluar_recolector(inst: Instantanea, catalogo: dict[str, Control]) -> list[
         detalles = [inst.revelar(d) for d in res.detalles]
         if "usuarios_admin" in res.evidencia:
             res.evidencia["usuarios_admin"] = [inst.revelar(u) for u in res.evidencia["usuarios_admin"]]
-        if tipos[0] != "directorio_activo":
+        if tipos[0] not in ("directorio_activo", "descubrimiento_red"):
             detalles.append(f"Resultado sobre los {len(eqs)} equipos revisados con el recolector.")
         control = catalogo[control_id]
         hallazgos.append(Hallazgo(

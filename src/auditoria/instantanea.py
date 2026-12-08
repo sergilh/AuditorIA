@@ -212,7 +212,9 @@ def desde_hallazgos(inst: Instantanea, hallazgos: Iterable[Hallazgo], catalogo: 
             sujeto=str(h.evidencia.get("dominio") or inst.dominio),
             tipo="resultado_comprobacion",
             control_id=h.control_id,
-            datos={"estado": h.estado.value, "resumen": h.resumen, "detalles": h.detalles,
-                   "datos": {k: v for k, v in h.evidencia.items() if k != "fuente"}},
+            # Los detalles de M365 y Google llevan correos de usuarios: a los agentes les llegan con seudónimos.
+            datos=json.loads(inst.ocultar(json.dumps(
+                {"estado": h.estado.value, "resumen": h.resumen, "detalles": h.detalles,
+                 "datos": {k: v for k, v in h.evidencia.items() if k != "fuente"}}, ensure_ascii=False))),
         )))
     return nuevas

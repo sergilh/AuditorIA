@@ -46,3 +46,28 @@
     rgpd: ["32.1.b"]
     ens: [mp.si.5]
     iso27001: [A.7.14, A.8.10]
+
+- id: DAT-03
+  area: datos
+  titulo: Compartir con externos limitado en SharePoint y OneDrive
+  descripcion: Los documentos de la empresa no se pueden compartir con enlaces abiertos a cualquiera, y lo compartido con externos está acotado.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Compartís documentos con clientes o proveedores desde OneDrive o SharePoint? ¿Con enlaces que puede abrir cualquiera?
+  pruebas_aceptadas:
+    - Captura de la configuración de uso compartido del centro de administración de SharePoint
+  criterios:
+    cumple: Compartir solo con personas de la empresa o con invitados ya existentes, o con externos limitados a dominios concretos.
+    parcial: Compartir con externos que inician sesión, sin enlaces abiertos a cualquiera.
+    no_cumple: Se permiten enlaces que abre cualquiera sin iniciar sesión.
+  recomendacion: En el centro de administración de SharePoint, bajar el nivel a «Invitados nuevos y existentes», poner caducidad a los enlaces, impedir que los externos vuelvan a compartir y, si se puede, limitar a los dominios de clientes y proveedores.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["3.3"]
+    nist_csf: [PR.DS-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    rgpd: ["32.1.b", "25.2"]
+    ens: [mp.info.2, op.acc.4]
+    iso27001: [A.5.14, A.5.15]

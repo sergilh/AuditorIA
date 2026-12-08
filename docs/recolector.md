@@ -36,7 +36,14 @@ Lo que lee: versión de macOS, FileVault, Gatekeeper, SIP, XProtect, cortafuegos
 python -m auditoria.cli recolector empresa.es C:\ruta\a\los\ficheros
 ```
 
-Valida los ficheros, los guarda en `informes/recolector/empresa.es/`, rehace la instantánea de evidencias y comprueba 11 controles (PRO-01 a PRO-07, PAR-01, PAR-03 y, con dominio, CON-03 y ACC-02). El resultado (`empresa.es.recolector.json`) entra en `informe` y en `diagnosticar`, y la entrevista ya no pregunta esos controles.
+Valida los ficheros, los guarda en `informes/recolector/empresa.es/`, rehace la instantánea de evidencias y comprueba hasta 29 controles:
+
+- Equipos: PRO-01 a PRO-10 (antivirus, cortafuegos, cifrado de portátiles y de sobremesas, bloqueo, administradores, macros, USB, UAC y protecciones de macOS).
+- Actualizaciones y software: PAR-01, PAR-03, PAR-05 (programas sin soporte o con fallos explotados, como Office 2016/2019, Java 8 antiguo o WinRAR anterior a 7.13) y PAR-06 (herramientas de acceso remoto como AnyDesk o TeamViewer).
+- Servicios de los equipos: RED-06 (escritorio remoto y NLA), RED-07 (SMBv1) y RED-08 (compartir pantalla, archivos o SSH en los puestos).
+- Con `-Red`: RED-04 (Telnet, FTP o VNC en la red), RED-05 (cámaras en la red de los ordenadores), RED-09 (ordenadores de la red sin revisar) y RED-10 (paneles de administración sin HTTPS).
+- Copias: COP-05 (copia de portátiles y puestos; OneDrive sincronizado no cuenta).
+- Con `-Dominio`: CON-03 a CON-06 (política, bloqueo por intentos, cuentas sin contraseña, contraseñas viejas de administradores) y ACC-02, ACC-04 y ACC-05 (cuentas sin uso, número de administradores, uso de la cuenta Administrador integrada). El resultado (`empresa.es.recolector.json`) entra en `informe` y en `diagnosticar`, y la entrevista ya no pregunta esos controles.
 
 Para probar sin equipos reales: `python -m auditoria.cli recolector gestoria-demo.es --demo` (gestoría ficticia con 4 equipos Windows, un Mac, red y dominio).
 

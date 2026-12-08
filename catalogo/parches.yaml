@@ -91,3 +91,50 @@
     nis2: ["21.2.e"]
     ens: [op.exp.4]
     iso27001: [A.8.8, A.8.20]
+
+- id: PAR-05
+  area: parches
+  titulo: Sin aplicaciones fuera de soporte
+  descripcion: No hay instaladas versiones de programas que el fabricante ya no actualiza (Office 2016 o 2019, Flash, Java antiguo, Acrobat antiguo...).
+  severidad_si_falla: alta
+  metodos: [recolector, conector, prueba]
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+  criterios:
+    cumple: Ningún equipo tiene programas fuera de soporte.
+    parcial: Un equipo con algún programa fuera de soporte.
+    no_cumple: Varios equipos con programas fuera de soporte.
+  recomendacion: Desinstalar lo que no se usa y pasar a una versión con soporte (Microsoft 365 Apps en lugar de Office 2016/2019, Acrobat Reader actual, Java 21 o 25 si un programa lo pide).
+  esfuerzo: medio
+  coste_orientativo: "0 € desinstalar; Microsoft 365 Business Standard unos 12 €/usuario/mes"
+  referencias:
+    cis: ["2.2", "7.4"]
+    nist_csf: [PR.PS-02, ID.AM-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8, A.8.19]
+
+- id: PAR-06
+  area: parches
+  titulo: Herramientas de acceso remoto controladas
+  descripcion: Solo hay instalada la herramienta de soporte remoto que la empresa ha decidido usar, porque AnyDesk, TeamViewer y similares son la puerta de entrada favorita en las estafas de falso soporte y en el ransomware.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Qué programa usa vuestro informático para conectarse a los ordenadores? ¿Pide aceptar la conexión?
+    - ¿Hay más programas de control remoto instalados que no se usen?
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+  criterios:
+    cumple: Ninguna herramienta de acceso remoto, o una sola marca acordada con el proveedor.
+    parcial: Una sola marca, pero hay que confirmar que está autorizada y protegida con contraseña o MFA.
+    no_cumple: Varias marcas distintas de acceso remoto instaladas.
+  recomendacion: Elegir una sola herramienta de soporte con MFA y aceptación del usuario, desinstalar el resto y avisar al personal de que nadie legítimo les pedirá instalar un programa de control remoto por teléfono.
+  esfuerzo: bajo
+  coste_orientativo: "0 € desinstalar; licencia de soporte remoto 20-50 €/mes"
+  referencias:
+    cis: ["2.3", "2.5"]
+    nist_csf: [ID.AM-02, PR.PS-02]
+    nis2: ["21.2.e", "21.2.i"]
+    ens: [op.exp.2, op.acc.6]
+    iso27001: [A.8.19, A.5.19]

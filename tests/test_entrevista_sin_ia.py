@@ -20,12 +20,13 @@ def respuestas_para(control, opcion):
 
 def test_todas_las_preguntas_y_eleccion(catalogo):
     controles = controles_de_entrevista(catalogo, ["copias"])
-    opciones = ["3", "1", "4", "0"][:len(controles)]
+    opciones = ["3", "1", "4", "0", "2"][:len(controles)]
     respuestas = [r for c, o in zip(controles, opciones) for r in respuestas_para(c, o)]
     sesion, salida = correr(catalogo, respuestas, ["copias"])
     assert salida[0] == AVISO_SIN_IA
     hallazgos = {h.control_id: h for h in sesion.hallazgos()}
-    esperado = {"3": Estado.NO_CUMPLE, "1": Estado.CUMPLE, "4": Estado.NO_APLICA, "0": Estado.NO_EVALUADO}
+    esperado = {"3": Estado.NO_CUMPLE, "1": Estado.CUMPLE, "4": Estado.NO_APLICA, "0": Estado.NO_EVALUADO,
+                "2": Estado.PARCIAL}
     for control, opcion in zip(controles, opciones):
         h = hallazgos[control.id]
         assert h.respaldo == Respaldo.DECLARADO

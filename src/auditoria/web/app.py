@@ -152,7 +152,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
             crudo = evidencias_m365.recoger(graph, ClienteDefenderDemo())
             crudo["demostracion"] = True
             evidencias_m365.guardar(crudo, almacen.ruta(dominio, "m365.crudo.json"))
-            hallazgos += evidencias_m365.evaluar_defender(crudo, catalogo)
+            hallazgos += evidencias_m365.evaluar_crudo(crudo, catalogo)
         elif conector == "google":
             from auditoria.conectores.demo import ClienteGoogleDemo
             from auditoria.conectores.workspace import evaluar_workspace

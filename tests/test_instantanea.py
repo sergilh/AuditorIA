@@ -89,3 +89,17 @@ def test_cli_instantanea(tmp_path, catalogo, capsys):
 
 def test_cli_instantanea_sin_datos(tmp_path):
     assert main(["instantanea", "nada.es", "--carpeta", str(tmp_path)]) == 2
+
+
+def test_los_resultados_importados_llevan_seudonimos(catalogo):
+    from auditoria.instantanea import Instantanea, desde_hallazgos
+    from auditoria.modelos import Estado, Hallazgo, Respaldo
+
+    inst = Instantanea(dominio="pyme.es")
+    h = Hallazgo(control_id="ACC-06", estado=Estado.CUMPLE, respaldo=Respaldo.VERIFICADO, severidad="baja",
+                 resumen="2 administradores", detalles=["Administradores globales: ana@pyme.es, luis@pyme.es"],
+                 evidencia={"fuente": "Microsoft 365", "admins": ["ana@pyme.es"]})
+    [ev] = desde_hallazgos(inst, [h], catalogo, "m365")
+    texto = json.dumps(ev.datos)
+    assert "ana@pyme.es" not in texto and "luis@pyme.es" not in texto
+    assert "ana@pyme.es" in inst.revelar(texto)

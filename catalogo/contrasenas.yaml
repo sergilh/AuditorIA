@@ -67,3 +67,69 @@
     nis2: ["21.2.i"]
     ens: [op.acc.6]
     iso27001: [A.5.17]
+
+- id: CON-04
+  area: contrasenas
+  titulo: Bloqueo de cuentas tras intentos fallidos
+  descripcion: Las cuentas del dominio se bloquean un tiempo tras varios intentos fallidos de contraseña, para frenar los ataques que prueban contraseñas.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio
+  criterios:
+    cumple: Bloqueo tras 10 intentos fallidos o menos.
+    parcial: Bloqueo tras más de 10 intentos.
+    no_cumple: Sin bloqueo por intentos fallidos.
+  recomendacion: Configurar en la directiva de dominio el bloqueo tras 10 intentos fallidos durante 15 minutos o más.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.10"]
+    nist_csf: [PR.AA-03]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.8.5]
+
+- id: CON-05
+  area: contrasenas
+  titulo: Todas las cuentas exigen contraseña
+  descripcion: Ninguna cuenta del dominio está marcada como «no necesita contraseña».
+  severidad_si_falla: alta
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio
+  criterios:
+    cumple: Todas las cuentas activas exigen contraseña.
+    parcial: Alguna cuenta desactivada sin contraseña exigida.
+    no_cumple: Alguna cuenta activa no necesita contraseña.
+  recomendacion: Quitar la marca «no necesita contraseña» (PASSWD_NOTREQD) y poner una contraseña larga a esas cuentas, o eliminarlas si no se usan.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.2"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17]
+
+- id: CON-06
+  area: contrasenas
+  titulo: Contraseñas de las cuentas de administrador renovadas
+  descripcion: Las cuentas con privilegios del dominio no llevan años con la misma contraseña.
+  severidad_si_falla: media
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio
+  criterios:
+    cumple: Todas las cuentas privilegiadas han cambiado la contraseña en el último año.
+    parcial: Alguna cuenta privilegiada con la contraseña de hace más de un año.
+    no_cumple: Alguna cuenta privilegiada con la contraseña de hace más de tres años.
+  recomendacion: Cambiar las contraseñas de las cuentas de administrador por otras largas y únicas guardadas en el gestor de contraseñas, y cambiarlas cuando se vaya alguien que las conocía o cambie de proveedor.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.2", "5.4"]
+    nist_csf: [PR.AA-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17, A.8.2]

@@ -122,3 +122,38 @@ def test_tareas_de_windows_no_cuentan_como_copias():
     datos["copias"]["tareas_programadas"] = [{"nombre": "RegIdleBackup", "ruta": "\\Microsoft\\Windows\\Registry\\",
                                               "estado": "Ready"}]
     assert normalizar(datos, Instantanea(dominio="x.es")).copias == []
+
+
+def test_reglas_de_red_equipos_y_cuentas(demo, catalogo):
+    h = {x.control_id: x for x in evaluar_recolector(demo, catalogo)}
+    esperado = {"RED-04": Estado.NO_CUMPLE, "RED-05": Estado.PARCIAL, "RED-06": Estado.NO_CUMPLE,
+                "RED-07": Estado.NO_CUMPLE, "RED-08": Estado.PARCIAL, "RED-09": Estado.CUMPLE,
+                "RED-10": Estado.PARCIAL, "PRO-08": Estado.CUMPLE, "PRO-09": Estado.CUMPLE,
+                "PRO-10": Estado.NO_CUMPLE, "COP-05": Estado.PARCIAL, "PAR-05": Estado.NO_CUMPLE,
+                "PAR-06": Estado.PARCIAL, "CON-04": Estado.NO_CUMPLE, "CON-05": Estado.CUMPLE,
+                "CON-06": Estado.CUMPLE, "ACC-04": Estado.CUMPLE, "ACC-05": Estado.PARCIAL}
+    assert {c: h[c].estado for c in esperado} == esperado
+    assert "Telnet" in h["RED-04"].resumen and "192.168.1.30" in h["RED-04"].detalles[0]
+    assert any("CVE-2025-8088" in d for d in h["PAR-05"].detalles)
+    assert h["RED-04"].evidencia["citas"] == ["recolector/servidor/red"]
+    assert all(c.startswith("recolector/") and c.endswith("/software") for c in h["PAR-06"].evidencia["citas"])
+    # cada control lo puede revisar el agente de su área con las evidencias que cita
+    from auditoria.instantanea import agente_de_area
+    for x in h.values():
+        agente = agente_de_area(catalogo[x.control_id].area)
+        assert not demo.citas_invalidas(x.evidencia["citas"], agente), x.control_id
+
+
+def test_software_sin_soporte_y_acceso_remoto():
+    from auditoria.recolector.reglas import _problema_software, acceso_remoto
+
+    assert _problema_software({"nombre": "Microsoft Office Profesional Plus 2016", "version": "16.0.4266"})
+    assert _problema_software({"nombre": "Microsoft 365 Apps para empresas - es-es", "version": "16.0.1"}) is None
+    assert _problema_software({"nombre": "WinRAR 7.13 (64 bits)", "version": "7.13.0"}) is None
+    assert _problema_software({"nombre": "7-Zip 23.01 (x64)", "version": "23.01"})
+    assert _problema_software({"nombre": "Java 8 Update 471", "version": "8.0.4710"}) is None
+    eqs = [{"nombre": "PC1", "software": [{"nombre": "AnyDesk"}, {"nombre": "TeamViewer"}]},
+           {"nombre": "PC2", "software": [{"nombre": "Google Chrome"}]}]
+    r = acceso_remoto(eqs, None)
+    assert r.estado == Estado.NO_CUMPLE and r.evidencia["marcas"] == ["AnyDesk", "TeamViewer"]
+    assert acceso_remoto([{"nombre": "PC2", "software": [{"nombre": "Chrome"}]}], None).estado == Estado.CUMPLE
