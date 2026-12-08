@@ -13,7 +13,7 @@ from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
 from auditoria.perfil import Perfil
-from auditoria.riesgos import Accion, Riesgo
+from auditoria.riesgos import Accion, Riesgo, nivel_texto
 
 
 NIS2_LETRAS = {
@@ -107,6 +107,7 @@ class DatosInforme:
     perfil: Perfil | None = None
     firma: dict | None = None  # firma vigente del consultor (revision.firma_vigente)
     evolucion: list[str] | None = None  # sección de comparación con el diagnóstico anterior
+    agentes: dict | None = None  # resumen, riesgos y peticiones de la auditoría con agentes (cierre.cargar_para_informe)
 
 
 def generar_informe(d: DatosInforme) -> str:
@@ -146,6 +147,16 @@ def generar_informe(d: DatosInforme) -> str:
     # 1. Resumen ejecutivo
     w("## 1. Resumen ejecutivo")
     w("")
+    ag = d.agentes or {}
+    if ag.get("resumen"):
+        w(ag["resumen"])
+        w("")
+        for p in ag.get("puntos_clave", []):
+            w(f"- {p}")
+        w("")
+        w("*Resumen redactado con IA a partir de los hallazgos y comprobado por un revisor automático; "
+          "pendiente de revisión del consultor.*")
+        w("")
     cuenta = {e: sum(1 for x in estado.values() if x == e) for e in Estado}
     w(f"Se han evaluado {evaluados} de {aplicables} controles aplicables: {cuenta[Estado.CUMPLE]} cumplen, "
       f"{cuenta[Estado.PARCIAL]} parcialmente y {cuenta[Estado.NO_CUMPLE]} no cumplen. No se da una nota única, "
@@ -219,6 +230,32 @@ def generar_informe(d: DatosInforme) -> str:
         w(f"| **{r.escenario.nombre}**<br>{_celda(r.escenario.descripcion)} | {r.probabilidad} | {r.impacto} | "
           f"{_ICONO_NIVEL[r.nivel_texto]} {r.nivel} ({r.nivel_texto}) | {_celda(r.justificacion)} |")
     w("")
+    explicaciones = {r.escenario.id: r for r in d.riesgos if r.escenario.id in ag.get("explicaciones", {})}
+    if explicaciones:
+        w("**Por qué en esta empresa:**")
+        w("")
+        for eid, r in explicaciones.items():
+            w(f"- **{r.escenario.nombre}**: {ag['explicaciones'][eid]}")
+        w("")
+    if ag.get("riesgos_extra"):
+        w("### Riesgos propios de esta empresa")
+        w("")
+        w("Escenarios que combinan varios hallazgos de esta empresa, propuestos por el analista de riesgos (IA).")
+        w("")
+        w("| Riesgo | Probabilidad | Impacto | Nivel | Controles |")
+        w("|---|---|---|---|---|")
+        for x in ag["riesgos_extra"]:
+            texto = nivel_texto(x["nivel"])
+            w(f"| **{_celda(x['nombre'])}**<br>{_celda(x['descripcion'])} | {x['probabilidad']} | {x['impacto']} | "
+              f"{_ICONO_NIVEL[texto]} {x['nivel']} ({texto}) | {', '.join(x['controles'])} |")
+        w("")
+    if ag.get("riesgos_agentes"):
+        orden = ["critica", "alta", "media", "baja"]
+        w("### Riesgos concretos detectados en la revisión técnica")
+        w("")
+        for x in sorted(ag["riesgos_agentes"], key=lambda x: orden.index(x.get("gravedad", "baja"))):
+            w(f"- **[{x.get('gravedad')}] {x.get('titulo')}**: {x.get('descripcion')}")
+        w("")
 
     # 4. Plan de acción
     w("## 4. Plan de acción")
@@ -240,6 +277,15 @@ def generar_informe(d: DatosInforme) -> str:
         for a in del_plazo:
             w(f"| {a.control_id} | {_celda(a.descripcion)} | {_RESPONSABLE[a.responsable]} | {a.esfuerzo} | "
               f"{_celda(a.coste or '—')} | {_celda(a.motivo)} | {', '.join(a.riesgos) or '—'} |")
+        w("")
+
+    if ag.get("peticiones"):
+        w("### Información pendiente de aportar")
+        w("")
+        w("Para completar la evaluación hace falta:")
+        w("")
+        for x in ag["peticiones"]:
+            w(f"- {x['control_id']}: {x['que_falta']}")
         w("")
 
     # 5. Cumplimiento

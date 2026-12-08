@@ -22,6 +22,7 @@ class Auditoria:
     informes: list[InformeAgente] = field(default_factory=list)
     coste: float = 0.0
     presupuesto: float = 0.0
+    cierre: object | None = None  # agentes.cierre.Cierre
     fecha: str = field(default_factory=lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
     def hallazgos(self) -> list[Hallazgo]:
@@ -39,7 +40,8 @@ class Auditoria:
         ruta.write_text(json.dumps({
             "dominio": self.dominio, "fecha": self.fecha, "huella_instantanea": self.huella,
             "coste_dolares": round(self.coste, 4), "presupuesto_dolares": self.presupuesto,
-            "agentes": [i.a_dict() for i in self.informes]}, ensure_ascii=False, indent=2), encoding="utf-8")
+            "agentes": [i.a_dict() for i in self.informes],
+            "cierre": self.cierre.a_dict() if self.cierre is not None else None}, ensure_ascii=False, indent=2), encoding="utf-8")
         return ruta
 
 

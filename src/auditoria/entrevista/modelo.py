@@ -56,6 +56,7 @@ class ModeloClaude:
         self.cliente = cliente or anthropic.Anthropic()
         self.modelo = modelo
         self.respaldo_ante_rechazo = respaldo_ante_rechazo
+        self.ultimo_uso = None  # uso de tokens de la última llamada, para calcular el gasto
 
     def _crear(self, sistema: str, mensajes: list[dict], esquema: dict | None = None, esfuerzo: str = "low"):
         extra = {}
@@ -105,6 +106,7 @@ class ModeloClaude:
                 # Un error 4xx se repetiría en todos los temas: mejor parar y enseñarlo.
                 raise ErrorModeloFatal(f"La API rechazó la petición ({exc.status_code}): {exc.message}") from exc
             raise ErrorModelo(f"Error temporal de la API ({exc.status_code}): {exc.message}") from exc
+        self.ultimo_uso = getattr(respuesta, "usage", None)
         if respuesta.stop_reason == "refusal":
             raise ErrorModelo("El modelo ha declinado responder a este paso.")
         if respuesta.stop_reason == "max_tokens":
