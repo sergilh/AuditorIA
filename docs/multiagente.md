@@ -10,7 +10,7 @@ Diseño aprobado el 8-12-2026: https://claude.ai/artifact/D8MPCmNSA8C7ja7NxCpH6m
 ## Orden de construcción
 
 1. Instantánea de evidencias (hecho)
-2. Recolector Windows y Mac + empresa de demostración
+2. Recolector Windows y Mac + empresa de demostración (hecho, ver docs/recolector.md)
 3. Conector Intune/Defender y enlaces compartidos de SharePoint/OneDrive
 4. Motor de agentes y 9 agentes por área (`agentes.yaml`)
 5. Analista de riesgos, redactor y revisor de calidad

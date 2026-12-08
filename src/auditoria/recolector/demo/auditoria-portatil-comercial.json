@@ -1,0 +1,143 @@
+{
+  "formato": "auditoria-recolector",
+  "version": 1,
+  "sistema_operativo": "windows",
+  "recogido": "2026-12-07T10:00:00Z",
+  "equipo": {
+    "nombre": "PORTATIL-COMERCIAL",
+    "tipo": "portatil",
+    "fabricante": "Dell Inc.",
+    "modelo": "Latitude 5550",
+    "unido_a_dominio": true,
+    "dominio": "gestoria.local",
+    "ejecutado_como_administrador": true
+  },
+  "sistema": {
+    "nombre": "Microsoft Windows 11 Pro",
+    "version": "10.0.26100",
+    "compilacion": 26100,
+    "revision": 1234,
+    "version_visible": "24H2",
+    "edicion": "Professional",
+    "instalado": "2023-03-01T09:00:00Z",
+    "ultimo_arranque": "2026-12-01T08:00:00Z"
+  },
+  "parches": {
+    "ultima_instalacion": "2026-10-18T10:00:00Z",
+    "dias_desde_ultima": 50,
+    "directiva_no_auto": null,
+    "directiva_au_options": null,
+    "servicio_wuauserv": "Manual"
+  },
+  "antivirus": {
+    "productos": [
+      {
+        "nombre": "Windows Defender",
+        "activo": true,
+        "al_dia": false
+      }
+    ],
+    "defender": {
+      "tiempo_real": true,
+      "antimalware": true,
+      "dias_firmas": 9,
+      "modo": "Normal",
+      "proteccion_manip": true
+    }
+  },
+  "cortafuegos": {
+    "Domain": true,
+    "Private": true,
+    "Public": true
+  },
+  "cifrado": [
+    {
+      "unidad": "C:",
+      "tipo": "OperatingSystem",
+      "proteccion": "Off",
+      "porcentaje": 0,
+      "metodo": "None",
+      "clave_recuperacion": false
+    }
+  ],
+  "administradores": [
+    {
+      "nombre": "PC\\Administrador",
+      "tipo": "User",
+      "origen": "Local",
+      "sid": "S-1-5-21-1-2-3-500"
+    },
+    {
+      "nombre": "GESTORIA\\Admins. del dominio",
+      "tipo": "Group",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-512"
+    },
+    {
+      "nombre": "GESTORIA\\comercial",
+      "tipo": "User",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-1110"
+    }
+  ],
+  "usuario_actual": {
+    "nombre": "GESTORIA\\admin.it",
+    "es_administrador": true
+  },
+  "uac": 1,
+  "bloqueo": {
+    "inactividad_segundos": null,
+    "salvapantallas_segundos": "1200",
+    "salvapantallas_activo": "1",
+    "salvapantallas_con_clave": "1",
+    "directiva_segundos": null,
+    "directiva_con_clave": null
+  },
+  "macros": {
+    "word": {},
+    "excel": {},
+    "powerpoint": {}
+  },
+  "usb": {
+    "usbstor_inicio": 3,
+    "denegar_todo": null,
+    "denegar_escritura": null,
+    "autorun_tipos": 145,
+    "autoplay_desactivado": 0
+  },
+  "servicios": {
+    "escritorio_remoto": false,
+    "rdp_nla": true,
+    "smb1_servidor": false,
+    "puertos_escucha": [
+      135,
+      445
+    ]
+  },
+  "copias": {
+    "software": [],
+    "tareas_programadas": [],
+    "historial_archivos": false,
+    "onedrive_carpetas": true
+  },
+  "software": [
+    {
+      "nombre": "Google Chrome",
+      "version": "142.0.7444.60",
+      "editor": "Google LLC"
+    },
+    {
+      "nombre": "Microsoft 365 Apps para empresas - es-es",
+      "version": "16.0.19328.20000",
+      "editor": "Microsoft Corporation"
+    },
+    {
+      "nombre": "WinRAR 6.02 (64 bits)",
+      "version": "6.02.0",
+      "editor": "win.rar GmbH"
+    }
+  ],
+  "red": null,
+  "directorio": null,
+  "errores": {}
+}

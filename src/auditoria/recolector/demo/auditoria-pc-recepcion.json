@@ -1,0 +1,154 @@
+{
+  "formato": "auditoria-recolector",
+  "version": 1,
+  "sistema_operativo": "windows",
+  "recogido": "2026-12-07T10:00:00Z",
+  "equipo": {
+    "nombre": "PC-RECEPCION",
+    "tipo": "sobremesa",
+    "fabricante": "Dell Inc.",
+    "modelo": "OptiPlex 7020",
+    "unido_a_dominio": true,
+    "dominio": "gestoria.local",
+    "ejecutado_como_administrador": true
+  },
+  "sistema": {
+    "nombre": "Microsoft Windows 10 Pro",
+    "version": "10.0.19045",
+    "compilacion": 19045,
+    "revision": 1234,
+    "version_visible": "22H2",
+    "edicion": "Professional",
+    "instalado": "2023-03-01T09:00:00Z",
+    "ultimo_arranque": "2026-12-01T08:00:00Z"
+  },
+  "parches": {
+    "ultima_instalacion": "2026-08-09T10:00:00Z",
+    "dias_desde_ultima": 120,
+    "directiva_no_auto": null,
+    "directiva_au_options": null,
+    "servicio_wuauserv": "Manual"
+  },
+  "antivirus": {
+    "productos": [
+      {
+        "nombre": "Windows Defender",
+        "activo": true,
+        "al_dia": true
+      }
+    ],
+    "defender": {
+      "tiempo_real": true,
+      "antimalware": true,
+      "dias_firmas": 0,
+      "modo": "Normal",
+      "proteccion_manip": true
+    }
+  },
+  "cortafuegos": {
+    "Domain": true,
+    "Private": true,
+    "Public": false
+  },
+  "cifrado": [
+    {
+      "unidad": "C:",
+      "tipo": "OperatingSystem",
+      "proteccion": "Off",
+      "porcentaje": 0,
+      "metodo": "None",
+      "clave_recuperacion": false
+    }
+  ],
+  "administradores": [
+    {
+      "nombre": "PC\\Administrador",
+      "tipo": "User",
+      "origen": "Local",
+      "sid": "S-1-5-21-1-2-3-500"
+    },
+    {
+      "nombre": "GESTORIA\\Admins. del dominio",
+      "tipo": "Group",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-512"
+    },
+    {
+      "nombre": "GESTORIA\\recepcion",
+      "tipo": "User",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-1105"
+    }
+  ],
+  "usuario_actual": {
+    "nombre": "GESTORIA\\admin.it",
+    "es_administrador": true
+  },
+  "uac": 1,
+  "bloqueo": {
+    "inactividad_segundos": null,
+    "salvapantallas_segundos": null,
+    "salvapantallas_activo": null,
+    "salvapantallas_con_clave": null,
+    "directiva_segundos": null,
+    "directiva_con_clave": null
+  },
+  "macros": {
+    "word": {},
+    "excel": {},
+    "powerpoint": {}
+  },
+  "usb": {
+    "usbstor_inicio": 3,
+    "denegar_todo": null,
+    "denegar_escritura": null,
+    "autorun_tipos": 145,
+    "autoplay_desactivado": 0
+  },
+  "servicios": {
+    "escritorio_remoto": true,
+    "rdp_nla": false,
+    "smb1_servidor": false,
+    "puertos_escucha": [
+      135,
+      445,
+      3389
+    ]
+  },
+  "copias": {
+    "software": [],
+    "tareas_programadas": [],
+    "historial_archivos": false,
+    "onedrive_carpetas": false
+  },
+  "software": [
+    {
+      "nombre": "Adobe Acrobat Reader DC",
+      "version": "23.001.20093",
+      "editor": "Adobe"
+    },
+    {
+      "nombre": "Google Chrome",
+      "version": "142.0.7444.60",
+      "editor": "Google LLC"
+    },
+    {
+      "nombre": "Microsoft 365 Apps para empresas - es-es",
+      "version": "16.0.19328.20000",
+      "editor": "Microsoft Corporation"
+    },
+    {
+      "nombre": "AnyDesk",
+      "version": "7.0.14",
+      "editor": "AnyDesk Software GmbH"
+    },
+    {
+      "nombre": "Java 8 Update 202",
+      "version": "8.0.2020.8",
+      "editor": "Oracle Corporation"
+    }
+  ],
+  "red": null,
+  "directorio": null,
+  "errores": {}
+}

@@ -94,6 +94,8 @@ class Instantanea(BaseModel):
     empresa: str = ""
     creada: datetime = Field(default_factory=_ahora)
     sal: str = Field(default_factory=lambda: secrets.token_hex(16))
+    # seudónimo → nombre real. Solo para el consultor: no se envía a los agentes ni entra en la huella.
+    seudonimos: dict[str, str] = Field(default_factory=dict)
     recogidas: list[Recogida] = Field(default_factory=list)
     evidencias: list[Evidencia] = Field(default_factory=list)
 
@@ -111,7 +113,19 @@ class Instantanea(BaseModel):
     def seudonimo(self, valor: str, prefijo: str = "usuario") -> str:
         """Nombre estable y no reversible para un usuario o equipo, propio de esta instantánea."""
         firma = hmac.new(bytes.fromhex(self.sal), valor.strip().lower().encode(), hashlib.sha256).hexdigest()
-        return f"{prefijo}-{firma[:8]}"
+        alias = f"{prefijo}-{firma[:8]}"
+        self.seudonimos.setdefault(alias, valor.strip())
+        return alias
+
+    def revelar(self, texto: str) -> str:
+        """Cambia los seudónimos por los nombres reales, para lo que lee el consultor o el cliente."""
+        for alias, real in self.seudonimos.items():
+            texto = texto.replace(alias, real)
+        return texto
+
+    def para_agentes(self) -> dict:
+        """Lo que pueden ver los agentes: todo menos la sal y la tabla de seudónimos."""
+        return self.model_dump(mode="json", exclude={"sal", "seudonimos"})
 
     # --- consultar ----------------------------------------------------------------------------------
 
@@ -148,7 +162,7 @@ class Instantanea(BaseModel):
 
     def huella(self) -> str:
         """SHA-256 del contenido, para dejar constancia en el informe de qué datos se analizaron."""
-        datos = self.model_dump(mode="json", exclude={"sal"})
+        datos = self.para_agentes()
         return hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     # --- fichero ------------------------------------------------------------------------------------

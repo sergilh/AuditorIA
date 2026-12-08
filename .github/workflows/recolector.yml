@@ -1,0 +1,47 @@
+name: Recolector en equipos reales
+
+on:
+  pull_request:
+    paths:
+      - "recolector/**"
+      - "src/auditoria/recolector/**"
+      - "scripts/validar_recolector.py"
+      - ".github/workflows/recolector.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      # Windows PowerShell 5.1, la que tienen los equipos de los clientes. Sin -Red: no se escanea la red de GitHub.
+      - name: Recolector (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Salida salida
+      - run: python scripts/validar_recolector.py salida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recolector-windows
+          path: salida/
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Recolector sin sudo
+        run: bash recolector/macos/recolector.sh -s salida-usuario
+      - name: Recolector con sudo
+        run: sudo bash recolector/macos/recolector.sh -s salida-root
+      - run: python scripts/validar_recolector.py salida-usuario salida-root
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recolector-macos
+          path: salida-*/

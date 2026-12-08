@@ -76,6 +76,10 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 
 `python -m auditoria.cli instantanea DOMINIO` reúne en `informes/DOMINIO.instantanea.json` todo lo recogido del cliente (escaneo, Microsoft 365, Google Workspace y, más adelante, el recolector de equipos y red). Es lo único que leerán los agentes por área: cada evidencia tiene un identificador que el agente debe citar, y un «verificado» sin cita válida se rechaza. Con `--ver` muestra cuántas evidencias tiene cada agente. Diseño: [docs/multiagente.md](docs/multiagente.md).
 
+### Recolector de equipos y red (Windows y Mac)
+
+Scripts de solo lectura en `recolector/` que se ejecutan una vez en cada equipo del cliente. `python -m auditoria.cli recolector DOMINIO FICHEROS` los incorpora y verifica 11 controles de equipos, parches y dominio. Prueba sin equipos: `recolector gestoria-demo.es --demo`. Detalles: [docs/recolector.md](docs/recolector.md).
+
 ### Revisión, firma y evolución
 
 ```bash
