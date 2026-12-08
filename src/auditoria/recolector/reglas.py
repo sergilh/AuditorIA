@@ -622,6 +622,55 @@ def admin_integrado(_eqs, inst):
                      detalle, evidencia)
 
 
+# --- Wifi ---------------------------------------------------------------------------------------------
+
+_TEXTO_WIFI = {"abierta": "abierta, sin contraseña", "wep": "WEP (se rompe en minutos)", "wpa": "WPA o TKIP (obsoleto)",
+               "wpa2": "WPA2", "wpa3": "WPA3", "empresarial": "WPA2/WPA3 Empresarial", "desconocida": "desconocida"}
+
+
+def wifi_protegida(eqs, _inst):
+    """RED-01 con la red a la que estaban conectados los equipos al pasar el recolector."""
+    redes: dict[str, tuple[str, list[str]]] = {}
+    for e in eqs:
+        w = e.get("wifi") or {}
+        if w.get("conectada"):
+            seg = w.get("seguridad_conectada") or "desconocida"
+            redes.setdefault(w["conectada"], (seg, []))[1].append(e["nombre"])
+    if not redes:
+        return None
+    detalles = [f"Red {red} ({_TEXTO_WIFI.get(seg, seg)}): {', '.join(nombres)}" for red, (seg, nombres) in redes.items()]
+    nota = ("La robustez de la clave y si se cambia cuando sale alguien no se comprueban (haría falta probarla): "
+            "confírmalo con la empresa.")
+    evidencia = {"redes": {red: seg for red, (seg, _) in redes.items()}}
+    malas = [r for r, (seg, _) in redes.items() if seg in ("abierta", "wep")]
+    debiles = [r for r, (seg, _) in redes.items() if seg == "wpa"]
+    if malas:
+        return Resultado(Estado.NO_CUMPLE, f"Hay equipos conectados a una wifi {_TEXTO_WIFI[redes[malas[0]][0]]}.",
+                         detalles, evidencia)
+    if debiles:
+        return Resultado(Estado.PARCIAL, "Hay equipos conectados a una wifi con cifrado WPA o TKIP, ya obsoleto.",
+                         detalles + [nota], evidencia)
+    if all(seg == "desconocida" for seg, _ in redes.values()):
+        return None
+    return Resultado(Estado.CUMPLE, "Las redes wifi en uso tienen cifrado WPA2 o WPA3.", detalles + [nota], evidencia)
+
+
+def wifi_abiertas_guardadas(eqs, _inst):
+    """RED-12: redes abiertas o WEP guardadas con conexión automática (riesgo de red falsa con el mismo nombre)."""
+    con_lista = [e for e in eqs if (e.get("wifi") or {}).get("perfiles") is not None]
+    if not con_lista:
+        return None
+    malos = []
+    for e in con_lista:
+        redes = [p["red"] for p in e["wifi"]["perfiles"] if p.get("automatica")
+                 and p.get("seguridad") in ("abierta", "wep")]
+        if redes:
+            malos.append(f"{e['nombre']} ({', '.join(redes[:5])})")
+    return _por_numero(malos, len(con_lista), "Equipos que se conectan solos a wifis abiertas",
+                       f"{_cuantos(len(con_lista), 'equipo revisado', 'equipos revisados', todos=True)} "
+                       f"{'no tiene' if len(con_lista) == 1 else 'no tienen'} wifis abiertas de conexión automática.")
+
+
 def vulnerabilidades_dispositivos(_eqs, inst):
     ev = next(iter(inst.buscar(tipo="vulnerabilidades_red")), None)
     if ev is None or not ev.datos.get("dispositivos"):
@@ -685,6 +734,8 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios", "cobertura_sonda")),
     "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
     "RED-11": (vulnerabilidades_dispositivos, ("vulnerabilidades_red", "descubrimiento_red")),
+    "RED-01": (wifi_protegida, ("equipo_wifi",)),
+    "RED-12": (wifi_abiertas_guardadas, ("equipo_wifi",)),
     "PRO-08": (uac, ("equipo_proteccion",)),
     "PRO-09": (protecciones_mac, ("equipo_proteccion",)),
     "PRO-10": (cifrado_fijos, ("equipo_proteccion",)),

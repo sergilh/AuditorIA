@@ -8,7 +8,7 @@ Diseño completo: [AuditorIA: diseño del diagnóstico de ciberseguridad para py
 
 Primera versión (fase 1 del MVP):
 
-- **Catálogo de controles** (`catalogo/*.yaml`): 84 controles en 17 áreas que cubren las diez medidas del art. 21.2 de NIS2: gobierno, inventario, MFA, contraseñas, altas y bajas, copias, protección de equipos (incluidas macros y USB), teletrabajo, actualizaciones, red y wifi, correo, DNS, web, exposición externa, formación, incidentes, proveedores y protección de datos. 15 se comprueban automáticamente desde fuera, 12 con los datos de Microsoft 365 y Defender, 29 con el recolector de equipos y red, y el resto en la entrevista o con pruebas. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
+- **Catálogo de controles** (`catalogo/*.yaml`): 86 controles en 17 áreas que cubren las diez medidas del art. 21.2 de NIS2: gobierno, inventario, MFA, contraseñas, altas y bajas, copias, protección de equipos (incluidas macros y USB), teletrabajo, actualizaciones, red y wifi, correo, DNS, web, exposición externa, formación, incidentes, proveedores y protección de datos. 15 se comprueban automáticamente desde fuera, 12 con los datos de Microsoft 365 y Defender, 31 con el recolector de equipos y red, y el resto en la entrevista o con pruebas. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
 - **Escaneo externo pasivo** (`src/auditoria/escaneo/`):
   - Correo y DNS: SPF, DMARC (RFC 9989), DKIM, MTA-STS, TLS-RPT, MX, DNSSEC y CAA.
   - Web: HTTPS y redirección, certificado (validez y caducidad) y cabeceras de seguridad. Visita solo la portada, como un navegador.
@@ -95,6 +95,11 @@ auditoria revisar empresa.es                       # lo revisado por IA pendient
 auditoria revisar empresa.es --control COP-03 --estado cumple --consultor "Nombre" --nota "Visto el registro"
 auditoria firmar empresa.es --consultor "Nombre"   # regenera el informe como definitivo
 auditoria firmar empresa.es --consultor "Nombre" --anterior informes/2025/empresa.es.hallazgos.json
+```
+
+```bash
+auditoria documento plan empresa.es   # plan de auditoría para firmar con el cliente al empezar
+auditoria documento acta empresa.es   # acta de cierre: cobertura, limitaciones, entregables y cierre de accesos
 ```
 
 El consultor tiene la última palabra sobre cada control. No se puede firmar mientras quede algo revisado por IA sin confirmar, y cualquier cambio posterior (un ajuste o una prueba nueva) anula la firma. Cada informe guarda una instantánea `.hallazgos.json`; pasándola con `--anterior` el informe del año siguiente incluye la evolución por área y los controles que mejoran o empeoran.

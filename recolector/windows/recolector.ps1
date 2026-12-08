@@ -268,6 +268,39 @@ $copias = Intentar "copias" {
     }
 }
 
+# --- Wifi ---------------------------------------------------------------------------------------------
+# Redes guardadas y su seguridad, exportadas sin la clave (netsh no incluye la clave sin key=clear).
+$wifi = Intentar "wifi" {
+    $adaptador = $false
+    try {
+        $adaptador = [bool](Get-NetAdapter -Physical -ErrorAction Stop |
+            Where-Object { $_.PhysicalMediaType -match "802\.11|Wireless" -or $_.NdisPhysicalMedium -eq 9 })
+    } catch { }
+    $perfiles = @()
+    $temporal = Join-Path $env:TEMP ("auditoria-wifi-" + [guid]::NewGuid().ToString("N"))
+    $null = New-Item -ItemType Directory -Force -Path $temporal
+    try {
+        $null = & netsh.exe wlan export profile "folder=$temporal" 2>&1
+        foreach ($f in Get-ChildItem -Path $temporal -Filter *.xml -ErrorAction SilentlyContinue) {
+            [xml]$x = Get-Content -Path $f.FullName -Raw -Encoding UTF8
+            $p = $x.WLANProfile
+            $ssid = "$($p.SSIDConfig.SSID.name)"
+            if (-not $ssid) { $ssid = "$($p.name)" }
+            $perfiles += [ordered]@{
+                red           = $ssid
+                autenticacion = "$($p.MSM.security.authEncryption.authentication)"
+                cifrado       = "$($p.MSM.security.authEncryption.encryption)"
+                automatica    = ("$($p.connectionMode)" -eq "auto")
+            }
+        }
+    } finally { Remove-Item -Path $temporal -Recurse -Force -ErrorAction SilentlyContinue }
+    $conectada = $null
+    foreach ($l in (& netsh.exe wlan show interfaces 2>$null)) {
+        if ($l -match "^\s*SSID\s*:\s*(.+)$") { $conectada = $Matches[1].Trim(); break }
+    }
+    [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles }
+}
+
 # --- Red local (opcional) -----------------------------------------------------------------------------
 
 # Identificación de servicios (solo lectura): cabecera Server y título de la web, saludo de SSH, FTP y RTSP.
@@ -475,6 +508,7 @@ $resultado = [ordered]@{
     macros            = $macros
     usb               = $usb
     servicios         = $servicios
+    wifi              = $wifi
     copias            = $copias
     software          = $software
     red               = $red

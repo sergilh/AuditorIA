@@ -10,6 +10,8 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 <form method="post" action="/clientes/{{ dominio }}/demo/m365"><button class="sec">Microsoft 365 (demostración)</button></form>
 <form method="post" action="/clientes/{{ dominio }}/demo/google"><button class="sec">Google Workspace (demostración)</button></form>
 <a href="/clientes/{{ dominio }}/informe"><button type="button">Ver informe / PDF</button></a>
+<a href="/clientes/{{ dominio }}/documento/plan"><button type="button" class="sec">Plan de auditoría</button></a>
+<a href="/clientes/{{ dominio }}/documento/acta"><button type="button" class="sec">Acta de cierre</button></a>
 </div>
 <p>Enlace para el cliente (entrevista y pruebas): <a href="{{ enlace }}">{{ enlace }}</a></p>
 {% if firma %}<p class="e-cumple">Firmado por {{ firma.consultor }} el {{ firma.fecha[:10] }}.</p>{% endif %}

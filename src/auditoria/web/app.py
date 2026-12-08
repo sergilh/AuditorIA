@@ -231,6 +231,20 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                  '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
         return html.replace("<body>", "<body>\n" + boton, 1)
 
+    @app.get("/clientes/{dominio}/documento/{tipo}", response_class=HTMLResponse)
+    def documento(dominio: str, tipo: str):
+        from auditoria import documentos
+
+        exigir(dominio)
+        if tipo not in documentos.TIPOS:
+            raise HTTPException(404)
+        md = documentos.desde_almacen(almacen, catalogo, dominio, tipo, FUENTES)
+        almacen.ruta(dominio, f"{tipo}.md").write_text(md, encoding="utf-8")
+        html = documentos.a_html(md, f"{documentos.TIPOS[tipo].capitalize()} · {dominio}")
+        boton = ('<p class="no-imprimir" style="text-align:right"><button onclick="window.print()">Guardar como PDF'
+                 '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
+        return html.replace("<body>", "<body>\n" + boton, 1)
+
     # ---------------- revisión técnica: recolector, instantánea y agentes
 
     def ruta_instantanea(dominio: str) -> Path:

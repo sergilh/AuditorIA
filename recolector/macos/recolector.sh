@@ -134,6 +134,20 @@ APPS="$APPS]"
 COPIAS_SOFTWARE=$(ls /Applications 2>/dev/null | grep -iE 'Backblaze|Carbon Copy|SuperDuper|Arq|Acronis|ChronoSync|Veeam|Synology|IDrive|Carbonite|Druva|CrashPlan|Code42' | sed 's/\.app$//')
 ANTIVIRUS=$(ls /Applications 2>/dev/null | grep -iE 'Defender|Sophos|ESET|Bitdefender|Kaspersky|Norton|Avast|AVG|Malwarebytes|Intego|Trend Micro|SentinelOne|CrowdStrike|Falcon|Panda|McAfee|Webroot|WithSecure|F-Secure' | sed 's/\.app$//')
 
+# --- Wifi ---------------------------------------------------------------------------------------------
+# Red a la que está conectado y su seguridad (sin la clave). Las redes guardadas no indican su seguridad.
+WIFI_ADAPTADOR=0; WIFI_RED=""; WIFI_SEGURIDAD=""
+WIFI_TMP=$(mktemp -t auditoria-wifi) && {
+  if system_profiler SPAirPortDataType -json > "$WIFI_TMP" 2>/dev/null; then
+    plutil -extract SPAirPortDataType.0.spairport_airport_interfaces.0 json -o /dev/null "$WIFI_TMP" 2>/dev/null && WIFI_ADAPTADOR=1
+    WIFI_RED=$(plutil -extract SPAirPortDataType.0.spairport_airport_interfaces.0.spairport_current_network_information._name raw -o - "$WIFI_TMP" 2>/dev/null)
+    WIFI_SEGURIDAD=$(plutil -extract SPAirPortDataType.0.spairport_airport_interfaces.0.spairport_current_network_information.spairport_security_mode raw -o - "$WIFI_TMP" 2>/dev/null)
+  else
+    anotar_error "wifi" "No se pudo leer la wifi con system_profiler."
+  fi
+  rm -f "$WIFI_TMP"
+}
+
 # --- Resultado ----------------------------------------------------------------------------------------
 mkdir -p "$SALIDA"
 NOMBRE_FICHERO=$(printf '%s' "$NOMBRE" | tr -c 'A-Za-z0-9_-' '-' )
@@ -161,6 +175,7 @@ FICHERO="$SALIDA/auditoria-$NOMBRE_FICHERO-$(date +%Y%m%d-%H%M).json"
     "$(jb $SSH)" "$(jb $PANTALLA_COMPARTIDA)" "$(jb $SMB)" "$(printf '%s\n' "$ESCUCHA" | grep -E '^[0-9]+$' | paste -sd, -)"
   printf '"copias":{"time_machine_destinos":%s,"time_machine_ultima":%s,"time_machine_auto":%s,"software":%s},\n' \
     "$(printf '%s\n' "$TM_DESTINOS" | jl)" "$(js "$TM_ULTIMA")" "$(jb "$TM_AUTO")" "$(printf '%s\n' "$COPIAS_SOFTWARE" | jl)"
+  printf '"wifi":{"adaptador":%s,"conectada":%s,"seguridad":%s,"perfiles":null},\n' "$(jb $WIFI_ADAPTADOR)" "$(js "$WIFI_RED")" "$(js "$WIFI_SEGURIDAD")"
   printf '"software":%s,\n' "$APPS"
   printf '"red":null,"directorio":null,\n'
   printf '"errores":{%s}\n' "$ERRORES"

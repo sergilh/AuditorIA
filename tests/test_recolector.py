@@ -216,3 +216,43 @@ def test_cli_recolector_con_zip(tmp_path, capsys):
     assert main(["recolector", "gestoria-demo.es", str(zip_), "--carpeta", str(tmp_path / "informes"), "--sin-vulnerabilidades"]) == 0
     salida = capsys.readouterr().out
     assert "RED-09" in salida and "PC-ALMACEN" in salida
+
+
+def test_seguridad_wifi():
+    from auditoria.recolector.importar import seguridad_wifi
+
+    assert seguridad_wifi("open", "none") == "abierta"
+    assert seguridad_wifi("open", "WEP") == "wep"
+    assert seguridad_wifi("WPA2PSK", "AES") == "wpa2"
+    assert seguridad_wifi("WPA2PSK", "TKIP") == "wpa"
+    assert seguridad_wifi("WPA3SAE", "AES") == "wpa3"
+    assert seguridad_wifi("WPA2", "AES") == "empresarial"
+    assert seguridad_wifi("spairport_security_mode_wpa2_personal") == "wpa2"
+    assert seguridad_wifi("spairport_security_mode_wpa2_wpa3_personal") == "wpa2"
+    assert seguridad_wifi("spairport_security_mode_none") == "abierta"
+    assert seguridad_wifi("spairport_security_mode_wpa2_enterprise") == "empresarial"
+    assert seguridad_wifi(None) == "desconocida"
+
+
+def test_wifi_demo_con_seudonimos(demo, catalogo):
+    inst = demo
+    evs = inst.buscar(tipo="equipo_wifi")
+    assert len(evs) == 5
+    texto = json.dumps([e.datos for e in evs])
+    assert "Gestoria-Oficina" not in texto and "Hotel-Playa-WiFi" not in texto and "wifi-" in texto
+    h = {x.control_id: x for x in evaluar_recolector(inst, catalogo)}
+    assert h["RED-01"].estado == Estado.CUMPLE and "Gestoria-Oficina" in h["RED-01"].detalles[0]
+    assert h["RED-12"].estado == Estado.PARCIAL and "Hotel-Playa-WiFi" in h["RED-12"].detalles[0]
+    assert "Aeropuerto-Free" not in " ".join(h["RED-12"].detalles)  # guardada sin conexión automática
+
+
+def test_wifi_abierta_no_cumple(catalogo):
+    from auditoria.recolector.reglas import wifi_protegida
+
+    eqs = [{"nombre": "PC1", "wifi": {"conectada": "wifi-1", "seguridad_conectada": "abierta"}},
+           {"nombre": "PC2", "wifi": {"conectada": "wifi-2", "seguridad_conectada": "wpa2"}},
+           {"nombre": "PC3", "wifi": None}]
+    assert wifi_protegida(eqs, None).estado == Estado.NO_CUMPLE
+    eqs[0]["wifi"]["seguridad_conectada"] = "wpa"
+    assert wifi_protegida(eqs, None).estado == Estado.PARCIAL
+    assert wifi_protegida([{"nombre": "PC3", "wifi": {"adaptador": False}}], None) is None

@@ -149,3 +149,16 @@ def test_subir_zip_de_la_sonda(web, tmp_path):
     r = web.post("/clientes/pyme.es/recolector", files=[("ficheros", ("sonda.zip", buf.getvalue(), "application/zip"))])
     assert r.status_code == 200 and "Equipos del recolector: 2" in r.text
     assert "PC-ALMACEN" in r.text
+
+
+def test_plan_y_acta(web):
+    plan = web.get("/clientes/pyme.es/documento/plan").text
+    assert "Plan de auditoría de ciberseguridad" in plan and "Pyme X" in plan and "Asesoría" in plan
+    assert "Falta la autorización firmada" in plan and "pentesting" in plan and "Guardar como PDF" in plan
+    assert web.get("/clientes/pyme.es/documento/otro").status_code == 404
+
+    web.post("/clientes/pyme.es/escanear")
+    web.post("/clientes/pyme.es/recolector/demo")
+    acta = web.get("/clientes/pyme.es/documento/acta").text
+    assert "Acta de cierre" in acta and "DEMOSTRACIÓN" in acta and "pendiente de firma" in acta
+    assert "Sin evaluar" in acta and "Riesgos principales" in acta and "Cuenta de administrador temporal" in acta
