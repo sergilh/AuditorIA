@@ -271,3 +271,15 @@ def test_powershell_no_pisa_sus_parametros(script):
     asignados = {v.lower() for v in re.findall(r"^\s*\$(\w+)\s*=", cuerpo, re.M)}
     pisados = parametros & asignados - {"credencial"}  # la sonda pide la credencial si no se pasó: es a propósito
     assert not pisados, f"Variables que pisan parámetros: {pisados}"
+
+
+def test_equipo_repetido_cuenta_una_vez(tmp_path):
+    datos = _demo("pc-recepcion")
+    viejo, nuevo = dict(datos, recogido="2026-11-01T10:00:00Z"), dict(datos, recogido="2026-12-01T10:00:00Z")
+    rutas = []
+    for nombre, d in (("auditoria-a.json", nuevo), ("auditoria-b.json", viejo)):
+        (tmp_path / nombre).write_text(json.dumps(d), encoding="utf-8")
+        rutas.append(tmp_path / nombre)
+    inst = Instantanea(dominio="x.es")
+    equipos = importar(inst, rutas)
+    assert len(equipos) == 1 and equipos[0].recogido == "2026-12-01T10:00:00Z"
