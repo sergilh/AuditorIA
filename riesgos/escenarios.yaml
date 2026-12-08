@@ -127,3 +127,67 @@
   controles: [FOR-01, GOB-02, COP-01, COP-03, ACC-03, PRO-05]
   ajustes:
     datos_sensibles: {impacto: 1}
+
+- id: R14
+  nombre: Ataque a dispositivos de la red (router, NAS, cámaras)
+  descripcion: Se aprovecha un router, NAS, cámara o impresora con fallos conocidos o contraseña de fábrica para entrar en la red, espiar o sumarlo a una red de bots.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [RED-11, RED-10, RED-05, RED-04, PAR-04, CON-02, RED-03, EXT-03, RED-09, INV-01]
+
+- id: R15
+  nombre: Propagación de un intruso por la red interna
+  descripcion: Desde un equipo infectado, el atacante salta al resto de ordenadores y servidores usando credenciales de administrador o servicios abiertos.
+  probabilidad_base: 3
+  impacto: 5
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [PRO-05, ACC-04, ACC-05, CON-06, RED-06, RED-07, RED-08, PRO-02, PRO-08, PRO-11, PRO-01, CON-04, CON-05, MFA-02]
+
+- id: R16
+  nombre: Accesos de antiguos empleados o cuentas olvidadas
+  descripcion: Una persona que ya no trabaja en la empresa, o un atacante que usa una cuenta olvidada, sigue entrando en el correo, la nube o el dominio.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [confidencialidad, integridad]
+  controles: [ACC-01, ACC-02, CON-05, MFA-01, ACC-03, INC-03, CON-01]
+  ajustes:
+    datos_sensibles: {impacto: 1}
+
+- id: R17
+  nombre: Documentos compartidos por error fuera de la empresa
+  descripcion: Enlaces abiertos o compartidos con externos en SharePoint, OneDrive o Drive dejan expuestos documentos internos o datos personales.
+  probabilidad_base: 3
+  impacto: 3
+  dimensiones: [confidencialidad]
+  controles: [DAT-03, COR-06, ACC-03, INV-03, FOR-01, GOB-02, GOB-05]
+  ajustes:
+    datos_sensibles: {impacto: 1}
+
+- id: R18
+  nombre: Pérdida del dominio o secuestro del DNS
+  descripcion: El dominio caduca o alguien toma el control del DNS, y la empresa se queda sin correo ni web o un tercero los suplanta.
+  probabilidad_base: 2
+  impacto: 5
+  dimensiones: [disponibilidad, autenticidad]
+  controles: [DNS-04, DNS-02, DNS-03, EXT-02, MFA-02, PRV-01, INV-02]
+  ajustes:
+    venta_online: {impacto: 1}
+
+- id: R19
+  nombre: Malware por memorias USB o macros de Office
+  descripcion: Un documento con macros o una memoria USB introduce un programa malicioso en un equipo.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [PRO-06, PRO-07, PRO-01, PRO-11, PRO-05, PRO-08, COR-05, FOR-01, PRO-09]
+
+- id: R20
+  nombre: Sanción o reclamación por incumplimiento legal
+  descripcion: Tras un incidente o una denuncia, la AEPD u otra autoridad sanciona por no tener medidas adecuadas (RGPD art. 32, NIS2) o por no notificar a tiempo.
+  probabilidad_base: 2
+  impacto: 4
+  dimensiones: [confidencialidad, integridad]
+  controles: [DAT-01, DAT-02, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01]
+  ajustes:
+    datos_sensibles: {probabilidad: 1, impacto: 1}
