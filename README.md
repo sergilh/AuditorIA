@@ -18,7 +18,7 @@ Primera versión (fase 1 del MVP):
 
 - **Agente entrevistador** (`src/auditoria/entrevista/`): entrevista por terminal, en lenguaje llano y con aviso de que es una IA, sobre los controles que no se ven desde fuera (MFA, copias, contraseñas, parches, filtrado de correo). El código fija el orden, el límite de 3 repreguntas por tema y las reglas (un control crítico solo declarado no pasa de parcial); Claude redacta las preguntas y propone el estado según los criterios del catálogo. La sesión se guarda tras cada tema y se puede retomar.
 
-Pendiente: portal web del cliente, panel de revisión y firma del consultor, informe en PDF con plantilla y comparación anual.
+Pendiente: publicar la web con usuarios y HTTPS sobre Supabase, entrevista con IA en la web y conectores reales desde la web.
 
 ## Uso
 
@@ -67,6 +67,10 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 ### Pruebas y documentos del cliente
 
 `auditoria prueba` revisa una captura, PDF o documento para un control y `auditoria politica` revisa un documento (normas de uso, teletrabajo, contraseñas, incidentes, contrato de encargado, registro de tratamientos) contra una lista de puntos mínimos basada en INCIBE y el RGPD. Con IA o, sin créditos, por el consultor (`--sin-ia`). Lo que se prueba pasa de declarado a verificado. Detalles: [docs/pruebas.md](docs/pruebas.md).
+
+### Web local
+
+`auditoria web` abre en el navegador el panel del consultor (alta, escaneo, revisión de cada control y de las pruebas, firma e informe en PDF) y genera un enlace para que el cliente responda la entrevista por formulario y suba pruebas. Solo escucha en el propio equipo. Detalles: [docs/web.md](docs/web.md).
 
 ### Revisión, firma y evolución
 

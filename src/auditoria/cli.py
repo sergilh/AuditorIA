@@ -474,6 +474,16 @@ def _cmd_politica(args) -> int:
     return 0
 
 
+def _cmd_web(args) -> int:
+    try:
+        from auditoria.web.app import arrancar
+    except ImportError:
+        print('Falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
+        return 2
+    arrancar(args.carpeta, args.puerto, args.ia)
+    return 0
+
+
 def _cmd_alta(args) -> int:
     from pathlib import Path
 
@@ -655,6 +665,11 @@ def main(argv: list[str] | None = None) -> int:
     fi.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
     fi.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
     fi.set_defaults(func=_cmd_firmar)
+    wb = sub.add_parser("web", help="Panel del consultor y portal del cliente en el navegador (solo este equipo)")
+    wb.add_argument("--carpeta", default="informes", help="Carpeta de los diagnósticos")
+    wb.add_argument("--puerto", type=int, default=8765)
+    wb.add_argument("--ia", action="store_true", help="Revisar con IA las pruebas que sube el cliente")
+    wb.set_defaults(func=_cmd_web)
     pr = sub.add_parser("prueba", help="Revisa una prueba del cliente (captura, PDF, documento) para un control")
     pr.add_argument("--sesion", required=True, help="Fichero de la sesión del cliente")
     pr.add_argument("--control", required=True, help="Control al que corresponde (por ejemplo COP-03)")

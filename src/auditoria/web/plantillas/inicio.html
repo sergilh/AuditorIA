@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="tarjeta">
+<h1>Clientes</h1>
+{% if filas %}
+<table>
+<tr><th>Empresa</th><th>Dominio</th><th>Controles evaluados</th><th>Por revisar</th><th>Estado</th></tr>
+{% for f in filas %}
+<tr><td><a href="/clientes/{{ f.dominio }}">{{ f.empresa }}</a></td><td>{{ f.dominio }}</td>
+<td>{{ f.evaluados }} de {{ total }}</td><td>{{ f.pendientes or "—" }}</td>
+<td>{% if f.firmado %}<span class="etiqueta e-cumple">Firmado</span>{% else %}<span class="etiqueta">Borrador</span>{% endif %}</td></tr>
+{% endfor %}
+</table>
+{% else %}<p class="suave">Todavía no hay clientes.</p>{% endif %}
+</div>
+<div class="tarjeta">
+<h2>Alta de cliente</h2>
+<form method="post" action="/clientes">
+<div class="fila"><label>Empresa <input type="text" name="empresa" required></label>
+<label>Dominio <input type="text" name="dominio" placeholder="empresa.es" required></label></div>
+<div class="fila"><label>Sector <input type="text" name="sector"></label>
+<label>Personas con ordenador o correo <input type="number" name="empleados" min="1"></label>
+<label>Herramientas principales <input type="text" name="herramientas" placeholder="Microsoft 365, ERP…"></label></div>
+<p class="suave">Factores que ajustan los riesgos:</p>
+{% for clave, texto in factores.items() %}<label><input type="checkbox" name="factores" value="{{ clave }}"> {{ texto }}</label>{% endfor %}
+<p class="suave">Sin autorización firmada solo se hacen consultas públicas y la entrevista.</p>
+<label><input type="checkbox" name="firmada" value="1"> El cliente ha firmado la autorización</label>
+<div class="fila"><label>Firmante <input type="text" name="firmante"></label><label>Cargo <input type="text" name="cargo"></label>
+<label>Fecha <input type="date" name="fecha"></label></div>
+<label>Alcance (vacío: el habitual) <input type="text" name="alcance"></label>
+<p><button>Dar de alta</button></p>
+</form>
+</div>
+{% endblock %}

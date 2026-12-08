@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block inicio %}/c/{{ token }}{% endblock %}
+{% block subtitulo %}Pruebas de {{ sesion.empresa }}{% endblock %}
+{% block contenido %}
+{% if aviso %}<div class="aviso">{{ aviso }}</div>{% endif %}
+<p><a href="/c/{{ token }}">Volver a las preguntas</a></p>
+<div class="tarjeta">
+<h1>Aportar pruebas</h1>
+<p class="suave">Una captura o un documento hace que el consultor pueda dar el punto por comprobado. Formatos: PNG, JPG, PDF, Word o texto (hasta 30 MB). Tapa contraseñas y datos personales que no hagan falta.</p>
+<table><tr><th>Tema</th><th>Qué sirve</th><th>Subir</th></tr>
+{% for c in controles %}{% set n = (sesion.controles.get(c.id, {}).get("pruebas", []))|length %}
+<tr><td><b>{{ c.titulo }}</b>{% if n %}<br><span class="etiqueta">{{ n }} aportada{{ "s" if n > 1 }}</span>{% endif %}</td>
+<td class="suave">{{ c.pruebas_aceptadas|join("; ") }}</td>
+<td><form method="post" action="/c/{{ token }}/pruebas" enctype="multipart/form-data">
+<input type="hidden" name="control" value="{{ c.id }}"><input type="file" name="fichero" required> <button class="sec">Subir</button></form></td></tr>
+{% endfor %}</table>
+</div>
+{% endblock %}
