@@ -1,0 +1,46 @@
+# Área: proveedores y cadena de suministro
+- id: PRV-01
+  area: proveedores
+  titulo: Proveedores con acceso identificados
+  descripcion: Se conoce qué proveedores tienen acceso a los sistemas o a los datos (informática, gestoría, software, nube) y qué acceso tienen.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Qué empresas externas pueden entrar en vuestros sistemas o tratan vuestros datos (informático, gestoría, programa de facturación, nube)?
+    - ¿Sabéis cómo acceden y si se puede cortar ese acceso cuando dejáis de trabajar con ellos?
+  pruebas_aceptadas:
+    - Lista de proveedores con el tipo de acceso
+  criterios:
+    cumple: Lista de proveedores con su acceso, revisada en el último año.
+    parcial: Se conocen, pero no hay lista ni revisión.
+    no_cumple: No se sabe qué proveedores tienen acceso.
+  recomendacion: Hacer una lista de proveedores con acceso a sistemas o datos, indicando qué acceso tienen, y revisarla una vez al año o al cambiar de proveedor.
+  referencias:
+    cis: ["15.1"]
+    nist_csf: [GV.SC-04]
+    nis2: ["21.2.d", "21.3"]
+    ens: [op.ext.1]
+    iso27001: [A.5.19]
+
+- id: PRV-02
+  area: proveedores
+  titulo: Contratos con cláusulas de seguridad y de encargado
+  descripcion: Los proveedores que tratan datos personales firman un contrato de encargado del tratamiento con obligaciones de seguridad.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Con los proveedores que manejan datos de clientes o empleados, ¿tenéis firmado un contrato de encargado del tratamiento?
+    - ¿Incluye qué medidas de seguridad deben aplicar y que os avisen si sufren un incidente?
+  pruebas_aceptadas:
+    - Un contrato de encargado del tratamiento firmado
+  criterios:
+    cumple: Contrato de encargado firmado con todos los proveedores que tratan datos personales, con cláusulas de seguridad y aviso de incidentes.
+    parcial: Contrato con algunos proveedores o sin cláusulas de seguridad.
+    no_cumple: Sin contratos.
+  recomendacion: Firmar el contrato de encargado del tratamiento (artículo 28 del RGPD; la AEPD publica un modelo) con cada proveedor que trate datos personales e incluir la obligación de avisar de incidentes.
+  referencias:
+    nist_csf: [GV.SC-05]
+    nis2: ["21.2.d"]
+    rgpd: ["28"]
+    ens: [op.ext.1, op.ext.2]
+    iso27001: [A.5.20]

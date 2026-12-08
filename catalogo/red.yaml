@@ -1,0 +1,69 @@
+# Área: red interna y wifi
+- id: RED-01
+  area: red
+  titulo: Wifi protegida
+  descripcion: La wifi de la empresa usa WPA2 o WPA3, con una clave robusta distinta de la de fábrica que se cambia al irse alguien.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - La clave de la wifi, ¿es la que venía en la pegatina del router o la habéis cambiado?
+    - ¿Cuándo se cambió por última vez? ¿Se cambia cuando se va un empleado?
+  pruebas_aceptadas:
+    - Captura de la configuración wifi del router (sin mostrar la clave)
+  criterios:
+    cumple: WPA2/WPA3 con clave propia robusta que se cambia cuando sale personal.
+    parcial: Clave propia pero sin cambiar en años.
+    no_cumple: Clave de fábrica, WEP o red abierta.
+  recomendacion: Usar WPA2 o WPA3 con una clave larga propia, desactivar WPS y cambiar la clave cuando salga alguien de la empresa.
+  referencias:
+    cis: ["4.2", "4.7"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1]
+    iso27001: [A.8.20]
+
+- id: RED-02
+  area: red
+  titulo: Red de invitados separada
+  descripcion: Visitantes, móviles personales y dispositivos como cámaras o televisores usan una red separada de los equipos de trabajo.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Cuando viene un cliente o proveedor, ¿se conecta a la misma wifi que los ordenadores de la empresa?
+    - Las cámaras, impresoras o televisores conectados, ¿están en la misma red?
+  pruebas_aceptadas:
+    - Captura de la red de invitados en el router
+  criterios:
+    cumple: Red de invitados aislada para visitas y móviles personales, y dispositivos IoT separados.
+    parcial: Red de invitados para visitas, pero cámaras o IoT en la red de trabajo.
+    no_cumple: Todo en la misma red.
+  recomendacion: Activar la red de invitados del router para visitas y móviles personales, y pasar cámaras y otros dispositivos a esa red o a una VLAN aparte.
+  referencias:
+    cis: ["12.2"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.4]
+    iso27001: [A.8.20, A.8.22]
+
+- id: RED-03
+  area: red
+  titulo: Nada expuesto a internet sin necesidad
+  descripcion: El router no tiene abiertos puertos innecesarios (escritorio remoto, NAS, cámaras) ni su administración accesible desde internet.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Se puede acceder desde fuera de la oficina al NAS, a las cámaras o a algún ordenador? ¿Cómo?
+    - ¿Habéis abierto puertos en el router o el operador lo hizo por vosotros?
+  pruebas_aceptadas:
+    - Captura de la redirección de puertos del router
+  criterios:
+    cumple: Sin puertos abiertos salvo la VPN, y administración del router solo desde dentro.
+    parcial: Algún servicio expuesto con contraseña robusta y actualizado.
+    no_cumple: Escritorio remoto, NAS, cámaras o administración del router expuestos a internet.
+  recomendacion: Cerrar las redirecciones de puertos innecesarias, no exponer nunca el escritorio remoto (RDP), acceder desde fuera solo por VPN con MFA y desactivar la administración remota del router.
+  referencias:
+    cis: ["4.2", "4.4", "12.1"]
+    nist_csf: [PR.IR-01, PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1]
+    iso27001: [A.8.20, A.8.21]

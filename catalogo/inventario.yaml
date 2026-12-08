@@ -1,0 +1,70 @@
+# Área: inventario de equipos, software y datos
+- id: INV-01
+  area: inventario
+  titulo: Inventario de equipos
+  descripcion: Hay una lista actualizada de ordenadores, móviles, servidores y equipos de red, con su responsable.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Tenéis una lista de los ordenadores, móviles y servidores de la empresa? ¿Cuándo se actualizó?
+    - ¿Se conectan a la red o al correo móviles u ordenadores personales de los empleados?
+  pruebas_aceptadas:
+    - Inventario (hoja de cálculo o herramienta) con fecha de actualización
+  criterios:
+    cumple: Inventario completo actualizado en los últimos 6 meses, incluidos los equipos personales que acceden a datos de la empresa.
+    parcial: Inventario incompleto o desactualizado.
+    no_cumple: Sin inventario.
+  recomendacion: Llevar una hoja con cada equipo (tipo, usuario, sistema operativo, fecha de compra) y revisarla cada seis meses; decidir qué equipos personales pueden acceder y con qué condiciones.
+  referencias:
+    cis: ["1.1", "1.2"]
+    nist_csf: [ID.AM-01]
+    nis2: ["21.2.i"]
+    ens: [op.exp.1]
+    iso27001: [A.5.9]
+
+- id: INV-02
+  area: inventario
+  titulo: Inventario de software y servicios en la nube
+  descripcion: Se conoce qué programas y servicios en la nube se usan, quién los administra y si siguen con soporte.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Sabríais decir qué programas y servicios en la nube usa la empresa (correo, facturación, almacenamiento, web)?
+    - ¿Quién tiene la cuenta de administrador de cada uno?
+  pruebas_aceptadas:
+    - Lista de software y servicios con su administrador
+  criterios:
+    cumple: Lista completa de software y servicios con su administrador.
+    parcial: Se conocen los principales, pero sin lista o sin saber quién los administra.
+    no_cumple: No se sabe.
+  recomendacion: Hacer una lista de software y servicios en la nube con su responsable y la cuenta de administrador, y eliminar lo que no se use.
+  referencias:
+    cis: ["2.1", "2.2"]
+    nist_csf: [ID.AM-02]
+    nis2: ["21.2.i"]
+    ens: [op.exp.1]
+    iso27001: [A.5.9]
+
+- id: INV-03
+  area: inventario
+  titulo: Se sabe dónde están los datos importantes
+  descripcion: Se conoce dónde se guardan los datos críticos y personales (servidor, nube, equipos, papel) y quién accede.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Dónde están los datos más importantes de la empresa (clientes, facturas, nóminas, proyectos)?
+    - ¿Hay datos importantes guardados solo en el ordenador de alguien o en un USB?
+  pruebas_aceptadas:
+    - Mapa o lista de dónde se guardan los datos
+  criterios:
+    cumple: Datos críticos localizados y centralizados en sistemas con copia y control de acceso.
+    parcial: Se sabe dónde están, pero hay datos importantes en equipos personales o USB.
+    no_cumple: No se sabe dónde están.
+  recomendacion: Centralizar los datos importantes en una carpeta o servicio común con copia y permisos, y evitar que queden solo en equipos individuales o memorias USB.
+  referencias:
+    cis: ["3.1", "3.2"]
+    nist_csf: [ID.AM-07]
+    nis2: ["21.2.i"]
+    rgpd: ["30"]
+    ens: [op.exp.1, mp.info.2]
+    iso27001: [A.5.9, A.5.12]

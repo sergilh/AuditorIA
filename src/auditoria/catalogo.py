@@ -10,6 +10,28 @@ from auditoria.modelos import Control
 
 RAIZ_CATALOGO = Path(__file__).resolve().parents[2] / "catalogo"
 
+# Orden de la entrevista y del informe: de lo general y fácil de contestar a lo más técnico.
+AREAS = {
+    "gobierno": "Gobierno de la seguridad",
+    "inventario": "Inventario de equipos y datos",
+    "mfa": "Autenticación multifactor",
+    "contrasenas": "Contraseñas y cuentas",
+    "accesos": "Altas, bajas y permisos",
+    "copias": "Copias de seguridad",
+    "proteccion": "Protección de los equipos",
+    "parches": "Actualizaciones",
+    "red": "Red y wifi",
+    "correo": "Correo electrónico",
+    "dns": "Dominio y DNS",
+    "web": "Web",
+    "exposicion": "Exposición en internet",
+    "formacion": "Formación del personal",
+    "incidentes": "Gestión de incidentes",
+    "proveedores": "Proveedores",
+    "datos": "Protección de datos personales",
+}
+ORDEN_AREAS = list(AREAS)
+
 
 class ErrorCatalogo(ValueError):
     pass

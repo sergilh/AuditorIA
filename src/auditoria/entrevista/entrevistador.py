@@ -14,12 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from auditoria import __version__
+from auditoria.catalogo import ORDEN_AREAS
 from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal, ModeloConversacion, Turno
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo
 
 MAX_TURNOS_POR_CONTROL = 4  # la pregunta inicial y hasta 3 repreguntas
-ORDEN_AREAS = ["mfa", "copias", "contrasenas", "parches", "correo", "dns", "web", "exposicion"]
 
 AVISO_IA = (
     "Hola. Soy un asistente de inteligencia artificial de AuditorIA. Te haré unas preguntas sencillas "

@@ -1,0 +1,60 @@
+# Área: gobierno de la seguridad
+- id: GOB-01
+  area: gobierno
+  titulo: Responsable de ciberseguridad designado
+  descripcion: Una persona tiene asignada la responsabilidad de la ciberseguridad, con tiempo y apoyo de la dirección, aunque el trabajo técnico lo haga un proveedor.
+  severidad_si_falla: media
+  metodos: [entrevista]
+  preguntas:
+    - ¿Hay alguien en la empresa que sea responsable de la ciberseguridad, aunque la parte técnica la haga un proveedor?
+  criterios:
+    cumple: Responsable designado por escrito con funciones claras.
+    parcial: Hay alguien que se ocupa, pero sin designación ni funciones claras.
+    no_cumple: Nadie es responsable.
+  recomendacion: Designar por escrito a un responsable de seguridad (puede ser el gerente) y definir qué decide él y qué hace el proveedor informático.
+  referencias:
+    nist_csf: [GV.RR-02]
+    nis2: ["21.2.a", "20.1"]
+    ens: [org.1]
+    iso27001: [A.5.2]
+
+- id: GOB-02
+  area: gobierno
+  titulo: Normas básicas de seguridad por escrito
+  descripcion: Hay una política o normas sencillas de uso de equipos, correo, contraseñas y datos, que el personal conoce y acepta.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis normas escritas de uso de los ordenadores, el correo y los datos que los empleados firmen o conozcan?
+  pruebas_aceptadas:
+    - Política o normativa de uso aceptable
+  criterios:
+    cumple: Normas escritas, comunicadas y aceptadas por todo el personal, revisadas en los últimos 2 años.
+    parcial: Hay normas, pero no se han comunicado a todos o están muy desactualizadas.
+    no_cumple: No hay normas escritas.
+  recomendacion: Redactar unas normas de uso de una o dos páginas (INCIBE ofrece plantillas), hacer que el personal las firme y revisarlas cada dos años.
+  referencias:
+    cis: ["14.1"]
+    nist_csf: [GV.PO-01]
+    nis2: ["21.2.a", "21.2.g"]
+    ens: [org.1, org.2]
+    iso27001: [A.5.1, A.5.10]
+
+- id: GOB-03
+  area: gobierno
+  titulo: La dirección revisa la ciberseguridad
+  descripcion: La dirección conoce los riesgos, aprueba las medidas y revisa al menos una vez al año el estado de la ciberseguridad.
+  severidad_si_falla: media
+  metodos: [entrevista]
+  preguntas:
+    - ¿La dirección revisa de vez en cuando cómo está la ciberseguridad y decide qué mejorar y con qué presupuesto?
+  criterios:
+    cumple: Revisión al menos anual con decisiones y presupuesto aprobados.
+    parcial: Se habla de ello solo cuando hay un problema.
+    no_cumple: La dirección no se ocupa.
+  recomendacion: Revisar una vez al año en dirección el estado de la ciberseguridad (este diagnóstico sirve de base) y aprobar un plan y un presupuesto. NIS2 hace responsable a la dirección.
+  referencias:
+    nist_csf: [GV.OV-01, GV.RM-01]
+    nis2: ["20.1", "21.2.a", "21.2.f"]
+    ens: [org.1]
+    iso27001: [A.5.1]

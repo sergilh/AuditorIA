@@ -26,8 +26,8 @@ def escenarios(catalogo):
 
 
 def test_escenarios_validos(escenarios):
-    assert len(escenarios) == 8
-    assert len({e.id for e in escenarios}) == 8
+    assert len(escenarios) == 10
+    assert len({e.id for e in escenarios}) == 10
 
 
 def test_escenario_con_control_desconocido(catalogo, tmp_path):
@@ -136,7 +136,7 @@ def test_informe_completo(catalogo, escenarios):
     assert "08/12/2026" in texto and "pyme.es" in texto and "BORRADOR" in texto
     assert "nadie más" in texto and "\\|" in texto  # el | del resumen no rompe la tabla
     assert all(f"· {c.titulo}" in texto for c in catalogo.values())  # todos los controles en el anexo
-    assert "No cubierto por este diagnóstico" in texto  # NIS2 letras sin controles
+    assert "No cubierto por este diagnóstico" not in texto  # todas las letras de NIS2 y funciones CSF tienen controles
 
 
 def test_cli_informe(catalogo, tmp_path, capsys):

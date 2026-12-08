@@ -8,7 +8,7 @@ Documento completo: https://claude.ai/artifact/MXW8mDHQZXL7EM2Z4sDkvq
 2. Escaneo externo pasivo del dominio.
 3. Entrevista guiada por IA sobre el catálogo, con petición de pruebas. El entrevistador avisa de que es una IA (Reglamento de IA, art. 50.1).
 4. Evaluadores por área: aplican los criterios escritos de cada control y marcan cada hallazgo como verificado o declarado.
-5. Riesgos: ocho escenarios típicos de pyme, probabilidad e impacto de 1 a 5. Calculado por código (`riesgos.py`) a partir de la eficacia de las salvaguardas; el consultor puede ajustar el impacto.
+5. Riesgos: diez escenarios típicos de pyme, probabilidad e impacto de 1 a 5. Calculado por código (`riesgos.py`) a partir de la eficacia de las salvaguardas; el consultor puede ajustar el impacto.
 6. Informe: resumen ejecutivo, plan a 30, 90 y 180 días y mapa normativo (`informe.py`, Markdown). Más adelante, redacción del resumen con IA y exportación a PDF.
 7. Revisión y firma de un consultor humano.
 

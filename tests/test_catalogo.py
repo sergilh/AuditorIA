@@ -56,3 +56,14 @@ def test_campo_desconocido_falla(tmp_path):
     (tmp_path / "a.yaml").write_text("- {id: XX-01, inventado: 1}\n")
     with pytest.raises(ErrorCatalogo, match="XX-01"):
         cargar_catalogo(tmp_path)
+
+
+def test_todas_las_areas_tienen_nombre_y_orden(catalogo):
+    from auditoria.catalogo import AREAS
+
+    assert {c.area for c in catalogo.values()} == set(AREAS)
+
+
+def test_todas_las_letras_nis2_cubiertas(catalogo):
+    letras = {r.rsplit(".", 1)[1] for c in catalogo.values() for r in c.referencias.nis2 if r.startswith("21.2.")}
+    assert letras == set("abcdefghij")

@@ -1,0 +1,45 @@
+# Área: formación y concienciación del personal
+- id: FOR-01
+  area: formacion
+  titulo: Formación en ciberseguridad del personal
+  descripcion: Todo el personal recibe al menos una vez al año formación práctica sobre phishing, contraseñas y uso seguro.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿El personal ha recibido alguna formación o charla sobre ciberseguridad (por ejemplo, cómo reconocer un correo falso)? ¿Cuándo fue la última?
+    - ¿Incluye a la dirección y a quien entra nuevo en la empresa?
+  pruebas_aceptadas:
+    - Registro de asistencia o certificados de la formación
+    - Informe de un simulacro de phishing
+  criterios:
+    cumple: Formación en los últimos 12 meses para todo el personal, dirección incluida, y en la incorporación.
+    parcial: Formación hace más de un año o solo para parte del personal.
+    no_cumple: Nunca se ha hecho.
+  recomendacion: Organizar una formación anual breve (por ejemplo, los recursos gratuitos de INCIBE) y una charla de bienvenida para nuevas incorporaciones. NIS2 exige además formación a la dirección.
+  referencias:
+    cis: ["14.1", "14.2", "14.3"]
+    nist_csf: [PR.AT-01]
+    nis2: ["21.2.g", "20.2"]
+    rgpd: ["32.4"]
+    ens: [mp.per.3, mp.per.4]
+    iso27001: [A.6.3]
+
+- id: FOR-02
+  area: formacion
+  titulo: El personal sabe cómo avisar de un incidente
+  descripcion: Cualquier empleado sabe a quién avisar y cómo si sospecha de un correo, pierde un equipo o ve algo raro.
+  severidad_si_falla: media
+  metodos: [entrevista]
+  preguntas:
+    - Si un empleado hace clic en un enlace sospechoso o pierde el móvil de empresa, ¿sabe a quién avisar y cómo?
+  criterios:
+    cumple: Hay una persona o contacto conocido por todos y se ha comunicado por escrito.
+    parcial: Se avisa a alguien, pero de manera informal y no todos lo saben.
+    no_cumple: No hay nadie definido.
+  recomendacion: Definir a quién se avisa (persona, teléfono y correo), comunicarlo a todo el personal y recordar que avisar pronto no tiene castigo.
+  referencias:
+    cis: ["14.6", "17.3"]
+    nist_csf: [PR.AT-01, RS.MA-01]
+    nis2: ["21.2.b", "21.2.g"]
+    ens: [mp.per.3]
+    iso27001: [A.6.8]
