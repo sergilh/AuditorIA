@@ -1,0 +1,69 @@
+# Área: altas, bajas y permisos de acceso
+- id: ACC-01
+  area: accesos
+  titulo: Bajas de personal sin accesos pendientes
+  descripcion: Cuando alguien deja la empresa se desactivan el mismo día sus cuentas, se recuperan sus equipos y se cambian las claves que conocía.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - Cuando alguien se va de la empresa, ¿qué se hace con su correo, sus cuentas y las contraseñas que conocía? ¿En cuánto tiempo?
+    - ¿Hay una lista de pasos o se hace sobre la marcha?
+  pruebas_aceptadas:
+    - Lista de comprobación de bajas
+    - Captura de las cuentas activas en la consola del correo
+  criterios:
+    cumple: Procedimiento de bajas que desactiva las cuentas el mismo día y cambia las claves compartidas.
+    parcial: Se desactivan las cuentas, pero con retraso o sin cambiar claves compartidas.
+    no_cumple: Quedan cuentas activas de personas que ya no están.
+  recomendacion: Usar una lista de comprobación de bajas (cuentas, equipos, claves compartidas, accesos de proveedores) y aplicarla el mismo día de la salida.
+  referencias:
+    cis: ["6.2"]
+    nist_csf: [PR.AA-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4, mp.per.1]
+    iso27001: [A.5.18, A.6.5]
+
+- id: ACC-02
+  area: accesos
+  titulo: Revisión periódica de cuentas
+  descripcion: Al menos una vez al año se revisa quién tiene cuenta y con qué permisos, y se eliminan las inactivas o innecesarias.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Revisáis alguna vez qué cuentas existen en el correo y los programas, para borrar las que ya no se usan?
+  pruebas_aceptadas:
+    - Lista de cuentas revisada con fecha
+  criterios:
+    cumple: Revisión al menos anual y sin cuentas inactivas de más de 45 días.
+    parcial: Revisión ocasional, con alguna cuenta inactiva.
+    no_cumple: Nunca se revisa.
+  recomendacion: Revisar cada seis o doce meses las cuentas del correo, la nube y las aplicaciones, y desactivar las que lleven más de 45 días sin uso.
+  referencias:
+    cis: ["5.1", "5.3"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.1, op.acc.4]
+    iso27001: [A.5.16, A.5.18]
+
+- id: ACC-03
+  area: accesos
+  titulo: Permisos según la función
+  descripcion: Cada persona accede solo a las carpetas y aplicaciones que necesita para su trabajo (por ejemplo, nóminas solo administración).
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Todo el mundo puede ver todas las carpetas y programas, o cada uno solo lo que necesita? Por ejemplo, ¿cualquiera puede abrir las nóminas?
+  pruebas_aceptadas:
+    - Captura de los permisos de las carpetas compartidas
+  criterios:
+    cumple: Permisos por función y la información sensible restringida.
+    parcial: Hay alguna restricción, pero datos sensibles accesibles a quien no los necesita.
+    no_cumple: Todo el mundo accede a todo.
+  recomendacion: Organizar las carpetas por departamento y restringir las de información sensible (nóminas, clientes, contabilidad) a quien la necesita.
+  referencias:
+    cis: ["3.3", "6.1"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    rgpd: ["32.1.b"]
+    ens: [op.acc.4]
+    iso27001: [A.5.15, A.8.3]

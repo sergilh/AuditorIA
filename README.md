@@ -8,7 +8,7 @@ Diseño completo: [AuditorIA: diseño del diagnóstico de ciberseguridad para py
 
 Primera versión (fase 1 del MVP):
 
-- **Catálogo de controles** (`catalogo/*.yaml`): 29 controles de correo, DNS, web, exposición externa, MFA, contraseñas, copias de seguridad y parches. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
+- **Catálogo de controles** (`catalogo/*.yaml`): 55 controles en 17 áreas que cubren las diez medidas del art. 21.2 de NIS2: gobierno, inventario, MFA, contraseñas, altas y bajas, copias, protección de equipos, actualizaciones, red y wifi, correo, DNS, web, exposición externa, formación, incidentes, proveedores y protección de datos. 12 se comprueban automáticamente desde fuera y 43 en la entrevista. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
 - **Escaneo externo pasivo** (`src/auditoria/escaneo/`):
   - Correo y DNS: SPF, DMARC (RFC 9989), DKIM, MTA-STS, TLS-RPT, MX, DNSSEC y CAA.
   - Web: HTTPS y redirección, certificado (validez y caducidad) y cabeceras de seguridad. Visita solo la portada, como un navegador.
@@ -62,7 +62,7 @@ auditoria escanear empresa.es --salida informes/empresa.escaneo.json
 auditoria informe --escaneo informes/empresa.escaneo.json --sesion sesiones/pyme-x.sesion.json --salida informes/pyme-x.md
 ```
 
-Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los ocho escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25), propone el plan a 30, 90 y 180 días y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
+Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los diez escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25), propone el plan a 30, 90 y 180 días y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
 
 Reglas del cálculo: un control sin evaluar cuenta como no protegido; un «cumple» solo declarado protege al 75 %; los controles críticos pesan el doble.
 

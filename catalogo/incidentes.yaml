@@ -1,0 +1,70 @@
+# Área: gestión de incidentes y registros
+- id: INC-01
+  area: incidentes
+  titulo: Responsable y contactos para incidentes
+  descripcion: Hay una persona responsable de gestionar incidentes y una lista de contactos externos (proveedor, INCIBE 017, seguro, AEPD).
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si mañana os entrara un ransomware, ¿quién se encargaría y a quién llamaríais (proveedor informático, seguro, INCIBE)?
+    - ¿Tenéis esos contactos apuntados en algún sitio accesible aunque los ordenadores no funcionen?
+  pruebas_aceptadas:
+    - Documento o ficha con el responsable y los contactos de emergencia
+  criterios:
+    cumple: Responsable designado y contactos externos apuntados fuera de los sistemas.
+    parcial: Se sabe a quién llamar, pero no está escrito.
+    no_cumple: No está definido.
+  recomendacion: Designar un responsable y preparar una ficha de contactos de emergencia (proveedor informático, línea 017 de INCIBE, aseguradora, AEPD) guardada también en papel o en el móvil.
+  referencias:
+    cis: ["17.1", "17.2"]
+    nist_csf: [GV.RR-02, RS.CO-02]
+    nis2: ["21.2.b"]
+    ens: [op.exp.7]
+    iso27001: [A.5.24, A.5.5]
+
+- id: INC-02
+  area: incidentes
+  titulo: Procedimiento de respuesta y notificación
+  descripcion: Hay pasos escritos para actuar ante un incidente, incluida la notificación de brechas de datos personales a la AEPD en 72 horas.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis algún procedimiento escrito de qué hacer ante un incidente (aislar el equipo, cambiar contraseñas, recuperar copias)?
+    - ¿Sabéis que una fuga de datos personales hay que comunicarla a la AEPD en 72 horas?
+  pruebas_aceptadas:
+    - Procedimiento de respuesta a incidentes
+    - Registro de incidentes y brechas de seguridad
+  criterios:
+    cumple: Procedimiento escrito que incluye la notificación a la AEPD y un registro de incidentes.
+    parcial: Se conoce la obligación de notificar, pero no hay procedimiento escrito o registro.
+    no_cumple: No hay procedimiento ni se conoce la obligación.
+  recomendacion: Escribir un procedimiento de una página (detectar, aislar, avisar, recuperar, notificar) y llevar un registro de incidentes, aunque sean menores, como pide el artículo 33.5 del RGPD.
+  referencias:
+    cis: ["17.3"]
+    nist_csf: [RS.MA-01, RS.CO-02]
+    nis2: ["21.2.b", "23"]
+    rgpd: ["33", "34"]
+    ens: [op.exp.7, op.exp.9]
+    iso27001: [A.5.24, A.5.26]
+
+- id: INC-03
+  area: incidentes
+  titulo: Registros de actividad activados y conservados
+  descripcion: Se guardan los registros de inicio de sesión y actividad del correo, la nube y los equipos el tiempo suficiente para investigar.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Sabéis si Microsoft 365 o Google guardan el registro de accesos y actividad, y durante cuánto tiempo?
+  pruebas_aceptadas:
+    - Captura de la configuración del registro de auditoría de Microsoft 365 o Google Workspace
+  criterios:
+    cumple: Registro de auditoría activado y conservado al menos 90 días.
+    parcial: Activado con conservación menor de 90 días o solo en parte de los servicios.
+    no_cumple: Desactivado o desconocido.
+  recomendacion: Comprobar que el registro de auditoría de la suite está activado y conservar al menos 90 días; pedir al proveedor que revise alertas de inicios de sesión sospechosos.
+  referencias:
+    cis: ["8.1", "8.2", "8.3"]
+    nist_csf: [PR.PS-04, DE.CM-09]
+    nis2: ["21.2.b"]
+    ens: [op.exp.8]
+    iso27001: [A.8.15]

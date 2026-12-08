@@ -46,7 +46,8 @@ def test_solo_entran_controles_de_entrevista(catalogo):
     ids = [c.id for c in controles_de_entrevista(catalogo)]
     assert "COR-01" not in ids and "EXT-01" not in ids  # automáticos
     assert "COR-05" in ids
-    assert ids.index("MFA-01") < ids.index("COP-01") < ids.index("CON-01")  # orden por prioridad
+    assert ids[0].startswith("GOB")  # empieza por lo general
+    assert ids.index("MFA-01") < ids.index("CON-01") < ids.index("COP-01")  # orden por prioridad
 
 
 def test_aviso_de_ia_al_empezar(catalogo):

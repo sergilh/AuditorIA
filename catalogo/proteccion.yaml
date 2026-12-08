@@ -1,0 +1,114 @@
+# Área: protección de los equipos (puestos de trabajo y portátiles)
+- id: PRO-01
+  area: proteccion
+  titulo: Antivirus o EDR en todos los equipos
+  descripcion: Todos los ordenadores y servidores tienen una protección contra malware activa, actualizada y vigilada.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Qué antivirus o protección usan en los ordenadores (Microsoft Defender, otro)?
+    - ¿Está en todos los equipos, incluidos portátiles y servidores?
+    - Si salta un aviso de virus, ¿alguien lo ve y actúa (vosotros o el proveedor informático)?
+  pruebas_aceptadas:
+    - Captura de la consola del antivirus con la lista de equipos protegidos
+    - Captura de Seguridad de Windows en un equipo con la protección en tiempo real activa
+  criterios:
+    cumple: Protección activa y actualizada en todos los equipos, con alertas que alguien revisa.
+    parcial: Protección en todos los equipos pero sin nadie que revise las alertas, o falta en algunos equipos.
+    no_cumple: Equipos sin protección o protección desactivada.
+  recomendacion: Mantener Microsoft Defender u otro antimalware activo en todos los equipos y centralizar las alertas en una consola que revise alguien, por ejemplo el proveedor informático.
+  referencias:
+    cis: ["10.1", "10.2"]
+    nist_csf: [DE.CM-09]
+    nis2: ["21.2.e"]
+    rgpd: ["32.1.b"]
+    ens: [op.exp.6]
+    iso27001: [A.8.7]
+
+- id: PRO-02
+  area: proteccion
+  titulo: Cortafuegos activado en los equipos
+  descripcion: El cortafuegos del sistema operativo está activado en todos los ordenadores, también fuera de la oficina.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Está activado el cortafuegos de Windows (o del Mac) en los ordenadores? Si no lo sabes, dilo.
+  pruebas_aceptadas:
+    - Captura de Seguridad de Windows > Firewall y protección de red con los tres perfiles activados
+  criterios:
+    cumple: Activado en todos los equipos y perfiles.
+    parcial: Activado solo en algunos equipos o perfiles.
+    no_cumple: Desactivado o desconocido.
+  recomendacion: Activar el cortafuegos del sistema en todos los perfiles y equipos, y bloquear que los usuarios lo desactiven.
+  referencias:
+    cis: ["4.5"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.eq.3]
+    iso27001: [A.8.1, A.8.20]
+
+- id: PRO-03
+  area: proteccion
+  titulo: Cifrado del disco en portátiles
+  descripcion: Los portátiles y equipos que salen de la oficina tienen el disco cifrado (BitLocker, FileVault).
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Hay portátiles o equipos que salgan de la oficina?
+    - ¿Tienen el disco cifrado con BitLocker o FileVault? ¿Dónde se guarda la clave de recuperación?
+  pruebas_aceptadas:
+    - Captura del estado de BitLocker o FileVault de los portátiles
+  criterios:
+    cumple: Todos los portátiles cifrados y claves de recuperación guardadas fuera del equipo.
+    parcial: Algunos portátiles cifrados, o claves de recuperación sin guardar.
+    no_cumple: Portátiles sin cifrar.
+  recomendacion: Activar BitLocker o FileVault en todos los portátiles y guardar las claves de recuperación en la cuenta de empresa (Microsoft Entra, Google) o en el gestor de contraseñas.
+  referencias:
+    cis: ["3.6"]
+    nist_csf: [PR.DS-01]
+    nis2: ["21.2.h"]
+    rgpd: ["32.1.a"]
+    ens: [mp.si.2, mp.eq.3]
+    iso27001: [A.8.1, A.8.24]
+
+- id: PRO-04
+  area: proteccion
+  titulo: Bloqueo automático de la sesión
+  descripcion: Los equipos se bloquean solos tras unos minutos sin uso y piden contraseña o PIN para volver.
+  severidad_si_falla: baja
+  metodos: [conector, entrevista]
+  preguntas:
+    - Si te levantas del ordenador, ¿se bloquea solo al cabo de unos minutos y pide contraseña o PIN?
+  criterios:
+    cumple: Bloqueo automático en 15 minutos o menos en todos los equipos.
+    parcial: Bloqueo en más de 15 minutos o solo en algunos equipos.
+    no_cumple: Sin bloqueo automático.
+  recomendacion: Configurar el bloqueo automático a 10-15 minutos en todos los equipos y acostumbrar a bloquear con Windows+L al levantarse.
+  referencias:
+    cis: ["4.3"]
+    nist_csf: [PR.AA-05]
+    ens: [mp.eq.2]
+    iso27001: [A.8.1]
+
+- id: PRO-05
+  area: proteccion
+  titulo: Usuarios sin permisos de administrador en su equipo
+  descripcion: El trabajo diario se hace con cuentas sin privilegios; las de administrador se usan solo para instalar o configurar.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - Los empleados, ¿pueden instalar programas en su ordenador por su cuenta?
+    - ¿Quién tiene la contraseña de administrador de los equipos?
+  pruebas_aceptadas:
+    - Captura de los miembros del grupo de administradores local o de la consola de gestión
+  criterios:
+    cumple: Ningún usuario trabaja con permisos de administrador; la instalación la hace una cuenta aparte.
+    parcial: Algunos usuarios conservan permisos de administrador.
+    no_cumple: Todos los usuarios son administradores de su equipo.
+  recomendacion: Quitar los permisos de administrador a las cuentas de uso diario y usar una cuenta separada (o el proveedor) para instalar software.
+  referencias:
+    cis: ["5.4", "2.3"]
+    nist_csf: [PR.AA-05, PR.PS-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2, A.8.19]

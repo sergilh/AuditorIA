@@ -9,15 +9,11 @@ from dataclasses import dataclass
 from datetime import date
 
 from auditoria import __version__
+from auditoria.catalogo import AREAS as NOMBRE_AREA
+from auditoria.catalogo import ORDEN_AREAS
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo, Severidad
 from auditoria.riesgos import Accion, Riesgo
 
-NOMBRE_AREA = {
-    "mfa": "Autenticación multifactor", "copias": "Copias de seguridad", "contrasenas": "Contraseñas y cuentas",
-    "parches": "Actualizaciones", "correo": "Correo electrónico", "dns": "Dominio y DNS", "web": "Web",
-    "exposicion": "Exposición en internet",
-}
-ORDEN_AREAS = ["mfa", "copias", "contrasenas", "parches", "correo", "dns", "web", "exposicion"]
 
 NIS2_LETRAS = {
     "a": "Políticas de análisis de riesgos y de seguridad de los sistemas",

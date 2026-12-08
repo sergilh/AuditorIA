@@ -1,0 +1,44 @@
+# Área: protección de datos personales
+- id: DAT-01
+  area: datos
+  titulo: Registro de actividades de tratamiento
+  descripcion: La empresa tiene identificados los datos personales que trata, para qué, con qué base legal y con qué medidas, como pide el RGPD.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis hecho el registro de actividades de tratamiento o la documentación de protección de datos? ¿Quién lo hizo y cuándo se revisó?
+  pruebas_aceptadas:
+    - Registro de actividades de tratamiento
+  criterios:
+    cumple: Registro hecho y revisado en los últimos 2 años.
+    parcial: Hecho pero sin revisar desde hace años.
+    no_cumple: No existe.
+  recomendacion: Elaborar o actualizar el registro de actividades de tratamiento (la herramienta Facilita RGPD de la AEPD sirve para casos sencillos) y revisarlo al cambiar de procesos o proveedores.
+  referencias:
+    cis: ["3.2"]
+    nist_csf: [ID.AM-07, GV.OC-03]
+    rgpd: ["30", "32.1"]
+    ens: [mp.info.1]
+    iso27001: [A.5.34]
+
+- id: DAT-02
+  area: datos
+  titulo: Borrado seguro al desechar equipos y soportes
+  descripcion: Antes de tirar, vender o devolver un ordenador, móvil, disco o USB se borran los datos de forma segura o se destruye el soporte.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Cuando se jubila un ordenador, móvil o disco, ¿qué se hace con él y con los datos que contiene?
+  pruebas_aceptadas:
+    - Certificado de destrucción o procedimiento de borrado
+  criterios:
+    cumple: Borrado seguro o destrucción certificada siempre.
+    parcial: Se borra de forma básica (formatear) o no siempre.
+    no_cumple: Se tiran o se venden sin borrar.
+  recomendacion: Borrar con herramientas de borrado seguro o restablecimiento con cifrado, o encargar la destrucción a un gestor que la certifique.
+  referencias:
+    cis: ["3.5"]
+    nist_csf: [PR.DS-01]
+    rgpd: ["32.1.b"]
+    ens: [mp.si.5]
+    iso27001: [A.7.14, A.8.10]
