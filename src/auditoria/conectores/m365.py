@@ -1,0 +1,331 @@
+"""Comprobaciones de Microsoft 365 con Microsoft Graph (solo lectura).
+
+Solo emite un hallazgo cuando los datos permiten concluir; si falta un permiso o una licencia
+(por ejemplo Intune o Entra ID P1), el control se deja a la entrevista.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+from auditoria.conectores.graph import ClienteGraph, ErrorGraph
+from auditoria.escaneo.correo_dns import Resultado
+from auditoria.escaneo.orquestador import severidad_para
+from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+
+DIAS_INACTIVIDAD = 45
+MAX_BUZONES = 300
+MAX_EQUIPOS = 300
+# Windows 11 con soporte para Home y Pro a diciembre de 2026: 25H2 (compilación 26200) o posterior.
+# 24H2 (26100) dejó de tener soporte en Home y Pro el 13-10-2026. Revisar cada octubre.
+WINDOWS_COMPILACION_MINIMA = 26200
+
+
+@dataclass
+class DatosM365:
+    """Consultas a Graph con caché; anota qué no se pudo leer y por qué."""
+
+    graph: ClienteGraph
+    ahora: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    faltan: dict[str, str] = field(default_factory=dict)
+    _cache: dict[str, object] = field(default_factory=dict)
+
+    def _consultar(self, clave: str, funcion: Callable[[], object], motivo_403: str):
+        if clave not in self._cache:
+            try:
+                self._cache[clave] = funcion()
+            except ErrorGraph as exc:
+                self._cache[clave] = None
+                self.faltan[clave] = motivo_403 if exc.estado in (401, 403) else str(exc)
+        return self._cache[clave]
+
+    def registro_mfa(self) -> list[dict] | None:
+        return self._consultar("registro_mfa", lambda: [
+            u for u in self.graph.listar("/reports/authenticationMethods/userRegistrationDetails")
+            if u.get("userType", "member") == "member"],
+            "Falta el permiso AuditLog.Read.All o la licencia Entra ID P1 (incluida en Business Premium).")
+
+    def valores_predeterminados(self) -> bool | None:
+        r = self._consultar("valores_predeterminados", lambda: self.graph.obtener(
+            "/policies/identitySecurityDefaultsEnforcementPolicy").get("isEnabled"),
+            "Falta el permiso Policy.Read.All.")
+        return r if isinstance(r, bool) else None
+
+    def acceso_condicional(self) -> list[dict] | None:
+        return self._consultar("acceso_condicional", lambda: self.graph.listar(
+            "/identity/conditionalAccess/policies"),
+            "Falta el permiso Policy.Read.All o la licencia Entra ID P1.")
+
+    def usuarios(self) -> list[dict] | None:
+        return self._consultar("usuarios", lambda: self.graph.listar(
+            "/users?$select=id,userPrincipalName,accountEnabled,userType,createdDateTime,signInActivity"
+            "&$top=500"),
+            "Falta el permiso User.Read.All/AuditLog.Read.All o la licencia Entra ID P1.")
+
+    def dominios(self) -> list[str] | None:
+        r = self._consultar("dominios", lambda: [d["id"].lower() for d in self.graph.listar("/domains")],
+                            "Falta el permiso Directory.Read.All.")
+        return r
+
+    def equipos(self) -> list[dict] | None:
+        return self._consultar("equipos", lambda: self.graph.listar(
+            "/deviceManagement/managedDevices?$select=id,deviceName,operatingSystem,osVersion,isEncrypted,"
+            "complianceState,lastSyncDateTime,userPrincipalName"),
+            "Falta el permiso DeviceManagementManagedDevices.Read.All o la licencia de Intune.")
+
+    def proteccion(self, equipo_id: str) -> dict | None:
+        return self._consultar(f"proteccion:{equipo_id}", lambda: self.graph.obtener(
+            f"/deviceManagement/managedDevices/{equipo_id}/windowsProtectionState"),
+            "Falta el permiso DeviceManagementManagedDevices.Read.All.")
+
+    def reglas_buzon(self, usuario_id: str) -> list[dict] | None:
+        return self._consultar(f"reglas:{usuario_id}", lambda: self.graph.listar(
+            f"/users/{usuario_id}/mailFolders/inbox/messageRules"), "Falta el permiso MailboxSettings.Read.")
+
+
+def _fecha(texto: str | None) -> datetime | None:
+    if not texto:
+        return None
+    try:
+        return datetime.fromisoformat(texto.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _politicas_mfa(datos: DatosM365) -> tuple[bool | None, bool | None]:
+    """(MFA exigido a todos, MFA exigido a administradores) según valores predeterminados o acceso condicional."""
+    if datos.valores_predeterminados():
+        return True, True
+    politicas = datos.acceso_condicional()
+    if politicas is None:
+        return (None, None) if datos.valores_predeterminados() is None else (False, False)
+    todos = admins = False
+    for p in politicas:
+        if p.get("state") != "enabled":
+            continue
+        controles = (p.get("grantControls") or {})
+        exige = "mfa" in (controles.get("builtInControls") or []) or bool(controles.get("authenticationStrength"))
+        cond = p.get("conditions") or {}
+        apps = (cond.get("applications") or {}).get("includeApplications") or []
+        usuarios = cond.get("users") or {}
+        if not exige or not ({"All", "Office365"} & set(apps)):
+            continue
+        if "All" in (usuarios.get("includeUsers") or []):
+            todos = admins = True
+        if usuarios.get("includeRoles"):
+            admins = True
+    return todos, admins
+
+
+def mfa_usuarios(datos: DatosM365) -> Resultado | None:
+    registro = datos.registro_mfa()
+    if not registro:
+        return None
+    exigido, _ = _politicas_mfa(datos)
+    sin = [u["userPrincipalName"] for u in registro if not u.get("isMfaRegistered")]
+    total = len(registro)
+    detalles = [f"Usuarios sin MFA registrado: {', '.join(sin[:15])}{' …' if len(sin) > 15 else ''}"] if sin else []
+    if exigido is False:
+        detalles.append("Ni los valores de seguridad predeterminados ni ninguna directiva de acceso condicional "
+                        "exigen MFA a todos los usuarios.")
+    elif exigido is None:
+        detalles.append("No se pudo comprobar si el MFA es obligatorio (sin permiso para leer las directivas).")
+    evidencia = {"usuarios": total, "sin_mfa": len(sin), "mfa_obligatorio": exigido}
+    if not sin and exigido:
+        return Resultado(Estado.CUMPLE, f"Los {total} usuarios tienen MFA y es obligatorio.", detalles, evidencia)
+    if len(sin) == total:
+        return Resultado(Estado.NO_CUMPLE, "Ningún usuario tiene MFA registrado.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, f"{total - len(sin)} de {total} usuarios tienen MFA"
+                     f"{'' if exigido else ', pero no es obligatorio'}.", detalles, evidencia)
+
+
+def mfa_admins(datos: DatosM365) -> Resultado | None:
+    registro = datos.registro_mfa()
+    if not registro:
+        return None
+    admins = [u for u in registro if u.get("isAdmin")]
+    if not admins:
+        return None
+    _, exigido = _politicas_mfa(datos)
+    sin = [u["userPrincipalName"] for u in admins if not u.get("isMfaRegistered")]
+    detalles = [f"Administradores: {', '.join(u['userPrincipalName'] for u in admins[:15])}"]
+    if sin:
+        detalles.append(f"Sin MFA: {', '.join(sin)}")
+    if len(admins) > 4:
+        detalles.append(f"Hay {len(admins)} administradores; en una pyme suelen bastar dos.")
+    evidencia = {"administradores": len(admins), "sin_mfa": len(sin), "mfa_obligatorio": exigido}
+    if not sin and exigido:
+        return Resultado(Estado.CUMPLE, f"Los {len(admins)} administradores tienen MFA obligatorio.", detalles, evidencia)
+    if len(sin) == len(admins):
+        return Resultado(Estado.NO_CUMPLE, "Ningún administrador tiene MFA registrado.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, f"{len(sin)} de {len(admins)} administradores sin MFA"
+                     if sin else "Los administradores tienen MFA, pero no es obligatorio.", detalles, evidencia)
+
+
+def cuentas_inactivas(datos: DatosM365) -> Resultado | None:
+    usuarios = datos.usuarios()
+    if not usuarios or not any("signInActivity" in u for u in usuarios):
+        if usuarios is not None:
+            datos.faltan.setdefault("inicio_sesion", "Sin datos de último inicio de sesión (requiere Entra ID P1).")
+        return None
+    limite = datos.ahora - timedelta(days=DIAS_INACTIVIDAD)
+    activos = [u for u in usuarios if u.get("accountEnabled") and u.get("userType", "Member") == "Member"]
+    inactivos = []
+    for u in activos:
+        ultimo = _fecha((u.get("signInActivity") or {}).get("lastSuccessfulSignInDateTime")) or \
+            _fecha((u.get("signInActivity") or {}).get("lastSignInDateTime"))
+        creado = _fecha(u.get("createdDateTime"))
+        if (ultimo and ultimo < limite) or (not ultimo and creado and creado < limite):
+            inactivos.append(u["userPrincipalName"])
+    evidencia = {"cuentas_activadas": len(activos), "inactivas": len(inactivos), "dias": DIAS_INACTIVIDAD}
+    detalles = [f"Sin iniciar sesión en {DIAS_INACTIVIDAD} días: {', '.join(inactivos[:20])}"] if inactivos else []
+    if not inactivos:
+        return Resultado(Estado.CUMPLE, f"Ninguna de las {len(activos)} cuentas lleva más de {DIAS_INACTIVIDAD} "
+                         "días sin uso.", detalles, evidencia)
+    estado = Estado.NO_CUMPLE if len(inactivos) > max(2, len(activos) // 4) else Estado.PARCIAL
+    return Resultado(estado, f"{len(inactivos)} de {len(activos)} cuentas activadas llevan más de "
+                     f"{DIAS_INACTIVIDAD} días sin uso.", detalles, evidencia)
+
+
+def _windows(datos: DatosM365) -> list[dict] | None:
+    equipos = datos.equipos()
+    if equipos is None:
+        return None
+    return [e for e in equipos if (e.get("operatingSystem") or "").lower().startswith("windows")][:MAX_EQUIPOS]
+
+
+def antimalware(datos: DatosM365) -> Resultado | None:
+    windows = _windows(datos)
+    if not windows:
+        return None
+    mal, sin_dato = [], 0
+    for e in windows:
+        p = datos.proteccion(e["id"])
+        if p is None:
+            sin_dato += 1
+            continue
+        if not p.get("realTimeProtectionEnabled") or not p.get("malwareProtectionEnabled") \
+                or p.get("signatureUpdateOverdue"):
+            mal.append(e.get("deviceName", e["id"]))
+    leidos = len(windows) - sin_dato
+    if not leidos:
+        return None
+    evidencia = {"equipos_windows": len(windows), "leidos": leidos, "con_problemas": len(mal)}
+    detalles = [f"Protección desactivada o firmas atrasadas: {', '.join(mal[:20])}"] if mal else []
+    if sin_dato:
+        detalles.append(f"{sin_dato} equipos sin estado de protección disponible.")
+    if not mal and not sin_dato:
+        return Resultado(Estado.CUMPLE, f"Los {leidos} equipos Windows tienen la protección activa y al día.",
+                         detalles, evidencia)
+    if len(mal) == leidos:
+        return Resultado(Estado.NO_CUMPLE, "Ningún equipo tiene la protección activa y al día.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, f"{len(mal)} de {leidos} equipos con la protección desactivada o atrasada.",
+                     detalles, evidencia)
+
+
+def cifrado(datos: DatosM365) -> Resultado | None:
+    equipos = datos.equipos()
+    if not equipos:
+        return None
+    pcs = [e for e in equipos if (e.get("operatingSystem") or "").lower() in ("windows", "macos")]
+    if not pcs:
+        return None
+    sin = [e.get("deviceName", e["id"]) for e in pcs if not e.get("isEncrypted")]
+    evidencia = {"ordenadores": len(pcs), "sin_cifrar": len(sin)}
+    detalles = [f"Sin cifrar: {', '.join(sin[:20])}"] if sin else []
+    if not sin:
+        return Resultado(Estado.CUMPLE, f"Los {len(pcs)} ordenadores gestionados tienen el disco cifrado.",
+                         detalles, evidencia)
+    if len(sin) == len(pcs):
+        return Resultado(Estado.NO_CUMPLE, "Ningún ordenador gestionado tiene el disco cifrado.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, f"{len(sin)} de {len(pcs)} ordenadores sin cifrar.", detalles, evidencia)
+
+
+def _compilacion(version: str | None) -> int | None:
+    m = re.match(r"^10\.0\.(\d+)", version or "")
+    return int(m.group(1)) if m else None
+
+
+def sistemas_soportados(datos: DatosM365) -> Resultado | None:
+    windows = _windows(datos)
+    if not windows:
+        return None
+    fuera, desconocidos = [], 0
+    for e in windows:
+        compilacion = _compilacion(e.get("osVersion"))
+        if compilacion is None:
+            desconocidos += 1
+        elif compilacion < WINDOWS_COMPILACION_MINIMA:
+            nombre = "Windows 10" if compilacion < 22000 else "Windows 11 antiguo"
+            fuera.append(f"{e.get('deviceName', e['id'])} ({nombre}, {e.get('osVersion')})")
+    evidencia = {"equipos_windows": len(windows), "fuera_de_soporte": len(fuera),
+                 "compilacion_minima": WINDOWS_COMPILACION_MINIMA}
+    detalles = [f"Fuera de soporte (salvo licencias Enterprise/Education o ESU): {', '.join(fuera[:20])}"] \
+        if fuera else []
+    if desconocidos:
+        detalles.append(f"{desconocidos} equipos sin versión conocida.")
+    if not fuera:
+        return Resultado(Estado.CUMPLE, f"Los {len(windows) - desconocidos} equipos Windows tienen una versión "
+                         "con soporte.", detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{len(fuera)} de {len(windows)} equipos Windows con versión sin soporte.",
+                     detalles, evidencia)
+
+
+def _externos(regla: dict, dominios: list[str]) -> list[str]:
+    acciones = regla.get("actions") or {}
+    direcciones = []
+    for campo in ("forwardTo", "redirectTo", "forwardAsAttachmentTo"):
+        for d in acciones.get(campo) or []:
+            correo = ((d.get("emailAddress") or {}).get("address") or "").lower()
+            if correo and correo.rsplit("@", 1)[-1] not in dominios:
+                direcciones.append(correo)
+    return direcciones
+
+
+def reenvio_externo(datos: DatosM365) -> Resultado | None:
+    """Solo concluye si encuentra reenvíos: que no haya reglas no prueba que el reenvío esté bloqueado."""
+    usuarios, dominios = datos.usuarios(), datos.dominios()
+    if not usuarios or dominios is None:
+        return None
+    hallados = []
+    for u in [u for u in usuarios if u.get("accountEnabled")][:MAX_BUZONES]:
+        for regla in datos.reglas_buzon(u["id"]) or []:
+            if regla.get("isEnabled", True):
+                for d in _externos(regla, dominios):
+                    hallados.append(f"{u['userPrincipalName']} → {d}")
+    if not hallados:
+        return None
+    return Resultado(Estado.NO_CUMPLE, f"{len(hallados)} reglas reenvían correo a buzones externos.",
+                     [f"Reenvíos: {', '.join(hallados[:20])}"], {"reenvios_externos": len(hallados)})
+
+
+COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
+    "MFA-01": mfa_usuarios,
+    "MFA-02": mfa_admins,
+    "ACC-02": cuentas_inactivas,
+    "PRO-01": antimalware,
+    "PRO-03": cifrado,
+    "PAR-03": sistemas_soportados,
+    "COR-06": reenvio_externo,
+}
+
+
+def evaluar_m365(graph: ClienteGraph, catalogo: dict[str, Control],
+                 ahora: datetime | None = None) -> tuple[list[Hallazgo], dict[str, str]]:
+    """Devuelve los hallazgos verificados y lo que no se pudo leer (para avisar al consultor)."""
+    datos = DatosM365(graph, ahora=ahora or datetime.now(timezone.utc))
+    hallazgos = []
+    for control_id, funcion in COMPROBACIONES_M365.items():
+        res = funcion(datos)
+        if res is None:
+            continue
+        control = catalogo[control_id]
+        hallazgos.append(Hallazgo(
+            control_id=control_id, estado=res.estado, respaldo=Respaldo.VERIFICADO,
+            severidad=severidad_para(control, res.estado), resumen=res.resumen, detalles=res.detalles,
+            evidencia={"fuente": "Microsoft 365", **res.evidencia},
+        ))
+    return hallazgos, dict(datos.faltan)

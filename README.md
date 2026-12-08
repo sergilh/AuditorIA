@@ -55,6 +55,10 @@ auditoria diagnosticar empresa.es --empresa "Pyme X" --sin-ia   # igual, sin cr�
 
 Guarda en `informes/` el escaneo, la sesión de la entrevista y el informe en HTML (se abre con doble clic y se puede imprimir a PDF) y en Markdown. Si se escribe "salir" en la entrevista, el informe se genera con lo respondido hasta entonces, y al relanzar el comando se retoma.
 
+### Microsoft 365 (solo lectura)
+
+Con un clic de consentimiento del administrador del cliente, verifica MFA, administradores, cuentas inactivas, antivirus, cifrado, versiones de Windows y reenvíos externos sin tocar sus equipos. La entrevista se salta lo ya verificado. Instrucciones: [docs/m365.md](docs/m365.md).
+
 ### Riesgos e informe
 
 ```bash
