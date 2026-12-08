@@ -1,6 +1,8 @@
 import pytest
 
 from auditoria.escaneo import correo_dns as cd
+from auditoria.escaneo.contexto import Contexto
+from auditoria.escaneo.orquestador import escanear_dominio
 from auditoria.escaneo.resolutor import ErrorDNS
 from auditoria.modelos import Estado, Respaldo, Severidad
 
@@ -197,8 +199,11 @@ def test_escanear_dominio_completo(falso, catalogo):
         (f"_dmarc.{D}", "TXT"): ["v=DMARC1; p=none; rua=mailto:d@empresa.es"],
         (D, "MX"): ["10 mx.empresa.es."],
     })
-    hallazgos = {h.control_id: h for h in cd.escanear_dominio("https://www.empresa.es", r, catalogo)}
+    hallazgos = {h.control_id: h for h in escanear_dominio("https://www.empresa.es", Contexto(r), catalogo)}
     automaticos = {c.id for c in catalogo.values() if c.comprobacion}
+    # sin cliente web ni fuente CT, esos controles quedan sin evaluar
+    assert hallazgos["WEB-01"].estado == Estado.NO_EVALUADO
+    assert hallazgos["EXT-01"].estado == Estado.NO_EVALUADO
     assert set(hallazgos) == automaticos
     assert all(h.respaldo == Respaldo.VERIFICADO for h in hallazgos.values())
     assert hallazgos["COR-01"].estado == Estado.CUMPLE
@@ -216,7 +221,7 @@ def test_error_dns_deja_no_evaluado(catalogo):
         def registros(self, nombre, tipo):
             raise ErrorDNS("tiempo agotado")
 
-    hallazgos = cd.escanear_dominio(D, Caido(), catalogo)
+    hallazgos = escanear_dominio(D, Contexto(Caido()), catalogo)
     assert hallazgos and all(h.estado == Estado.NO_EVALUADO for h in hallazgos)
 
 
@@ -249,7 +254,7 @@ def test_cli_no_muestra_severidad_en_lo_que_cumple(monkeypatch, capsys, falso):
 
     zona = falso({(D, "TXT"): ["v=spf1 mx -all"]})
     monkeypatch.setattr(cli, "ResolutorDNS", lambda: zona)
-    assert cli.main(["escanear", D]) == 0
+    assert cli.main(["escanear", D, "--sin-web", "--sin-subdominios"]) == 0
     salida = capsys.readouterr().out
     linea_spf = salida.split("COR-01")[1].split("\n")[1]
     assert "severidad" not in linea_spf
