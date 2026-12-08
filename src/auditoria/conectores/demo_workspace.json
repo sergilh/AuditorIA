@@ -1,0 +1,329 @@
+{
+  "_descripcion": "Empresa ficticia 'Gestoría Demo S.L.' (gestoriademo.es) con Google Workspace Business Standard. Respuestas con el formato de la Admin SDK Directory API y la Gmail API v1. {hace:N} se sustituye por la fecha de hace N días.",
+  "/admin/directory/v1/users": [
+    {
+      "kind": "admin#directory#users",
+      "etag": "\"p1\"",
+      "users": [
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456781",
+          "etag": "\"etag1\"",
+          "primaryEmail": "laura.directora@gestoriademo.es",
+          "name": {
+            "givenName": "Laura",
+            "familyName": "Demo",
+            "fullName": "laura.directora"
+          },
+          "isAdmin": true,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:1}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "laura.directora@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": true,
+          "isEnforcedIn2Sv": true,
+          "includeInGlobalAddressList": true
+        },
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456782",
+          "etag": "\"etag2\"",
+          "primaryEmail": "admin@gestoriademo.es",
+          "name": {
+            "givenName": "Admin",
+            "familyName": "Demo",
+            "fullName": "admin"
+          },
+          "isAdmin": true,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:20}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "admin@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": false,
+          "isEnforcedIn2Sv": false,
+          "includeInGlobalAddressList": true
+        },
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456783",
+          "etag": "\"etag3\"",
+          "primaryEmail": "carlos.fiscal@gestoriademo.es",
+          "name": {
+            "givenName": "Carlos",
+            "familyName": "Demo",
+            "fullName": "carlos.fiscal"
+          },
+          "isAdmin": false,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:1}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "carlos.fiscal@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": true,
+          "isEnforcedIn2Sv": false,
+          "includeInGlobalAddressList": true
+        }
+      ],
+      "nextPageToken": "Q0FFU0VBb0Rj"
+    },
+    {
+      "kind": "admin#directory#users",
+      "etag": "\"p2\"",
+      "users": [
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456784",
+          "etag": "\"etag4\"",
+          "primaryEmail": "nuria.laboral@gestoriademo.es",
+          "name": {
+            "givenName": "Nuria",
+            "familyName": "Demo",
+            "fullName": "nuria.laboral"
+          },
+          "isAdmin": false,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:1}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "nuria.laboral@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": false,
+          "isEnforcedIn2Sv": false,
+          "includeInGlobalAddressList": true
+        },
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456785",
+          "etag": "\"etag5\"",
+          "primaryEmail": "practicas2025@gestoriademo.es",
+          "name": {
+            "givenName": "Practicas2025",
+            "familyName": "Demo",
+            "fullName": "practicas2025"
+          },
+          "isAdmin": false,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:120}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "practicas2025@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": false,
+          "isEnforcedIn2Sv": false,
+          "includeInGlobalAddressList": true
+        },
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456786",
+          "etag": "\"etag6\"",
+          "primaryEmail": "recepcion@gestoriademo.es",
+          "name": {
+            "givenName": "Recepcion",
+            "familyName": "Demo",
+            "fullName": "recepcion"
+          },
+          "isAdmin": false,
+          "isDelegatedAdmin": true,
+          "lastLoginTime": "{hace:1}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": false,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "recepcion@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": true,
+          "isEnforcedIn2Sv": false,
+          "includeInGlobalAddressList": true
+        },
+        {
+          "kind": "admin#directory#user",
+          "id": "104234567890123456787",
+          "etag": "\"etag7\"",
+          "primaryEmail": "antiguo.socio@gestoriademo.es",
+          "name": {
+            "givenName": "Antiguo",
+            "familyName": "Demo",
+            "fullName": "antiguo.socio"
+          },
+          "isAdmin": false,
+          "isDelegatedAdmin": false,
+          "lastLoginTime": "{hace:400}",
+          "creationTime": "2022-02-01T09:00:00.000Z",
+          "agreedToTerms": true,
+          "suspended": true,
+          "archived": false,
+          "changePasswordAtNextLogin": false,
+          "ipWhitelisted": false,
+          "emails": [
+            {
+              "address": "antiguo.socio@gestoriademo.es",
+              "primary": true
+            }
+          ],
+          "customerId": "C03demo01",
+          "orgUnitPath": "/",
+          "isMailboxSetup": true,
+          "isEnrolledIn2Sv": true,
+          "isEnforcedIn2Sv": true,
+          "includeInGlobalAddressList": true
+        }
+      ]
+    }
+  ],
+  "/admin/directory/v1/customer/my_customer/domains": {
+    "kind": "admin#directory#domains",
+    "etag": "\"d\"",
+    "domains": [
+      {
+        "kind": "admin#directory#domain",
+        "domainName": "gestoriademo.es",
+        "isPrimary": true,
+        "verified": true,
+        "creationTime": "1612170000000",
+        "domainAliases": [
+          {
+            "kind": "admin#directory#domainAlias",
+            "domainAliasName": "gestoriademo.com",
+            "parentDomainName": "gestoriademo.es",
+            "verified": true
+          }
+        ]
+      }
+    ]
+  },
+  "/gmail/v1/users/laura.directora@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/laura.directora@gestoriademo.es/settings/filters": {
+    "filter": [
+      {
+        "id": "ANe1BmhDemo1",
+        "criteria": {
+          "from": "aeat.es"
+        },
+        "action": {
+          "forward": "nuria.laboral@gestoriademo.es"
+        }
+      },
+      {
+        "id": "ANe1BmhDemo2",
+        "criteria": {
+          "subject": "factura"
+        },
+        "action": {
+          "forward": "contabilidad@asesoria-externa.es",
+          "addLabelIds": [
+            "Label_1"
+          ]
+        }
+      }
+    ]
+  },
+  "/gmail/v1/users/admin@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/admin@gestoriademo.es/settings/filters": {},
+  "/gmail/v1/users/carlos.fiscal@gestoriademo.es/settings/autoForwarding": {
+    "enabled": true,
+    "emailAddress": "carlos.fiscal.casa@gmail.com",
+    "disposition": "leaveInInbox"
+  },
+  "/gmail/v1/users/carlos.fiscal@gestoriademo.es/settings/filters": {},
+  "/gmail/v1/users/nuria.laboral@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/nuria.laboral@gestoriademo.es/settings/filters": {},
+  "/gmail/v1/users/practicas2025@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/practicas2025@gestoriademo.es/settings/filters": {},
+  "/gmail/v1/users/recepcion@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/recepcion@gestoriademo.es/settings/filters": {
+    "filter": [
+      {
+        "id": "ANe1BmhDemo3",
+        "criteria": {
+          "to": "info@gestoriademo.com"
+        },
+        "action": {
+          "forward": "recepcion@gestoriademo.com"
+        }
+      }
+    ]
+  },
+  "/gmail/v1/users/antiguo.socio@gestoriademo.es/settings/autoForwarding": {
+    "enabled": false
+  },
+  "/gmail/v1/users/antiguo.socio@gestoriademo.es/settings/filters": {}
+}

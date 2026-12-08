@@ -66,3 +66,37 @@ class ClienteGraphDemo(ClienteGraphReal):
                 if "@odata.nextLink" in respuesta:
                     respuesta["@odata.nextLink"] = respuesta["@odata.nextLink"].replace(",signInActivity", "")
         return respuesta
+
+
+RUTA_DATOS_WORKSPACE = Path(__file__).with_name("demo_workspace.json")
+
+
+class ClienteGoogleDemo:
+    """Google Workspace simulado: mismas rutas, paginación (nextPageToken) y formatos que las API reales."""
+
+    def __init__(self, ahora: datetime | None = None):
+        ahora = ahora or datetime.now(timezone.utc)
+        texto = RUTA_DATOS_WORKSPACE.read_text(encoding="utf-8")
+        texto = re.sub(r"\{hace:(\d+)\}", lambda m: (ahora - timedelta(days=int(m.group(1)))).strftime(
+            "%Y-%m-%dT%H:%M:%S.000Z"), texto)
+        self.datos = json.loads(texto)
+        self.peticiones: list[tuple[str, str | None]] = []
+
+    def obtener(self, url: str, usuario: str | None = None) -> dict:
+        from auditoria.conectores.google import ErrorGoogle
+
+        self.peticiones.append((url, usuario))
+        partes = urllib.parse.urlsplit(url)
+        if partes.netloc not in ("admin.googleapis.com", "gmail.googleapis.com"):
+            raise ErrorGoogle(f"URL fuera de las API de Google Workspace: {url}")
+        respuesta = self.datos.get(partes.path)
+        if respuesta is None:
+            raise ErrorGoogle("HTTP 404: Not Found", 404)
+        if isinstance(respuesta, list):  # páginas
+            respuesta = respuesta[1 if "pageToken=" in partes.query else 0]
+        return json.loads(json.dumps(respuesta))
+
+    def listar(self, url: str, campo: str, usuario: str | None = None) -> list[dict]:
+        from auditoria.conectores.google import listar_paginas
+
+        return listar_paginas(self, url, campo, usuario)
