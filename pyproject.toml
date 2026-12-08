@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "auditoria"
+version = "0.1.0"
+description = "Diagnóstico inicial de ciberseguridad para pymes con agentes de IA"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "dnspython>=2.6",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+auditoria = "auditoria.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/auditoria"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

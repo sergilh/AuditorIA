@@ -1,0 +1,122 @@
+# Área: seguridad del correo electrónico corporativo
+- id: COR-01
+  area: correo
+  titulo: SPF publicado y válido
+  descripcion: El dominio publica un único registro SPF que limita qué servidores pueden enviar correo en su nombre.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  comprobacion: spf
+  criterios:
+    cumple: Un único registro SPF, sin errores, con menos de 10 consultas DNS y terminado en -all o ~all.
+    parcial: Registro SPF sin mecanismo "all" final o con ?all.
+    no_cumple: Sin SPF, varios registros SPF, más de 10 consultas DNS o +all.
+  recomendacion: Publicar un único registro SPF con los servicios que envían correo y terminarlo en -all (o ~all mientras se despliega DMARC).
+  referencias:
+    cis: ["9.5 (IG2)"]
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.j"]
+    ens: [mp.s.1]
+    iso27001: [A.5.14, A.8.21]
+
+- id: COR-02
+  area: correo
+  titulo: DMARC con política de aplicación
+  descripcion: El dominio publica DMARC (RFC 9989) con política quarantine o reject para frenar la suplantación.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  comprobacion: dmarc
+  criterios:
+    cumple: Registro DMARC válido con p=quarantine o p=reject.
+    parcial: Registro DMARC válido con p=none (solo monitorización).
+    no_cumple: Sin registro DMARC o registro inválido.
+  recomendacion: Publicar DMARC con rua= para recibir informes, revisar los envíos legítimos y subir la política a quarantine y después a reject.
+  referencias:
+    cis: ["9.5 (IG2)"]
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.j"]
+    ens: [mp.s.1]
+    iso27001: [A.5.14, A.8.21]
+
+- id: COR-03
+  area: correo
+  titulo: Firma DKIM del correo saliente
+  descripcion: El correo saliente va firmado con DKIM (RFC 6376) y la clave pública está publicada en DNS.
+  severidad_si_falla: media
+  metodos: [escaneo, prueba]
+  comprobacion: dkim
+  pruebas_aceptadas:
+    - Cabeceras de un correo enviado desde el dominio
+    - Captura de la configuración DKIM del proveedor de correo
+  criterios:
+    cumple: Hay al menos una clave DKIM válida publicada, o las cabeceras aportadas muestran firma DKIM válida.
+    parcial: Solo se encuentran claves revocadas (p= vacío).
+    no_cumple: Las cabeceras aportadas muestran que el correo saliente no se firma.
+    # Si el escaneo no encuentra ningún selector conocido, el control queda "no evaluado" y se pide prueba.
+  recomendacion: Activar la firma DKIM en el proveedor de correo (Microsoft 365, Google Workspace u otro) y publicar la clave.
+  referencias:
+    cis: ["9.5 (IG2)"]
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.j"]
+    ens: [mp.s.1]
+    iso27001: [A.5.14]
+
+- id: COR-04
+  area: correo
+  titulo: Cifrado del transporte del correo (MTA-STS y TLS-RPT)
+  descripcion: El dominio exige TLS para el correo entrante (MTA-STS, RFC 8461) y recibe informes de fallos (TLS-RPT, RFC 8460).
+  severidad_si_falla: baja
+  metodos: [escaneo]
+  comprobacion: mta_sts
+  criterios:
+    cumple: MTA-STS y TLS-RPT publicados.
+    parcial: Solo uno de los dos publicado.
+    no_cumple: Ninguno publicado.
+  recomendacion: Publicar MTA-STS en modo testing, revisar los informes TLS-RPT y pasar a enforce.
+  referencias:
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.h", "21.2.j"]
+    rgpd: ["32.1.a"]
+    iso27001: [A.8.24]
+
+- id: COR-05
+  area: correo
+  titulo: Filtrado de phishing y malware en el correo
+  descripcion: El correo entrante pasa por un filtro de spam, phishing y adjuntos maliciosos.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Qué proveedor de correo usáis (Microsoft 365, Google Workspace, hosting, otro)?
+    - ¿Tenéis activado algún filtro de spam, phishing o adjuntos peligrosos además del básico?
+    - ¿Qué hace un empleado cuando recibe un correo sospechoso?
+  pruebas_aceptadas:
+    - Captura de las directivas antiphishing y antimalware del proveedor
+  criterios:
+    cumple: Filtro de phishing y malware activo y procedimiento para reportar correos sospechosos.
+    parcial: Filtro activo pero sin procedimiento de reporte, o solo el filtro básico.
+    no_cumple: Sin filtro o desconocido.
+  recomendacion: Activar las protecciones avanzadas del proveedor de correo y un botón o buzón para reportar phishing.
+  referencias:
+    cis: ["9.2", "10.1"]
+    nist_csf: [DE.CM-09]
+    nis2: ["21.2.g"]
+    ens: [mp.s.1]
+    iso27001: [A.8.7]
+
+- id: COR-06
+  area: correo
+  titulo: Reenvío automático a buzones externos bloqueado
+  descripcion: Los usuarios no pueden crear reglas que reenvíen el correo a direcciones externas, una técnica habitual tras robar una cuenta.
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Puede un usuario reenviar automáticamente todo su correo a una cuenta personal?
+  criterios:
+    cumple: Reenvío externo automático bloqueado o solo permitido con excepciones aprobadas.
+    parcial: Permitido pero vigilado con alertas.
+    no_cumple: Permitido sin control.
+  recomendacion: Bloquear el reenvío automático externo en el proveedor de correo y revisar las reglas existentes.
+  referencias:
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    rgpd: ["32.1.b"]
+    iso27001: [A.5.14]

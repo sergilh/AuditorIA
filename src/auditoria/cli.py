@@ -1,0 +1,67 @@
+"""Línea de comandos: `auditoria catalogo` y `auditoria escanear <dominio>`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from auditoria.catalogo import cargar_catalogo
+from auditoria.escaneo.correo_dns import escanear_dominio
+from auditoria.escaneo.resolutor import ResolutorDNS
+from auditoria.modelos import Estado
+
+_ICONO = {
+    Estado.CUMPLE: "OK ",
+    Estado.PARCIAL: "~~ ",
+    Estado.NO_CUMPLE: "XX ",
+    Estado.NO_EVALUADO: "?? ",
+    Estado.NO_APLICA: "-- ",
+}
+
+
+def _cmd_catalogo(_args) -> int:
+    catalogo = cargar_catalogo()
+    por_area: dict[str, int] = {}
+    for c in catalogo.values():
+        por_area[c.area] = por_area.get(c.area, 0) + 1
+    print(f"Catálogo válido: {len(catalogo)} controles")
+    for area, n in sorted(por_area.items()):
+        print(f"  {area:<12} {n}")
+    return 0
+
+
+def _cmd_escanear(args) -> int:
+    catalogo = cargar_catalogo()
+    try:
+        hallazgos = escanear_dominio(args.dominio, ResolutorDNS(), catalogo)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2))
+        return 0
+    for h in hallazgos:
+        control = catalogo[h.control_id]
+        print(f"{_ICONO[h.estado]}{h.control_id}  {control.titulo}")
+        etiqueta = f"  [severidad: {h.severidad.value}]" if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL) else ""
+        print(f"     {h.resumen}{etiqueta}")
+        for d in h.detalles:
+            print(f"     - {d}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="auditoria", description="Diagnóstico de ciberseguridad para pymes")
+    sub = parser.add_subparsers(dest="orden", required=True)
+    sub.add_parser("catalogo", help="Valida el catálogo de controles y muestra un resumen").set_defaults(func=_cmd_catalogo)
+    p = sub.add_parser("escanear", help="Comprobaciones pasivas de correo y DNS de un dominio")
+    p.add_argument("dominio")
+    p.add_argument("--json", action="store_true", help="Salida en JSON")
+    p.set_defaults(func=_cmd_escanear)
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
