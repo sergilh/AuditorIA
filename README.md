@@ -18,7 +18,7 @@ Primera versión (fase 1 del MVP):
 
 - **Agente entrevistador** (`src/auditoria/entrevista/`): entrevista por terminal, en lenguaje llano y con aviso de que es una IA, sobre los controles que no se ven desde fuera (MFA, copias, contraseñas, parches, filtrado de correo). El código fija el orden, el límite de 3 repreguntas por tema y las reglas (un control crítico solo declarado no pasa de parcial); Claude redacta las preguntas y propone el estado según los criterios del catálogo. La sesión se guarda tras cada tema y se puede retomar.
 
-Pendiente: evaluadores por área con pruebas aportadas, conector de Google Workspace, portal del cliente y panel de revisión del consultor.
+Pendiente: evaluadores por área con pruebas aportadas, portal del cliente y panel de revisión del consultor.
 
 ## Uso
 
@@ -59,6 +59,10 @@ Al empezar hace el alta del cliente (sector, empleados, herramientas, factores c
 ### Microsoft 365 (solo lectura)
 
 Con un clic de consentimiento del administrador del cliente, verifica MFA, administradores, cuentas inactivas, antivirus, cifrado, versiones de Windows, reenvíos externos, autenticación heredada y la Puntuación de seguridad de Microsoft sin tocar sus equipos. La entrevista se salta lo ya verificado. Instrucciones: [docs/m365.md](docs/m365.md).
+
+### Google Workspace (solo lectura)
+
+Con una autorización del superadministrador del cliente, verifica la verificación en dos pasos de usuarios y administradores, las cuentas sin uso y los reenvíos externos del correo. Se puede probar con `diagnosticar empresa.es --sin-ia --google-demo`. Instrucciones: [docs/google.md](docs/google.md).
 
 ### Riesgos e informe
 

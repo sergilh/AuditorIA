@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+google = ["google-auth[requests]>=2.30"]
 
 [project.scripts]
 auditoria = "auditoria.cli:main"

@@ -1,4 +1,4 @@
-"""Línea de comandos: catalogo, escanear, m365, entrevistar, informe y diagnosticar."""
+"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, informe y diagnosticar."""
 
 from __future__ import annotations
 
@@ -137,8 +137,8 @@ def _cmd_informe(args) -> int:
 
     from auditoria.modelos import Hallazgo
 
-    if not args.escaneo and not args.sesion and not args.m365:
-        print("Indica al menos --escaneo, --m365 o --sesion.", file=sys.stderr)
+    if not args.escaneo and not args.sesion and not args.m365 and not args.google:
+        print("Indica al menos --escaneo, --m365, --google o --sesion.", file=sys.stderr)
         return 2
     catalogo = cargar_catalogo()
     from auditoria.perfil import Perfil
@@ -150,8 +150,9 @@ def _cmd_informe(args) -> int:
             escaneo = [Hallazgo.model_validate(h) for h in datos]
             fuentes.append(escaneo)
             dominio = dominio or next((h.evidencia.get("dominio") for h in escaneo if h.evidencia.get("dominio")), None)
-        if args.m365:
-            fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(Path(args.m365))])
+        for conector in (args.m365, args.google):
+            if conector:
+                fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(Path(conector))])
         if args.sesion:
             sesion = _leer_json(Path(args.sesion))
             fuentes.append([Hallazgo.model_validate(c["hallazgo"]) for c in sesion["controles"].values()])
@@ -183,13 +184,79 @@ def _ejecutar_m365(args, catalogo):
             raise SystemExit("Faltan AUDITORIA_M365_APP (o --m365-app) y AUDITORIA_M365_SECRETO. Ver docs/m365.md.")
         graph = ClienteGraphReal(args.m365_tenant, client_id, secreto)
     hallazgos, faltan = evaluar_m365(graph, catalogo)
+    _mostrar_conector(hallazgos, faltan)
+    return hallazgos
+
+
+def _mostrar_conector(hallazgos, faltan) -> None:
     for h in hallazgos:
         print(f"    {_ICONO[h.estado]}{h.control_id}  {h.resumen}")
         for d in h.detalles[:3]:
             print(f"         - {d}")
     for motivo in sorted(set(faltan.values())):
         print(f"    (no se pudo leer: {motivo})")
+
+
+def _ejecutar_google(args, catalogo):
+    """Lee Google Workspace del cliente con la cuenta de servicio de AuditorIA (fichero de clave fuera del repo)."""
+    import os
+
+    from auditoria.conectores.workspace import evaluar_workspace
+
+    if getattr(args, "google_demo", False):
+        from auditoria.conectores.demo import ClienteGoogleDemo
+
+        print("    (DEMOSTRACIÓN: empresa ficticia con Google Workspace, no es un dominio real)")
+        cliente = ClienteGoogleDemo()
+    else:
+        from auditoria.conectores.google import ClienteGoogleReal
+
+        clave = os.environ.get("AUDITORIA_GOOGLE_CLAVE")
+        if not clave:
+            raise SystemExit("Falta AUDITORIA_GOOGLE_CLAVE (ruta del fichero de clave de la cuenta de servicio). "
+                             "Ver docs/google.md.")
+        cliente = ClienteGoogleReal(clave, args.google_admin)
+    hallazgos, faltan = evaluar_workspace(cliente, catalogo)
+    _mostrar_conector(hallazgos, faltan)
     return hallazgos
+
+
+def _guardar_hallazgos(ruta, hallazgos) -> None:
+    from pathlib import Path
+
+    ruta = Path(ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2),
+                    encoding="utf-8")
+
+
+def _cmd_google(args) -> int:
+    import os
+
+    if args.delegacion:
+        from auditoria.conectores.google import instrucciones_delegacion
+
+        clave = os.environ.get("AUDITORIA_GOOGLE_CLAVE")
+        if not clave:
+            print("Falta AUDITORIA_GOOGLE_CLAVE (ruta del fichero de clave de la cuenta de servicio).", file=sys.stderr)
+            return 2
+        from pathlib import Path
+
+        client_id = _leer_json(Path(clave)).get("client_id")
+        print("El superadministrador de Google Workspace del cliente debe ir a admin.google.com > Seguridad > "
+              "Acceso y control de datos > Controles de API > Delegación en todo el dominio > Añadir, y pegar:")
+        print(instrucciones_delegacion(client_id))
+        return 0
+    if not args.google_admin and not args.google_demo:
+        print("Indica --google-admin (cuenta de administrador del cliente) o --demo.", file=sys.stderr)
+        return 2
+    catalogo = cargar_catalogo()
+    print(f"Leyendo Google Workspace de {args.google_admin or 'la empresa de demostración'}...")
+    hallazgos = _ejecutar_google(args, catalogo)
+    if args.salida:
+        _guardar_hallazgos(args.salida, hallazgos)
+        print(f"Resultado guardado en {args.salida}")
+    return 0
 
 
 def _cmd_m365(args) -> int:
@@ -213,11 +280,8 @@ def _cmd_m365(args) -> int:
     print(f"Leyendo Microsoft 365 de {args.m365_tenant or 'la empresa de demostración'}...")
     hallazgos = _ejecutar_m365(args, catalogo)
     if args.salida:
-        ruta = Path(args.salida)
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2),
-                        encoding="utf-8")
-        print(f"Resultado guardado en {ruta}")
+        _guardar_hallazgos(args.salida, hallazgos)
+        print(f"Resultado guardado en {args.salida}")
     return 0
 
 
@@ -258,12 +322,14 @@ def _cmd_diagnosticar(args) -> int:
         sesion.perfil = preguntar_perfil(input, print, dominio).model_dump()
         sesion.guardar()
     perfil = Perfil.model_validate(sesion.perfil)
-    if args.m365_tenant and not perfil.autorizacion.firmada:
-        print("No consta autorización firmada: no se accede a Microsoft 365 del cliente. Regístrala con "
-              "`auditoria alta` y vuelve a lanzar.", file=sys.stderr)
+    if (args.m365_tenant or args.google_admin) and not perfil.autorizacion.firmada:
+        print("No consta autorización firmada: no se accede a Microsoft 365 ni a Google Workspace del cliente. "
+              "Regístrala con `auditoria alta` y vuelve a lanzar.", file=sys.stderr)
         return 2
     usa_m365 = bool(args.m365_tenant or args.m365_demo)
-    pasos = 4 if usa_m365 else 3
+    usa_google = bool(args.google_admin or args.google_demo)
+    pasos = 3 + usa_m365 + usa_google
+    paso = 1
     print(f"1/{pasos} Escaneo pasivo de {dominio}...")
     ctx = Contexto(resolutor=ResolutorDNS(), web=None if args.sin_web else ClienteWebReal(),
                    ct=None if args.sin_subdominios else FuenteCrtSh(), rdap=FuenteRDAP(),
@@ -277,12 +343,17 @@ def _cmd_diagnosticar(args) -> int:
     print(f"    {n[Estado.CUMPLE]} cumplen, {n[Estado.PARCIAL]} parciales, {n[Estado.NO_CUMPLE]} no cumplen, "
           f"{n[Estado.NO_EVALUADO]} sin evaluar. Guardado en {ruta_escaneo}")
 
-    m365 = []
+    m365, google = [], []
     if usa_m365:
-        print(f"\n2/{pasos} Microsoft 365 (solo lectura)")
+        paso += 1
+        print(f"\n{paso}/{pasos} Microsoft 365 (solo lectura)")
         m365 = _ejecutar_m365(args, catalogo)
-        (base / f"{dominio}.m365.json").write_text(
-            json.dumps([h.model_dump(mode="json") for h in m365], ensure_ascii=False, indent=2), encoding="utf-8")
+        _guardar_hallazgos(base / f"{dominio}.m365.json", m365)
+    if usa_google:
+        paso += 1
+        print(f"\n{paso}/{pasos} Google Workspace (solo lectura)")
+        google = _ejecutar_google(args, catalogo)
+        _guardar_hallazgos(base / f"{dominio}.google.json", google)
 
     print(f"\n{pasos - 1}/{pasos} Entrevista")
     extra = {}
@@ -295,13 +366,13 @@ def _cmd_diagnosticar(args) -> int:
 
         modelo = ModeloClaude(modelo=args.modelo)
     areas = args.areas.split(",") if args.areas else None
-    verificados = {h.control_id for h in m365 if h.estado != Estado.NO_EVALUADO}
+    verificados = {h.control_id for h in m365 + google if h.estado != Estado.NO_EVALUADO}
     sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
     Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
         sesion, areas, verificados, sin_escaneo)
 
     print(f"\n{pasos}/{pasos} Informe")
-    _generar_informe(catalogo, [escaneo, m365, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
+    _generar_informe(catalogo, [escaneo, m365, google, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
                      perfil)
     return 0
 
@@ -330,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("informe", help="Riesgos, plan de acción e informe a partir del escaneo y la entrevista")
     i.add_argument("--escaneo", help="JSON guardado con: escanear DOMINIO --salida RUTA")
     i.add_argument("--m365", help="JSON guardado con: m365 --m365-tenant ... --salida RUTA")
+    i.add_argument("--google", help="JSON guardado con: google --google-admin ... --salida RUTA")
     i.add_argument("--sesion", help="Fichero de la entrevista")
     i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
     i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
@@ -351,6 +423,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
     g.add_argument("--m365-demo", nargs="?", const="premium", choices=["premium", "estandar"],
                    help="Usar la empresa de demostración de Microsoft 365 en lugar de un tenant real")
+    g.add_argument("--google-admin", help="Cuenta de administrador de Google Workspace del cliente (opcional)")
+    g.add_argument("--google-demo", action="store_true",
+                   help="Usar la empresa de demostración de Google Workspace en lugar de un dominio real")
     g.set_defaults(func=_cmd_diagnosticar)
     a = sub.add_parser("alta", help="Perfil del cliente y registro de la autorización firmada")
     a.add_argument("--sesion", required=True, help="Fichero de la sesión del cliente")
@@ -366,6 +441,14 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--consentimiento", action="store_true", help="Solo muestra el enlace de consentimiento")
     m.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
     m.set_defaults(func=_cmd_m365)
+    w = sub.add_parser("google", help="Lee Google Workspace del cliente (solo lectura) y verifica controles")
+    w.add_argument("--google-admin", help="Cuenta de administrador del cliente (admin@empresa.es)")
+    w.add_argument("--demo", dest="google_demo", action="store_true",
+                   help="Empresa ficticia con respuestas reales de las API de Google")
+    w.add_argument("--delegacion", action="store_true",
+                   help="Solo muestra lo que el administrador del cliente debe autorizar")
+    w.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
+    w.set_defaults(func=_cmd_google)
     args = parser.parse_args(argv)
     return args.func(args)
 
