@@ -103,6 +103,7 @@ class Sesion:
         if self.ruta is None:
             return
         datos = {"version": __version__, "empresa": self.empresa, "creada": self.creada, "controles": self.controles}
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = self.ruta.with_suffix(self.ruta.suffix + ".tmp")
         temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
         temporal.replace(self.ruta)

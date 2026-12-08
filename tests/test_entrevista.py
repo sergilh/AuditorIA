@@ -155,3 +155,9 @@ def test_modelo_claude_parsea_y_configura_la_peticion():
 def test_modelo_claude_errores(resp):
     with pytest.raises(ErrorModelo):
         ModeloClaude(cliente=ClienteFalso(resp)).siguiente("s", [])
+
+
+def test_guardar_crea_la_carpeta(tmp_path):
+    ruta = tmp_path / "sesiones" / "nueva.sesion.json"
+    Sesion(empresa="P", ruta=ruta).guardar()
+    assert ruta.exists()
