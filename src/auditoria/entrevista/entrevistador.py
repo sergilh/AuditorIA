@@ -151,6 +151,7 @@ class Entrevistador:
             try:
                 turno = self.modelo.siguiente(SISTEMA, mensajes)
             except ErrorModelo as exc:
+                self.mostrar(f"(Problema con el asistente en este tema: {exc})")
                 return self._cerrar(control, transcripcion, Estado.NO_EVALUADO, "No se pudo completar con el asistente.",
                                     [str(exc)], [])
             mensajes.append({"role": "assistant", "content": turno.model_dump_json()})

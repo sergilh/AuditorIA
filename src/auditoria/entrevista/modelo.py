@@ -57,32 +57,46 @@ class ModeloClaude:
         self.modelo = modelo
         self.respaldo_ante_rechazo = respaldo_ante_rechazo
 
-    def siguiente(self, sistema: str, mensajes: list[dict]) -> Turno:
+    def _crear(self, sistema: str, mensajes: list[dict]):
         extra = {}
         if self.respaldo_ante_rechazo:
             # Si el modelo declina por un falso positivo de sus filtros, la API reintenta con otro modelo.
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        return self.cliente.beta.messages.create(
+            model=self.modelo,
+            max_tokens=4000,
+            system=[{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
+            messages=mensajes,
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": ESQUEMA_TURNO}},
+            **extra,
+        )
+
+    def siguiente(self, sistema: str, mensajes: list[dict]) -> Turno:
         import anthropic
 
         try:
-            respuesta = self.cliente.beta.messages.create(
-                model=self.modelo,
-                max_tokens=4000,
-                system=[{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
-                messages=mensajes,
-                output_config={"effort": "low", "format": {"type": "json_schema", "schema": ESQUEMA_TURNO}},
-                **extra,
-            )
+            try:
+                respuesta = self._crear(sistema, mensajes)
+            except anthropic.BadRequestError as exc:
+                # Algunas cuentas no tienen acceso al respaldo ante rechazos: se desactiva y se reintenta.
+                if self.respaldo_ante_rechazo and "fallback" in str(exc.message).lower():
+                    self.respaldo_ante_rechazo = False
+                    respuesta = self._crear(sistema, mensajes)
+                else:
+                    raise
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
-            raise ErrorModeloFatal("La clave de la API de Anthropic no es válida o no tiene permisos.") from exc
+            raise ErrorModeloFatal(f"La clave de la API no es válida o no tiene permisos: {exc.message}") from exc
         except anthropic.APIConnectionError as exc:
             raise ErrorModeloFatal("No hay conexión con la API de Anthropic.") from exc
         except anthropic.RateLimitError as exc:
-            raise ErrorModeloFatal("Límite de uso de la API alcanzado; inténtalo más tarde.") from exc
+            raise ErrorModeloFatal(f"Límite de uso de la API alcanzado: {exc.message}") from exc
         except TypeError as exc:  # el SDK no encuentra credenciales
             raise ErrorModeloFatal("Falta la clave de la API de Anthropic (variable ANTHROPIC_API_KEY).") from exc
         except anthropic.APIStatusError as exc:
-            raise ErrorModelo(f"Error de la API ({exc.status_code}): {exc.message}") from exc
+            if exc.status_code < 500:
+                # Un error 4xx se repetiría en todos los temas: mejor parar y enseñarlo.
+                raise ErrorModeloFatal(f"La API rechazó la petición ({exc.status_code}): {exc.message}") from exc
+            raise ErrorModelo(f"Error temporal de la API ({exc.status_code}): {exc.message}") from exc
         if respuesta.stop_reason == "refusal":
             raise ErrorModelo("El modelo ha declinado responder a este paso de la entrevista.")
         if respuesta.stop_reason == "max_tokens":
