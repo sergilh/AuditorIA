@@ -1,0 +1,428 @@
+{
+  "formato": "auditoria-recolector",
+  "version": 1,
+  "sistema_operativo": "windows",
+  "recogido": "2026-12-07T10:00:00Z",
+  "equipo": {
+    "nombre": "SERVIDOR",
+    "tipo": "servidor",
+    "fabricante": "Dell Inc.",
+    "modelo": "PowerEdge T150",
+    "unido_a_dominio": true,
+    "dominio": "gestoria.local",
+    "ejecutado_como_administrador": true
+  },
+  "sistema": {
+    "nombre": "Microsoft Windows Server 2016 Standard",
+    "version": "10.0.14393",
+    "compilacion": 14393,
+    "revision": 1234,
+    "version_visible": "1607",
+    "edicion": "ServerStandard",
+    "instalado": "2023-03-01T09:00:00Z",
+    "ultimo_arranque": "2026-12-01T08:00:00Z"
+  },
+  "parches": {
+    "ultima_instalacion": "2026-11-12T03:00:00Z",
+    "dias_desde_ultima": 25,
+    "directiva_no_auto": null,
+    "directiva_au_options": 3,
+    "servicio_wuauserv": "Manual"
+  },
+  "antivirus": {
+    "productos": [],
+    "defender": {
+      "tiempo_real": true,
+      "antimalware": true,
+      "dias_firmas": 0,
+      "modo": "Normal",
+      "proteccion_manip": true
+    }
+  },
+  "cortafuegos": {
+    "Domain": true,
+    "Private": true,
+    "Public": true
+  },
+  "cifrado": [
+    {
+      "unidad": "C:",
+      "tipo": "OperatingSystem",
+      "proteccion": "Off",
+      "porcentaje": 0,
+      "metodo": "None",
+      "clave_recuperacion": false
+    }
+  ],
+  "administradores": [
+    {
+      "nombre": "PC\\Administrador",
+      "tipo": "User",
+      "origen": "Local",
+      "sid": "S-1-5-21-1-2-3-500"
+    },
+    {
+      "nombre": "GESTORIA\\Admins. del dominio",
+      "tipo": "Group",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-512"
+    }
+  ],
+  "usuario_actual": {
+    "nombre": "GESTORIA\\admin.it",
+    "es_administrador": true
+  },
+  "uac": 1,
+  "bloqueo": {
+    "inactividad_segundos": 900,
+    "salvapantallas_segundos": null,
+    "salvapantallas_activo": null,
+    "salvapantallas_con_clave": null,
+    "directiva_segundos": null,
+    "directiva_con_clave": null
+  },
+  "macros": {
+    "word": {},
+    "excel": {},
+    "powerpoint": {}
+  },
+  "usb": {
+    "usbstor_inicio": 3,
+    "denegar_todo": null,
+    "denegar_escritura": null,
+    "autorun_tipos": 255,
+    "autoplay_desactivado": null
+  },
+  "servicios": {
+    "escritorio_remoto": true,
+    "rdp_nla": true,
+    "smb1_servidor": true,
+    "puertos_escucha": [
+      53,
+      88,
+      135,
+      389,
+      445,
+      3389
+    ]
+  },
+  "copias": {
+    "software": [],
+    "tareas_programadas": [
+      {
+        "nombre": "Copia nocturna NAS",
+        "ruta": "\\",
+        "estado": "Ready"
+      }
+    ],
+    "historial_archivos": false,
+    "onedrive_carpetas": false
+  },
+  "software": [
+    {
+      "nombre": "a3ASESOR",
+      "version": "2026.2",
+      "editor": "Wolters Kluwer"
+    },
+    {
+      "nombre": "Microsoft SQL Server 2014 (64-bit)",
+      "version": "12.0.6024.0",
+      "editor": "Microsoft Corporation"
+    }
+  ],
+  "red": {
+    "segmento": "192.168.1.0/24",
+    "prefijo_real": 24,
+    "puerta_enlace": "192.168.1.1",
+    "dns": [
+      "192.168.1.1"
+    ],
+    "puertos_probados": [
+      21,
+      22,
+      23,
+      80,
+      135,
+      139,
+      443,
+      445,
+      554,
+      3389,
+      5900,
+      8080,
+      8443,
+      9100
+    ],
+    "dispositivos": [
+      {
+        "ip": "192.168.1.1",
+        "nombre": null,
+        "fabricante_mac": "A4B1E9",
+        "responde_ping": true,
+        "puertos": [
+          22,
+          80,
+          443
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": true
+      },
+      {
+        "ip": "192.168.1.5",
+        "nombre": "SERVIDOR.gestoria.local",
+        "fabricante_mac": "F8BC12",
+        "responde_ping": true,
+        "puertos": [
+          135,
+          139,
+          445
+        ],
+        "es_este_equipo": true,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.10",
+        "nombre": "NAS-OFICINA",
+        "fabricante_mac": "001132",
+        "responde_ping": true,
+        "puertos": [
+          80,
+          139,
+          443,
+          445
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.20",
+        "nombre": null,
+        "fabricante_mac": "3C2AF4",
+        "responde_ping": true,
+        "puertos": [
+          21,
+          80,
+          9100
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.30",
+        "nombre": null,
+        "fabricante_mac": "BCAD28",
+        "responde_ping": true,
+        "puertos": [
+          23,
+          80,
+          554
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.41",
+        "nombre": "PC-RECEPCION.gestoria.local",
+        "fabricante_mac": "F8BC12",
+        "responde_ping": false,
+        "puertos": [
+          135,
+          139,
+          445,
+          3389
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.42",
+        "nombre": "PORTATIL-GERENCIA.gestoria.local",
+        "fabricante_mac": "F8BC12",
+        "responde_ping": false,
+        "puertos": [
+          135,
+          445
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      },
+      {
+        "ip": "192.168.1.60",
+        "nombre": null,
+        "fabricante_mac": "ACDE48",
+        "responde_ping": true,
+        "puertos": [],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false
+      }
+    ]
+  },
+  "directorio": {
+    "dominio": "gestoria.local",
+    "politica": {
+      "longitud_minima": 7,
+      "caducidad_dias": 42,
+      "bloqueo_intentos": 0,
+      "historial": 24,
+      "complejidad": true
+    },
+    "usuarios": [
+      {
+        "cuenta": "Administrador",
+        "activa": true,
+        "clave_no_caduca": true,
+        "sin_clave": false,
+        "privilegiada": true,
+        "ultimo_inicio": "2026-12-06T18:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "admin.it",
+        "activa": true,
+        "clave_no_caduca": true,
+        "sin_clave": false,
+        "privilegiada": true,
+        "ultimo_inicio": "2026-12-07T09:30:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "gerencia",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2026-12-07T08:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "recepcion",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2026-12-05T08:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "comercial",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2026-12-04T08:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "diseno",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2026-12-01T08:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "laura.antigua",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2025-06-30T17:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "becario2024",
+        "activa": true,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": "2024-09-15T12:00:00Z",
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "escaner",
+        "activa": true,
+        "clave_no_caduca": true,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": null,
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      },
+      {
+        "cuenta": "Invitado",
+        "activa": false,
+        "clave_no_caduca": false,
+        "sin_clave": false,
+        "privilegiada": false,
+        "ultimo_inicio": null,
+        "clave_cambiada": "2026-01-10T09:00:00Z",
+        "creada": "2022-02-01T09:00:00Z"
+      }
+    ],
+    "equipos": [
+      {
+        "nombre": "SERVIDOR",
+        "sistema": "Windows Server 2016 Standard",
+        "version": "10.0 (14393)",
+        "activo": true,
+        "ultimo_inicio": "2026-12-06T00:00:00Z"
+      },
+      {
+        "nombre": "PC-RECEPCION",
+        "sistema": "Windows 10 Pro",
+        "version": "10.0 (19045)",
+        "activo": true,
+        "ultimo_inicio": "2026-12-05T00:00:00Z"
+      },
+      {
+        "nombre": "PORTATIL-GERENCIA",
+        "sistema": "Windows 11 Pro",
+        "version": "10.0 (26200)",
+        "activo": true,
+        "ultimo_inicio": "2026-12-06T00:00:00Z"
+      },
+      {
+        "nombre": "PORTATIL-COMERCIAL",
+        "sistema": "Windows 11 Pro",
+        "version": "10.0 (26100)",
+        "activo": true,
+        "ultimo_inicio": "2026-12-03T00:00:00Z"
+      },
+      {
+        "nombre": "PC-ANTIGUO",
+        "sistema": "Windows 7 Professional",
+        "version": "6.1 (7601)",
+        "activo": true,
+        "ultimo_inicio": "2025-11-02T00:00:00Z"
+      }
+    ],
+    "administradores": [
+      {
+        "grupo": "Admins. del dominio",
+        "miembro": "Administrador"
+      },
+      {
+        "grupo": "Admins. del dominio",
+        "miembro": "admin.it"
+      },
+      {
+        "grupo": "Admins. del dominio",
+        "miembro": "gerencia"
+      },
+      {
+        "grupo": "Administradores",
+        "miembro": "Admins. del dominio"
+      }
+    ]
+  },
+  "errores": {}
+}

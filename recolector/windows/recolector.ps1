@@ -1,0 +1,438 @@
+﻿<#
+.SYNOPSIS
+    Recolector de AuditorIA para Windows. Solo lectura: no cambia nada ni instala nada.
+
+.DESCRIPTION
+    Lee la configuración de seguridad de este equipo y la guarda en un fichero JSON para la auditoría.
+    No copia documentos, correos ni contraseñas.
+
+    -Red      Además, descubre los dispositivos de la red local (/24 de este equipo) y prueba si
+              responden en una lista corta de puertos. Solo con autorización escrita del cliente.
+    -Dominio  Si el equipo está unido a un dominio de Windows, lee la política de contraseñas, las
+              cuentas y los equipos del Directorio Activo (solo lectura, sin herramientas adicionales).
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File recolector.ps1
+    powershell -ExecutionPolicy Bypass -File recolector.ps1 -Red -Dominio -Salida C:\auditoria
+#>
+[CmdletBinding()]
+param(
+    [switch]$Red,
+    [switch]$Dominio,
+    [string]$Salida = "."
+)
+
+$ErrorActionPreference = "Stop"
+$VERSION_FORMATO = 1
+$errores = [ordered]@{}
+
+function Intentar([string]$seccion, [scriptblock]$bloque) {
+    try { return & $bloque }
+    catch { $errores[$seccion] = $_.Exception.Message; return $null }
+}
+
+function LeerRegistro([string]$ruta, [string]$nombre) {
+    try {
+        $v = Get-ItemProperty -Path $ruta -Name $nombre -ErrorAction Stop
+        return $v.$nombre
+    } catch { return $null }
+}
+
+function FechaIso($fecha) {
+    if ($null -eq $fecha) { return $null }
+    return ([datetime]$fecha).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+}
+
+$esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+# --- Equipo y sistema ---------------------------------------------------------------------------------
+$cs = Intentar "equipo" { Get-CimInstance Win32_ComputerSystem }
+$os = Intentar "sistema" { Get-CimInstance Win32_OperatingSystem }
+$chasis = Intentar "chasis" { (Get-CimInstance Win32_SystemEnclosure).ChassisTypes }
+$tipo = "sobremesa"
+if ($os -and $os.ProductType -ne 1) { $tipo = "servidor" }
+elseif ($cs -and $cs.PCSystemType -eq 2) { $tipo = "portatil" }
+elseif ($chasis -and ($chasis | Where-Object { $_ -in 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 })) { $tipo = "portatil" }
+if ($cs -and $cs.Model -match "Virtual|VMware|KVM|HVM") { $tipo = "virtual" }
+
+$equipo = [ordered]@{
+    nombre           = $env:COMPUTERNAME
+    tipo             = $tipo
+    fabricante       = if ($cs) { $cs.Manufacturer } else { $null }
+    modelo           = if ($cs) { $cs.Model } else { $null }
+    unido_a_dominio  = if ($cs) { [bool]$cs.PartOfDomain } else { $null }
+    dominio          = if ($cs -and $cs.PartOfDomain) { $cs.Domain } else { $null }
+    ejecutado_como_administrador = $esAdmin
+}
+
+$compilacion = $null
+$ubr = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" "UBR"
+if ($os) { $compilacion = [int]$os.BuildNumber }
+$sistema = [ordered]@{
+    nombre          = if ($os) { $os.Caption } else { $null }
+    version         = if ($os) { $os.Version } else { $null }
+    compilacion     = $compilacion
+    revision        = $ubr
+    version_visible = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" "DisplayVersion"
+    edicion         = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" "EditionID"
+    instalado       = if ($os) { FechaIso $os.InstallDate } else { $null }
+    ultimo_arranque = if ($os) { FechaIso $os.LastBootUpTime } else { $null }
+}
+
+# --- Actualizaciones ----------------------------------------------------------------------------------
+$parches = Intentar "parches" {
+    $hist = $null
+    try {
+        $sesion = New-Object -ComObject Microsoft.Update.Session
+        $buscador = $sesion.CreateUpdateSearcher()
+        $total = $buscador.GetTotalHistoryCount()
+        if ($total -gt 0) {
+            $hist = $buscador.QueryHistory(0, [Math]::Min($total, 200)) |
+                Where-Object { $_.ResultCode -eq 2 -and $_.Operation -eq 1 } |
+                Sort-Object Date -Descending | Select-Object -First 1
+        }
+    } catch { }
+    $ultimo = $null
+    if ($hist) { $ultimo = $hist.Date }
+    else {
+        $hf = Get-HotFix | Where-Object { $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1
+        if ($hf) { $ultimo = $hf.InstalledOn }
+    }
+    $au = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
+    [ordered]@{
+        ultima_instalacion   = FechaIso $ultimo
+        dias_desde_ultima    = if ($ultimo) { [int]((Get-Date) - [datetime]$ultimo).TotalDays } else { $null }
+        directiva_no_auto    = LeerRegistro $au "NoAutoUpdate"
+        directiva_au_options = LeerRegistro $au "AUOptions"
+        servicio_wuauserv    = (Get-Service wuauserv -ErrorAction SilentlyContinue).StartType.ToString()
+    }
+}
+
+# --- Antivirus ----------------------------------------------------------------------------------------
+$antivirus = Intentar "antivirus" {
+    $productos = @()
+    if ($os -and $os.ProductType -eq 1) {
+        foreach ($p in (Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue)) {
+            # productState: byte central 0x10 = activo; byte bajo 0x00 = firmas al día.
+            $estado = [int]$p.productState
+            $productos += [ordered]@{
+                nombre = $p.displayName
+                activo = (($estado -shr 8) -band 0x10) -eq 0x10
+                al_dia = ($estado -band 0xFF) -eq 0
+            }
+        }
+    }
+    $defender = $null
+    try {
+        $mp = Get-MpComputerStatus
+        $defender = [ordered]@{
+            tiempo_real        = [bool]$mp.RealTimeProtectionEnabled
+            antimalware        = [bool]$mp.AntivirusEnabled
+            dias_firmas        = [int]$mp.AntivirusSignatureAge
+            modo               = "$($mp.AMRunningMode)"
+            proteccion_manip   = [bool]$mp.IsTamperProtected
+        }
+    } catch { }
+    [ordered]@{ productos = $productos; defender = $defender }
+}
+
+# --- Cortafuegos --------------------------------------------------------------------------------------
+$cortafuegos = Intentar "cortafuegos" {
+    $r = [ordered]@{}
+    foreach ($perfil in Get-NetFirewallProfile) { $r[$perfil.Name] = [bool]($perfil.Enabled -eq $true -or "$($perfil.Enabled)" -eq "True") }
+    $r
+}
+
+# --- Cifrado ------------------------------------------------------------------------------------------
+$cifrado = Intentar "cifrado" {
+    if (-not $esAdmin) { throw "Hace falta ejecutar como administrador para leer BitLocker." }
+    $vols = @()
+    foreach ($v in Get-BitLockerVolume) {
+        $vols += [ordered]@{
+            unidad      = $v.MountPoint
+            tipo        = "$($v.VolumeType)"
+            proteccion  = "$($v.ProtectionStatus)"
+            porcentaje  = [int]$v.EncryptionPercentage
+            metodo      = "$($v.EncryptionMethod)"
+            clave_recuperacion = [bool]($v.KeyProtector | Where-Object { "$($_.KeyProtectorType)" -eq "RecoveryPassword" })
+        }
+    }
+    $vols
+}
+
+# --- Administradores locales --------------------------------------------------------------------------
+$administradores = Intentar "administradores" {
+    $lista = @()
+    try {
+        foreach ($m in Get-LocalGroupMember -SID "S-1-5-32-544") {
+            $lista += [ordered]@{ nombre = $m.Name; tipo = "$($m.ObjectClass)"; origen = "$($m.PrincipalSource)"; sid = "$($m.SID)" }
+        }
+    } catch {
+        # Get-LocalGroupMember falla con miembros huérfanos: se usa ADSI.
+        $grupo = [ADSI]"WinNT://./$((New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value.Split('\')[1]),group"
+        foreach ($m in @($grupo.Invoke("Members"))) {
+            $ruta = $m.GetType().InvokeMember("ADsPath", "GetProperty", $null, $m, $null)
+            $lista += [ordered]@{ nombre = ($ruta -replace "^WinNT://", "" -replace "/", "\"); tipo = "desconocido"; origen = "desconocido"; sid = $null }
+        }
+    }
+    $lista
+}
+$usuarioActual = [ordered]@{
+    nombre = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    es_administrador = $esAdmin
+}
+$uac = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "EnableLUA"
+
+# --- Bloqueo de sesión --------------------------------------------------------------------------------
+$bloqueo = [ordered]@{
+    inactividad_segundos     = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "InactivityTimeoutSecs"
+    salvapantallas_segundos  = LeerRegistro "HKCU:\Control Panel\Desktop" "ScreenSaveTimeOut"
+    salvapantallas_activo    = LeerRegistro "HKCU:\Control Panel\Desktop" "ScreenSaveActive"
+    salvapantallas_con_clave = LeerRegistro "HKCU:\Control Panel\Desktop" "ScreenSaverIsSecure"
+    directiva_segundos       = LeerRegistro "HKCU:\Software\Policies\Microsoft\Windows\Control Panel\Desktop" "ScreenSaveTimeOut"
+    directiva_con_clave      = LeerRegistro "HKCU:\Software\Policies\Microsoft\Windows\Control Panel\Desktop" "ScreenSaverIsSecure"
+}
+
+# --- Macros de Office ---------------------------------------------------------------------------------
+$macros = [ordered]@{}
+foreach ($app in "word", "excel", "powerpoint") {
+    $valores = [ordered]@{}
+    foreach ($raiz in "HKCU:\Software\Policies\Microsoft\Office\16.0", "HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0") {
+        $base = "$raiz\$app\security"
+        $bloquearInternet = LeerRegistro $base "blockcontentexecutionfrominternet"
+        $vba = LeerRegistro $base "vbawarnings"
+        if ($null -ne $bloquearInternet) { $valores["bloquear_internet"] = $bloquearInternet }
+        if ($null -ne $vba) { $valores["avisos_vba"] = $vba }
+    }
+    $macros[$app] = $valores
+}
+
+# --- USB y reproducción automática --------------------------------------------------------------------
+$usb = [ordered]@{
+    usbstor_inicio      = LeerRegistro "HKLM:\SYSTEM\CurrentControlSet\Services\USBSTOR" "Start"
+    denegar_todo        = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices" "Deny_All"
+    denegar_escritura   = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices\{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}" "Deny_Write"
+    autorun_tipos       = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer" "NoDriveTypeAutoRun"
+    autoplay_desactivado = LeerRegistro "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers" "DisableAutoplay"
+}
+
+# --- Servicios de acceso ------------------------------------------------------------------------------
+$servicios = Intentar "servicios" {
+    $denegarRdp = LeerRegistro "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" "fDenyTSConnections"
+    $smb1 = $null
+    try { $smb1 = [bool](Get-SmbServerConfiguration).EnableSMB1Protocol } catch { }
+    [ordered]@{
+        escritorio_remoto = ($denegarRdp -eq 0)
+        rdp_nla           = (LeerRegistro "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" "UserAuthentication") -eq 1
+        smb1_servidor     = $smb1
+        puertos_escucha   = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+                                Where-Object { $_.LocalAddress -notin "127.0.0.1", "::1" } |
+                                Select-Object -ExpandProperty LocalPort -Unique | Sort-Object)
+    }
+}
+
+# --- Software instalado -------------------------------------------------------------------------------
+$software = Intentar "software" {
+    $claves = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+              "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    $vistos = @{}
+    $lista = @()
+    foreach ($c in Get-ItemProperty $claves -ErrorAction SilentlyContinue) {
+        if (-not $c.DisplayName -or $c.SystemComponent -eq 1) { continue }
+        $clave = "$($c.DisplayName)|$($c.DisplayVersion)"
+        if ($vistos.ContainsKey($clave)) { continue }
+        $vistos[$clave] = $true
+        $lista += [ordered]@{ nombre = $c.DisplayName; version = $c.DisplayVersion; editor = $c.Publisher }
+    }
+    $lista | Sort-Object { $_.nombre }
+}
+
+# --- Copias de seguridad ------------------------------------------------------------------------------
+$copias = Intentar "copias" {
+    $patron = "Veeam|Acronis|Cobian|Backblaze|Carbonite|Macrium|EaseUS|Duplicati|Synology|Arcserve|Iperius|Datto|Nakivo|AOMEI|Paragon|Bacula|IDrive|Altaro|Code42|Druva|CrashPlan|Ahsay"
+    $nombres = @()
+    if ($software) { $nombres = @($software | Where-Object { $_.nombre -match $patron } | ForEach-Object { $_.nombre }) }
+    $tareas = @()
+    try {
+        $tareas = @(Get-ScheduledTask -ErrorAction SilentlyContinue |
+            Where-Object { $_.TaskName -match "backup|copia|respaldo" -or $_.TaskPath -match "Backup" } |
+            ForEach-Object { [ordered]@{ nombre = $_.TaskName; ruta = $_.TaskPath; estado = "$($_.State)" } })
+    } catch { }
+    [ordered]@{
+        software             = $nombres
+        tareas_programadas   = $tareas
+        historial_archivos   = Test-Path "$env:LOCALAPPDATA\Microsoft\Windows\FileHistory\Configuration\Config1.xml"
+        onedrive_carpetas    = [bool](LeerRegistro "HKCU:\Software\Microsoft\OneDrive\Accounts\Business1" "UserFolder")
+    }
+}
+
+# --- Red local (opcional) -----------------------------------------------------------------------------
+$red = $null
+if ($Red) {
+    $red = Intentar "red" {
+        $PUERTOS = 21, 22, 23, 80, 135, 139, 443, 445, 554, 3389, 5900, 8080, 8443, 9100
+        $ip = Get-NetIPAddress -AddressFamily IPv4 |
+            Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" } |
+            Sort-Object InterfaceMetric | Select-Object -First 1
+        if (-not $ip) { throw "No hay dirección IPv4 de red local." }
+        $partes = $ip.IPAddress.Split(".")
+        $prefijo = "$($partes[0]).$($partes[1]).$($partes[2])"
+        $puerta = (Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
+            Sort-Object RouteMetric | Select-Object -First 1).NextHop
+        $ping = @{}
+        $tareas = @{}
+        foreach ($i in 1..254) {
+            $destino = "$prefijo.$i"
+            $tareas[$destino] = (New-Object System.Net.NetworkInformation.Ping).SendPingAsync($destino, 600)
+        }
+        try { [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($tareas.Values)) } catch { }
+        foreach ($d in $tareas.Keys) {
+            $t = $tareas[$d]
+            if ($t.Status -eq "RanToCompletion" -and $t.Result.Status -eq "Success") { $ping[$d] = $true }
+        }
+        $vecinos = @{}
+        foreach ($n in Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
+            if ($n.IPAddress.StartsWith("$prefijo.") -and $n.State -notin "Unreachable", "Incomplete" -and $n.LinkLayerAddress) {
+                $vecinos[$n.IPAddress] = $n.LinkLayerAddress
+            }
+        }
+        $todos = @($ping.Keys) + @($vecinos.Keys) | Sort-Object -Unique
+        $dispositivos = @()
+        foreach ($d in $todos) {
+            $abiertos = @()
+            $conexiones = @{}
+            foreach ($p in $PUERTOS) {
+                $c = New-Object System.Net.Sockets.TcpClient
+                $conexiones[$p] = @($c, $c.ConnectAsync($d, $p))
+            }
+            Start-Sleep -Milliseconds 700
+            foreach ($p in $PUERTOS) {
+                $c, $t = $conexiones[$p]
+                if ($t.Status -eq "RanToCompletion" -and $c.Connected) { $abiertos += $p }
+                $c.Close()
+            }
+            $nombre = $null
+            try { $nombre = [System.Net.Dns]::GetHostEntry($d).HostName } catch { }
+            $mac = $vecinos[$d]
+            $dispositivos += [ordered]@{
+                ip      = $d
+                nombre  = $nombre
+                fabricante_mac = if ($mac) { ($mac -replace "[-:]", "").Substring(0, 6).ToUpper() } else { $null }
+                responde_ping = [bool]$ping[$d]
+                puertos = $abiertos
+                es_este_equipo = ($d -eq $ip.IPAddress)
+                es_puerta_enlace = ($d -eq $puerta)
+            }
+        }
+        [ordered]@{
+            segmento      = "$prefijo.0/24"
+            prefijo_real  = $ip.PrefixLength
+            puerta_enlace = $puerta
+            dns           = @((Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceIndex $ip.InterfaceIndex).ServerAddresses)
+            puertos_probados = $PUERTOS
+            dispositivos  = $dispositivos
+        }
+    }
+}
+
+# --- Directorio Activo (opcional) ---------------------------------------------------------------------
+$directorio = $null
+if ($Dominio) {
+    $directorio = Intentar "directorio" {
+        if (-not ($cs -and $cs.PartOfDomain)) { throw "Este equipo no está unido a un dominio." }
+        $raiz = [ADSI]"LDAP://RootDSE"
+        $base = [ADSI]("LDAP://" + $raiz.defaultNamingContext)
+        function Buscar([string]$filtro, [string[]]$props) {
+            $s = New-Object DirectoryServices.DirectorySearcher($base, $filtro, $props)
+            $s.PageSize = 500
+            $s.SizeLimit = 5000
+            return $s.FindAll()
+        }
+        function Valor($r, [string]$p) { if ($r.Properties[$p].Count) { return $r.Properties[$p][0] } return $null }
+        function DesdeFileTime($v) { if ($v -and [int64]$v -gt 0 -and [int64]$v -lt [int64]::MaxValue) { return FechaIso ([datetime]::FromFileTimeUtc([int64]$v)) } return $null }
+        function Duracion($v) { if ($null -eq $v -or [int64]$v -eq [int64]::MinValue) { return $null } return [int]([math]::Abs([int64]$v) / 864000000000) }
+
+        $d = (Buscar "(objectClass=domainDNS)" @("minPwdLength", "maxPwdAge", "lockoutThreshold", "pwdHistoryLength", "pwdProperties"))[0]
+        $politica = [ordered]@{
+            longitud_minima   = Valor $d "minpwdlength"
+            caducidad_dias    = Duracion (Valor $d "maxpwdage")
+            bloqueo_intentos  = Valor $d "lockoutthreshold"
+            historial         = Valor $d "pwdhistorylength"
+            complejidad       = (([int](Valor $d "pwdproperties")) -band 1) -eq 1
+        }
+        $usuarios = @()
+        foreach ($u in Buscar "(&(objectCategory=person)(objectClass=user))" @("sAMAccountName", "userAccountControl", "lastLogonTimestamp", "pwdLastSet", "adminCount", "whenCreated")) {
+            $ctl = [int](Valor $u "useraccountcontrol")
+            $usuarios += [ordered]@{
+                cuenta          = Valor $u "samaccountname"
+                activa          = -not ($ctl -band 2)
+                clave_no_caduca = [bool]($ctl -band 0x10000)
+                sin_clave       = [bool]($ctl -band 0x20)
+                privilegiada    = (Valor $u "admincount") -eq 1
+                ultimo_inicio   = DesdeFileTime (Valor $u "lastlogontimestamp")
+                clave_cambiada  = DesdeFileTime (Valor $u "pwdlastset")
+                creada          = FechaIso (Valor $u "whencreated")
+            }
+        }
+        $equipos = @()
+        foreach ($e in Buscar "(objectCategory=computer)" @("name", "operatingSystem", "operatingSystemVersion", "lastLogonTimestamp", "userAccountControl")) {
+            $equipos += [ordered]@{
+                nombre        = Valor $e "name"
+                sistema       = Valor $e "operatingsystem"
+                version       = Valor $e "operatingsystemversion"
+                activo        = -not (([int](Valor $e "useraccountcontrol")) -band 2)
+                ultimo_inicio = DesdeFileTime (Valor $e "lastlogontimestamp")
+            }
+        }
+        $admins = @()
+        $sidDominio = (New-Object Security.Principal.SecurityIdentifier($base.objectSid[0], 0)).Value
+        foreach ($rid in 512, 519, 544) {
+            $sid = if ($rid -eq 544) { "S-1-5-32-544" } else { "$sidDominio-$rid" }
+            $g = Buscar "(objectSid=$sid)" @("member", "name")
+            foreach ($r in $g) { foreach ($m in $r.Properties["member"]) { $admins += [ordered]@{ grupo = Valor $r "name"; miembro = ($m -split ",")[0] -replace "^CN=", "" } } }
+        }
+        [ordered]@{
+            dominio       = $cs.Domain
+            politica      = $politica
+            usuarios      = $usuarios
+            equipos       = $equipos
+            administradores = $admins
+        }
+    }
+}
+
+# --- Resultado ----------------------------------------------------------------------------------------
+$resultado = [ordered]@{
+    formato           = "auditoria-recolector"
+    version           = $VERSION_FORMATO
+    sistema_operativo = "windows"
+    recogido          = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    equipo            = $equipo
+    sistema           = $sistema
+    parches           = $parches
+    antivirus         = $antivirus
+    cortafuegos       = $cortafuegos
+    cifrado           = $cifrado
+    administradores   = $administradores
+    usuario_actual    = $usuarioActual
+    uac               = $uac
+    bloqueo           = $bloqueo
+    macros            = $macros
+    usb               = $usb
+    servicios         = $servicios
+    copias            = $copias
+    software          = $software
+    red               = $red
+    directorio        = $directorio
+    errores           = $errores
+}
+
+$null = New-Item -ItemType Directory -Force -Path $Salida
+$fichero = Join-Path (Resolve-Path $Salida) ("auditoria-{0}-{1}.json" -f $env:COMPUTERNAME, (Get-Date -Format "yyyyMMdd-HHmm"))
+$json = $resultado | ConvertTo-Json -Depth 8
+[IO.File]::WriteAllText($fichero, $json, (New-Object Text.UTF8Encoding($false)))
+Write-Host "Listo. Fichero para la auditoría: $fichero"
+if (-not $esAdmin) { Write-Host "Aviso: sin permisos de administrador no se ha podido leer el cifrado del disco." }
+if ($errores.Count) { Write-Host ("Secciones con avisos: " + ($errores.Keys -join ", ")) }

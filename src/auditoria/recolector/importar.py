@@ -1,0 +1,366 @@
+"""Lee los ficheros del recolector (Windows y macOS) y los convierte en evidencias de la instantánea.
+
+Cada fichero describe un equipo. Se normaliza a `Equipo`, con los mismos campos para los dos sistemas,
+y se guardan como evidencias tanto los datos normalizados como los originales que los justifican.
+Los nombres de usuario se sustituyen por seudónimos de la instantánea.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from auditoria.conectores.m365 import WINDOWS_COMPILACION_MINIMA
+from auditoria.instantanea import Evidencia, Instantanea, Recogida
+
+FORMATO = "auditoria-recolector"
+DEMO = Path(__file__).parent / "demo"
+
+# Windows Server 2016 (14393) tiene soporte hasta el 12-1-2027; 2012 R2 (9600) ya no. Revisar en enero.
+SERVIDOR_COMPILACION_MINIMA = 14393
+# Apple publica parches para la versión actual y las dos anteriores: a diciembre de 2026, 27, 26 y 15.
+MACOS_MINIMO = 15
+
+
+class ErrorRecolector(ValueError):
+    pass
+
+
+@dataclass
+class Equipo:
+    """Lo que interesa de un equipo, igual para Windows y macOS. None = no se pudo saber."""
+
+    nombre: str
+    so: str  # windows | macos
+    tipo: str  # portatil | sobremesa | servidor | virtual
+    sistema: str
+    version: str | None
+    soportado: bool | None
+    recogido: str
+    antivirus_ok: bool | None = None
+    antivirus: list[str] = field(default_factory=list)
+    cortafuegos_ok: bool | None = None
+    cifrado_ok: bool | None = None
+    bloqueo_segundos: int | None = None  # tiempo hasta pedir contraseña; None = sin bloqueo o desconocido
+    bloqueo_conocido: bool = False
+    administradores: list[str] = field(default_factory=list)  # seudónimos de usuarios con permisos de administrador
+    dias_ultimo_parche: int | None = None
+    actualizaciones_auto: bool | None = None
+    macros: str | None = None  # directiva | predeterminado | permitidas (solo Windows)
+    usb_controlado: bool | None = None
+    autoarranque_desactivado: bool | None = None
+    servicios_riesgo: list[str] = field(default_factory=list)
+    copias: list[str] = field(default_factory=list)
+    avisos: dict[str, str] = field(default_factory=dict)
+
+
+def leer(ruta: Path) -> dict:
+    crudo = Path(ruta).read_bytes()
+    if crudo[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        texto = crudo.decode("utf-16")
+    else:
+        texto = crudo.decode("utf-8-sig")
+    try:
+        datos = json.loads(texto)
+    except json.JSONDecodeError as exc:
+        raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
+    if not isinstance(datos, dict) or datos.get("formato") != FORMATO:
+        raise ErrorRecolector(f"{Path(ruta).name}: no es un fichero del recolector de AuditorIA.")
+    if datos.get("version") != 1:
+        raise ErrorRecolector(f"{Path(ruta).name}: versión del recolector no soportada ({datos.get('version')}).")
+    if datos.get("sistema_operativo") not in ("windows", "macos"):
+        raise ErrorRecolector(f"{Path(ruta).name}: sistema operativo desconocido.")
+    return datos
+
+
+def _int(v) -> int | None:
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _fecha(v: str | None) -> datetime | None:
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _lista(v) -> list:
+    """PowerShell convierte una lista de un elemento en el elemento suelto, y una vacía en null."""
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+# --- Windows ------------------------------------------------------------------------------------------
+
+def _windows(d: dict, inst: Instantanea) -> Equipo:
+    eq, so = d.get("equipo") or {}, d.get("sistema") or {}
+    errores = d.get("errores") or {}
+    compilacion = _int(so.get("compilacion"))
+    tipo = eq.get("tipo") or "sobremesa"
+    minimo = SERVIDOR_COMPILACION_MINIMA if tipo == "servidor" or "Server" in (so.get("nombre") or "") \
+        else WINDOWS_COMPILACION_MINIMA
+    edicion = (so.get("edicion") or "").lower()
+    soportado = None if compilacion is None else compilacion >= minimo
+    if soportado is False and ("enterprise" in edicion or "education" in edicion or "ltsc" in edicion):
+        soportado = None  # Las ediciones Enterprise, Education y LTSC tienen otros plazos: lo decide el consultor.
+    e = Equipo(nombre=eq.get("nombre") or "?", so="windows", tipo=tipo, sistema=so.get("nombre") or "Windows",
+               version=so.get("version_visible") or so.get("version"), soportado=soportado,
+               recogido=d.get("recogido") or "", avisos={k: str(v) for k, v in errores.items()})
+
+    av = d.get("antivirus") or {}
+    productos = _lista(av.get("productos"))
+    e.antivirus = [p.get("nombre") for p in productos if p.get("nombre")]
+    defender = av.get("defender")
+    buenos = [p for p in productos if p.get("activo") and p.get("al_dia")]
+    if buenos:
+        e.antivirus_ok = True
+    elif defender:
+        e.antivirus_ok = bool(defender.get("tiempo_real") and defender.get("antimalware")
+                              and (_int(defender.get("dias_firmas")) or 0) <= 3)
+        if "Microsoft Defender" not in " ".join(e.antivirus):
+            e.antivirus.append("Microsoft Defender")
+    elif productos:
+        e.antivirus_ok = False
+
+    cf = d.get("cortafuegos")
+    if isinstance(cf, dict) and cf:
+        e.cortafuegos_ok = all(bool(v) for v in cf.values())
+
+    vols = d.get("cifrado")
+    if vols is not None:
+        sistema = [v for v in _lista(vols) if v.get("tipo") == "OperatingSystem"] or _lista(vols)[:1]
+        e.cifrado_ok = bool(sistema) and all(str(v.get("proteccion")) in ("On", "1") for v in sistema)
+
+    b = d.get("bloqueo") or {}
+    candidatos = [_int(b.get("inactividad_segundos"))]
+    if str(b.get("directiva_con_clave")) == "1":
+        candidatos.append(_int(b.get("directiva_segundos")))
+    if str(b.get("salvapantallas_activo")) == "1" and str(b.get("salvapantallas_con_clave")) == "1":
+        candidatos.append(_int(b.get("salvapantallas_segundos")))
+    validos = [c for c in candidatos if c]
+    e.bloqueo_segundos = min(validos) if validos else None
+    e.bloqueo_conocido = True  # en Windows, sin estos valores no hay bloqueo por inactividad configurado
+
+    for m in _lista(d.get("administradores")):
+        sid, tipo_m, nombre = str(m.get("sid") or ""), str(m.get("tipo") or "").lower(), str(m.get("nombre") or "")
+        if sid.endswith("-500") or tipo_m == "group" or sid.endswith("-512"):
+            continue  # Administrador integrado y grupos (Admins. del dominio): se revisan aparte.
+        e.administradores.append(inst.seudonimo(nombre))
+
+    p = d.get("parches") or {}
+    e.dias_ultimo_parche = _int(p.get("dias_desde_ultima"))
+    if p:
+        e.actualizaciones_auto = not (str(p.get("directiva_no_auto")) == "1"
+                                      or str(p.get("servicio_wuauserv")) == "Disabled")
+
+    macros = d.get("macros") or {}
+    if macros:
+        bloqueadas = [str(v.get("bloquear_internet")) == "1" or str(v.get("avisos_vba")) == "4"
+                      for v in macros.values() if isinstance(v, dict)]
+        permitidas = [str(v.get("avisos_vba")) == "1" for v in macros.values() if isinstance(v, dict)]
+        e.macros = ("permitidas" if any(permitidas) else "directiva" if bloqueadas and all(bloqueadas)
+                    else "predeterminado")
+
+    u = d.get("usb") or {}
+    if u:
+        e.usb_controlado = (_int(u.get("usbstor_inicio")) == 4 or str(u.get("denegar_todo")) == "1"
+                            or str(u.get("denegar_escritura")) == "1")
+        e.autoarranque_desactivado = _int(u.get("autorun_tipos")) == 255 or str(u.get("autoplay_desactivado")) == "1"
+
+    s = d.get("servicios") or {}
+    if s.get("escritorio_remoto"):
+        e.servicios_riesgo.append("Escritorio remoto activo" + ("" if s.get("rdp_nla") else " sin NLA"))
+    if s.get("smb1_servidor"):
+        e.servicios_riesgo.append("SMBv1 activo")
+
+    c = d.get("copias") or {}
+    e.copias = [str(x) for x in _lista(c.get("software"))]
+    e.copias += [f"Tarea programada: {t.get('nombre')}" for t in _lista(c.get("tareas_programadas"))]
+    if c.get("historial_archivos"):
+        e.copias.append("Historial de archivos de Windows")
+    if c.get("onedrive_carpetas"):
+        e.copias.append("Carpetas sincronizadas con OneDrive (sincronización, no copia)")
+    return e
+
+
+# --- macOS --------------------------------------------------------------------------------------------
+
+_FECHA_HISTORIAL = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+
+
+def _dias_historial(lineas: list[str], recogido: datetime | None) -> int | None:
+    fechas = []
+    for linea in lineas:
+        m = _FECHA_HISTORIAL.search(linea)
+        if m:
+            mes, dia, anio = (int(x) for x in m.groups())
+            try:
+                fechas.append(datetime(anio, mes, dia, tzinfo=timezone.utc))
+            except ValueError:
+                continue
+    if not fechas or recogido is None:
+        return None
+    return max(0, (recogido - max(fechas)).days)
+
+
+def _macos(d: dict, inst: Instantanea) -> Equipo:
+    eq, so = d.get("equipo") or {}, d.get("sistema") or {}
+    version = so.get("version")
+    mayor = _int((version or "").split(".")[0])
+    e = Equipo(nombre=eq.get("nombre") or "?", so="macos", tipo=eq.get("tipo") or "portatil",
+               sistema="macOS", version=version, soportado=None if mayor is None else mayor >= MACOS_MINIMO,
+               recogido=d.get("recogido") or "", avisos={k: str(v) for k, v in (d.get("errores") or {}).items()})
+    pr = d.get("protecciones") or {}
+    e.antivirus = list(_lista((d.get("antivirus") or {}).get("productos")))
+    if e.antivirus:
+        e.antivirus_ok = True
+    elif pr.get("gatekeeper") is not None:
+        # Sin antivirus de terceros: XProtect y Gatekeeper son la protección mínima de Apple.
+        e.antivirus_ok = bool(pr.get("gatekeeper") and pr.get("xprotect_version"))
+        e.antivirus.append("XProtect de Apple (protección básica)")
+    e.cortafuegos_ok = (d.get("cortafuegos") or {}).get("activado")
+    e.cifrado_ok = pr.get("filevault")
+
+    b = d.get("bloqueo") or {}
+    retraso = _int(b.get("retraso_clave_segundos"))
+    inactividad = [x for x in (_int(b.get("salvapantallas_segundos")),
+                               (_int(b.get("reposo_pantalla_minutos")) or 0) * 60) if x]
+    texto = str(b.get("texto") or "")
+    e.bloqueo_conocido = retraso is not None or "off" in texto
+    if retraso is not None and inactividad:
+        e.bloqueo_segundos = min(inactividad) + retraso
+
+    e.administradores = [inst.seudonimo(a) for a in _lista(d.get("administradores"))]
+
+    p = d.get("parches") or {}
+    e.dias_ultimo_parche = _dias_historial(_lista(p.get("historial")), _fecha(d.get("recogido")))
+    if p.get("instalar_seguridad_auto") is not None or p.get("comprobar_auto") is not None:
+        e.actualizaciones_auto = p.get("comprobar_auto") is not False and p.get("instalar_seguridad_auto") is not False
+
+    s = d.get("servicios") or {}
+    if s.get("ssh"):
+        e.servicios_riesgo.append("Acceso remoto por SSH activo")
+    if s.get("pantalla_compartida"):
+        e.servicios_riesgo.append("Compartir pantalla activo")
+    if s.get("compartir_archivos"):
+        e.servicios_riesgo.append("Compartir archivos (SMB) activo")
+
+    c = d.get("copias") or {}
+    destinos = _lista(c.get("time_machine_destinos"))
+    if destinos:
+        ultima = c.get("time_machine_ultima") or "sin fecha"
+        e.copias.append(f"Time Machine ({len(destinos)} destinos, última: {ultima})")
+    e.copias += [str(x) for x in _lista(c.get("software"))]
+    return e
+
+
+def normalizar(datos: dict, inst: Instantanea) -> Equipo:
+    return _windows(datos, inst) if datos["sistema_operativo"] == "windows" else _macos(datos, inst)
+
+
+# --- Evidencias ---------------------------------------------------------------------------------------
+
+def _slug(texto: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", texto.lower()).strip("-")
+    return (s or "equipo")[:40]
+
+
+def _sin_nombres(datos: dict, inst: Instantanea) -> dict:
+    """Copia de los datos originales con los nombres de usuario cambiados por seudónimos."""
+    d = json.loads(json.dumps(datos))
+    for m in _lista(d.get("administradores")):
+        if isinstance(m, dict) and m.get("nombre"):
+            m["nombre"] = inst.seudonimo(m["nombre"])
+    if d.get("sistema_operativo") == "macos":
+        d["administradores"] = [inst.seudonimo(a) for a in _lista(d.get("administradores"))]
+    ua = d.get("usuario_actual") or {}
+    if ua.get("nombre"):
+        ua["nombre"] = inst.seudonimo(ua["nombre"])
+    directorio = d.get("directorio") or {}
+    for u in _lista(directorio.get("usuarios")):
+        if u.get("cuenta"):
+            u["cuenta"] = inst.seudonimo(u["cuenta"])
+    for a in _lista(directorio.get("administradores")):
+        if a.get("miembro"):
+            a["miembro"] = inst.seudonimo(a["miembro"])
+    return d
+
+
+def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
+    """Añade a la instantánea las evidencias de un fichero del recolector y devuelve el equipo normalizado."""
+    equipo = normalizar(datos, inst)
+    d = _sin_nombres(datos, inst)
+    base = f"recolector/{_slug(equipo.nombre)}"
+    if inst.obtener(f"{base}/sistema"):
+        base += f"-{_slug(datos.get('recogido') or 'otro')}"
+    fecha = _fecha(datos.get("recogido")) or datetime.now(timezone.utc)
+    norm = asdict(equipo)
+
+    def ev(sufijo: str, agente: str, tipo: str, contenido: dict) -> None:
+        inst.agregar(Evidencia(id=f"{base}/{sufijo}", fuente="recolector", agente=agente, sujeto=equipo.nombre,
+                               tipo=tipo, datos=contenido, recogida=fecha))
+
+    ev("sistema", "parches", "equipo_sistema", {
+        "equipo": d.get("equipo"), "sistema": d.get("sistema"), "parches": d.get("parches"),
+        "soportado": equipo.soportado, "dias_ultimo_parche": equipo.dias_ultimo_parche,
+        "actualizaciones_auto": equipo.actualizaciones_auto})
+    ev("software", "parches", "software_instalado", {"software": _lista(d.get("software"))})
+    ev("proteccion", "equipos", "equipo_proteccion", {
+        "normalizado": {k: norm[k] for k in ("tipo", "antivirus_ok", "antivirus", "cortafuegos_ok", "cifrado_ok",
+                                              "bloqueo_segundos", "bloqueo_conocido", "administradores", "macros",
+                                              "usb_controlado", "autoarranque_desactivado")},
+        "original": {k: d.get(k) for k in ("antivirus", "cortafuegos", "cifrado", "protecciones", "administradores",
+                                            "usuario_actual", "uac", "bloqueo", "macros", "usb") if k in d},
+        "avisos": equipo.avisos})
+    ev("servicios", "red", "equipo_servicios", {"servicios": d.get("servicios"),
+                                                "riesgos": equipo.servicios_riesgo})
+    ev("copias", "copias", "equipo_copias", {"copias": d.get("copias"), "encontradas": equipo.copias})
+    if d.get("red"):
+        ev("red", "red", "descubrimiento_red", d["red"])
+    if d.get("directorio"):
+        ev("directorio", "identidad", "directorio_activo", d["directorio"])
+    return equipo
+
+
+def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -> list[Equipo]:
+    equipos = []
+    for ruta in rutas:
+        equipos.append(a_evidencias(inst, leer(ruta), str(ruta)))
+    if equipos:
+        nombres = ", ".join(e.nombre for e in equipos)
+        inst.registrar(Recogida(fuente="recolector", alcance=f"{len(equipos)} equipos: {nombres}",
+                                demostracion=demostracion))
+    return equipos
+
+
+def ficheros_demo() -> list[Path]:
+    return sorted(DEMO.glob("*.json"))
+
+
+def equipos_de(inst: Instantanea) -> list[dict]:
+    """Datos normalizados de cada equipo de la instantánea (para las comprobaciones)."""
+    salida = []
+    for ev in inst.buscar(tipo="equipo_proteccion"):
+        base = ev.id.rsplit("/", 1)[0]
+        sistema = inst.obtener(f"{base}/sistema")
+        servicios = inst.obtener(f"{base}/servicios")
+        copias = inst.obtener(f"{base}/copias")
+        salida.append({
+            "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
+            "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
+            "soportado": sistema.datos.get("soportado") if sistema else None,
+            "dias_ultimo_parche": sistema.datos.get("dias_ultimo_parche") if sistema else None,
+            "actualizaciones_auto": sistema.datos.get("actualizaciones_auto") if sistema else None,
+            "servicios_riesgo": servicios.datos.get("riesgos", []) if servicios else [],
+            "copias": copias.datos.get("encontradas", []) if copias else [],
+        })
+    return salida

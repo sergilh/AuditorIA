@@ -1,0 +1,145 @@
+{
+  "formato": "auditoria-recolector",
+  "version": 1,
+  "sistema_operativo": "windows",
+  "recogido": "2026-12-07T10:00:00Z",
+  "equipo": {
+    "nombre": "PORTATIL-GERENCIA",
+    "tipo": "portatil",
+    "fabricante": "Dell Inc.",
+    "modelo": "Latitude 5550",
+    "unido_a_dominio": true,
+    "dominio": "gestoria.local",
+    "ejecutado_como_administrador": true
+  },
+  "sistema": {
+    "nombre": "Microsoft Windows 11 Pro",
+    "version": "10.0.26200",
+    "compilacion": 26200,
+    "revision": 1234,
+    "version_visible": "25H2",
+    "edicion": "Professional",
+    "instalado": "2023-03-01T09:00:00Z",
+    "ultimo_arranque": "2026-12-01T08:00:00Z"
+  },
+  "parches": {
+    "ultima_instalacion": "2026-11-25T10:00:00Z",
+    "dias_desde_ultima": 12,
+    "directiva_no_auto": null,
+    "directiva_au_options": 4,
+    "servicio_wuauserv": "Manual"
+  },
+  "antivirus": {
+    "productos": [
+      {
+        "nombre": "Windows Defender",
+        "activo": true,
+        "al_dia": true
+      }
+    ],
+    "defender": {
+      "tiempo_real": true,
+      "antimalware": true,
+      "dias_firmas": 0,
+      "modo": "Normal",
+      "proteccion_manip": true
+    }
+  },
+  "cortafuegos": {
+    "Domain": true,
+    "Private": true,
+    "Public": true
+  },
+  "cifrado": [
+    {
+      "unidad": "C:",
+      "tipo": "OperatingSystem",
+      "proteccion": "On",
+      "porcentaje": 100,
+      "metodo": "XtsAes128",
+      "clave_recuperacion": true
+    }
+  ],
+  "administradores": [
+    {
+      "nombre": "PC\\Administrador",
+      "tipo": "User",
+      "origen": "Local",
+      "sid": "S-1-5-21-1-2-3-500"
+    },
+    {
+      "nombre": "GESTORIA\\Admins. del dominio",
+      "tipo": "Group",
+      "origen": "ActiveDirectory",
+      "sid": "S-1-5-21-9-9-9-512"
+    }
+  ],
+  "usuario_actual": {
+    "nombre": "GESTORIA\\admin.it",
+    "es_administrador": true
+  },
+  "uac": 1,
+  "bloqueo": {
+    "inactividad_segundos": 600,
+    "salvapantallas_segundos": null,
+    "salvapantallas_activo": null,
+    "salvapantallas_con_clave": null,
+    "directiva_segundos": null,
+    "directiva_con_clave": null
+  },
+  "macros": {
+    "word": {
+      "bloquear_internet": 1
+    },
+    "excel": {
+      "bloquear_internet": 1
+    },
+    "powerpoint": {
+      "bloquear_internet": 1
+    }
+  },
+  "usb": {
+    "usbstor_inicio": 3,
+    "denegar_todo": null,
+    "denegar_escritura": 1,
+    "autorun_tipos": 255,
+    "autoplay_desactivado": 1
+  },
+  "servicios": {
+    "escritorio_remoto": false,
+    "rdp_nla": true,
+    "smb1_servidor": false,
+    "puertos_escucha": [
+      135,
+      445
+    ]
+  },
+  "copias": {
+    "software": [
+      "Veeam Agent for Microsoft Windows"
+    ],
+    "tareas_programadas": [],
+    "historial_archivos": false,
+    "onedrive_carpetas": true
+  },
+  "software": [
+    {
+      "nombre": "Google Chrome",
+      "version": "142.0.7444.60",
+      "editor": "Google LLC"
+    },
+    {
+      "nombre": "Microsoft 365 Apps para empresas - es-es",
+      "version": "16.0.19328.20000",
+      "editor": "Microsoft Corporation"
+    },
+    {
+      "nombre": "Veeam Agent for Microsoft Windows",
+      "version": "6.3.0.177",
+      "editor": "Veeam Software Group GmbH"
+    }
+  ],
+  "red": null,
+  "directorio": null,
+  "errores": {}
+}

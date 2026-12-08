@@ -1,5 +1,5 @@
-"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe, diagnosticar
-e instantanea."""
+"""Línea de comandos: catalogo, escanear, m365, google, alta, entrevistar, prueba, politica, informe, diagnosticar,
+instantanea y recolector."""
 
 from __future__ import annotations
 
@@ -148,8 +148,8 @@ def _cmd_informe(args) -> int:
 
     from auditoria.modelos import Hallazgo
 
-    if not args.escaneo and not args.sesion and not args.m365 and not args.google:
-        print("Indica al menos --escaneo, --m365, --google o --sesion.", file=sys.stderr)
+    if not (args.escaneo or args.sesion or args.m365 or args.google or args.recolector):
+        print("Indica al menos --escaneo, --m365, --google, --recolector o --sesion.", file=sys.stderr)
         return 2
     catalogo = cargar_catalogo()
     from auditoria.perfil import Perfil
@@ -163,7 +163,7 @@ def _cmd_informe(args) -> int:
             escaneo = [Hallazgo.model_validate(h) for h in datos]
             fuentes.append(escaneo)
             dominio = dominio or next((h.evidencia.get("dominio") for h in escaneo if h.evidencia.get("dominio")), None)
-        for conector in (args.m365, args.google):
+        for conector in (args.m365, args.google, args.recolector):
             if conector:
                 fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(Path(conector))])
         if args.sesion:
@@ -194,7 +194,7 @@ def _diagnostico_guardado(carpeta, dominio):
         raise ValueError(f"No hay diagnóstico de {dominio} en {base} (falta {ruta_sesion.name}).")
     sesion = Sesion.abrir(ruta_sesion, dominio)
     fuentes = []
-    for sufijo in ("escaneo", "m365", "google"):
+    for sufijo in ("escaneo", "m365", "google", "recolector"):
         ruta = base / f"{dominio}.{sufijo}.json"
         if ruta.exists():
             fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(ruta)])
@@ -566,51 +566,134 @@ def _cmd_diagnosticar(args) -> int:
 
         modelo = ModeloClaude(modelo=args.modelo)
     areas = args.areas.split(",") if args.areas else None
-    verificados = {h.control_id for h in m365 + google if h.estado != Estado.NO_EVALUADO}
+    recolector = []
+    ruta_recolector = base / f"{dominio}.recolector.json"
+    if ruta_recolector.exists():
+        from auditoria.modelos import Hallazgo
+
+        recolector = [Hallazgo.model_validate(h) for h in _leer_json(ruta_recolector)]
+        print(f"    Se usan {len(recolector)} controles ya verificados con el recolector ({ruta_recolector}).")
+    verificados = {h.control_id for h in m365 + google + recolector if h.estado != Estado.NO_EVALUADO}
     sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
     Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
         sesion, areas, verificados, sin_escaneo)
 
     print(f"\n{pasos}/{pasos} Informe")
     anterior = _leer_json(Path(args.anterior)) if args.anterior else None
-    _generar_informe(catalogo, [escaneo, m365, google, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
+    _generar_informe(catalogo, [escaneo, m365, google, recolector, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
                      perfil, sesion.revision, anterior)
     return 0
 
 
-def _cmd_instantanea(args) -> int:
-    """Reúne en una instantánea de evidencias lo ya recogido del cliente (escaneo, M365, Google)."""
+def _construir_instantanea(base, dominio, empresa="", escaneo=None, m365=None, google=None, mostrar=print):
+    """Reúne en una instantánea lo recogido del cliente: escaneo, M365, Google y ficheros del recolector."""
     from pathlib import Path
 
-    from auditoria.instantanea import AGENTES, Instantanea, Recogida, desde_hallazgos
+    from auditoria.instantanea import Instantanea, Recogida, desde_hallazgos
     from auditoria.modelos import Hallazgo
+    from auditoria.recolector.importar import importar
+
+    catalogo = cargar_catalogo()
+    inst = Instantanea(dominio=dominio, empresa=empresa or "")
+    for fuente, opcion in (("escaneo", escaneo), ("m365", m365), ("google", google)):
+        fichero = Path(opcion) if opcion else base / f"{dominio}.{fuente}.json"
+        if not fichero.exists():
+            continue
+        hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
+        nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
+        inst.registrar(Recogida(fuente=fuente, alcance=str(fichero)))
+        mostrar(f"  {fuente:<10} {len(nuevas)} evidencias de {fichero}")
+    carpeta = base / "recolector" / dominio
+    ficheros = sorted(carpeta.glob("*.json")) if carpeta.exists() else []
+    if ficheros:
+        demo = (carpeta / ".demo").exists()
+        equipos = importar(inst, ficheros, demostracion=demo)
+        mostrar(f"  {'recolector':<10} {len(equipos)} equipos de {carpeta}{' (DEMOSTRACIÓN)' if demo else ''}")
+    return inst
+
+
+def _mostrar_instantanea(inst) -> None:
+    from auditoria.instantanea import AGENTES
+
+    print(f"{len(inst.evidencias)} evidencias · huella {inst.huella()[:16]}")
+    for agente, fuentes in inst.resumen().items():
+        total = sum(fuentes.values())
+        detalle = ", ".join(f"{f} {n}" for f, n in sorted(fuentes.items())) or "sin datos"
+        print(f"  {AGENTES[agente][0]:<26} {total:>3}  ({detalle})")
+
+
+def _cmd_instantanea(args) -> int:
+    """Reúne en una instantánea de evidencias lo ya recogido del cliente."""
+    from pathlib import Path
+
+    from auditoria.instantanea import Instantanea
 
     base = Path(args.carpeta)
     ruta = base / f"{args.dominio}.instantanea.json"
     if args.ver:
         inst = Instantanea.cargar(ruta)
     else:
-        catalogo = cargar_catalogo()
-        inst = Instantanea(dominio=args.dominio, empresa=args.empresa or "")
-        for fuente, opcion in (("escaneo", args.escaneo), ("m365", args.m365), ("google", args.google)):
-            fichero = Path(opcion) if opcion else base / f"{args.dominio}.{fuente}.json"
-            if not fichero.exists():
-                continue
-            hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
-            nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
-            inst.registrar(Recogida(fuente=fuente, alcance=str(fichero)))
-            print(f"  {fuente:<9} {len(nuevas)} evidencias de {fichero}")
+        inst = _construir_instantanea(base, args.dominio, args.empresa, args.escaneo, args.m365, args.google)
         if not inst.recogidas:
             print(f"No hay nada recogido para {args.dominio} en {base}. Lanza antes escanear, m365 o google "
-                  "con --salida, o diagnosticar.", file=sys.stderr)
+                  "con --salida, diagnosticar o recolector.", file=sys.stderr)
             return 2
         inst.guardar(ruta)
         print(f"Instantánea guardada en {ruta}")
-    print(f"{len(inst.evidencias)} evidencias · huella {inst.huella()[:16]}")
-    for agente, fuentes in inst.resumen().items():
-        total = sum(fuentes.values())
-        detalle = ", ".join(f"{f} {n}" for f, n in sorted(fuentes.items())) or "sin datos"
-        print(f"  {AGENTES[agente][0]:<26} {total:>3}  ({detalle})")
+    _mostrar_instantanea(inst)
+    return 0
+
+
+def _cmd_recolector(args) -> int:
+    """Incorpora los ficheros del recolector de equipos y red, y comprueba los controles que cubren."""
+    import shutil
+    from pathlib import Path
+
+    from auditoria.recolector.importar import ErrorRecolector, ficheros_demo, leer
+    from auditoria.recolector.reglas import evaluar_recolector
+
+    base = Path(args.carpeta)
+    destino = base / "recolector" / args.dominio
+    if args.demo:
+        print("(DEMOSTRACIÓN: gestoría ficticia con 4 equipos Windows, 1 Mac, red y dominio; no son equipos reales)")
+        if destino.exists():
+            shutil.rmtree(destino)
+        rutas = ficheros_demo()
+    else:
+        rutas = []
+        for r in args.ficheros:
+            r = Path(r)
+            rutas += sorted(r.glob("*.json")) if r.is_dir() else [r]
+        if not rutas and not destino.exists():
+            print("Indica los ficheros (o la carpeta) que generó el recolector, o usa --demo.", file=sys.stderr)
+            return 2
+    try:
+        for r in rutas:
+            leer(r)  # se valida antes de copiar nada
+    except (OSError, ErrorRecolector) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    destino.mkdir(parents=True, exist_ok=True)
+    for r in rutas:
+        shutil.copy2(r, destino / r.name)
+    if args.demo:
+        (destino / ".demo").write_text("Ficheros de demostración", encoding="utf-8")
+    elif (destino / ".demo").exists() and rutas:
+        (destino / ".demo").unlink()
+
+    inst = _construir_instantanea(base, args.dominio, args.empresa)
+    ruta = inst.guardar(base / f"{args.dominio}.instantanea.json")
+    catalogo = cargar_catalogo()
+    hallazgos = evaluar_recolector(inst, catalogo)
+    print(f"\nComprobaciones con los datos de los equipos:")
+    for h in hallazgos:
+        print(f"  {_ICONO[h.estado]}{h.control_id}  {catalogo[h.control_id].titulo}")
+        print(f"       {h.resumen}")
+        for d in h.detalles[:3]:
+            print(f"       - {d}")
+    _guardar_hallazgos(base / f"{args.dominio}.recolector.json", hallazgos)
+    print(f"\nInstantánea guardada en {ruta}")
+    _mostrar_instantanea(inst)
     return 0
 
 
@@ -639,6 +722,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--escaneo", help="JSON guardado con: escanear DOMINIO --salida RUTA")
     i.add_argument("--m365", help="JSON guardado con: m365 --m365-tenant ... --salida RUTA")
     i.add_argument("--google", help="JSON guardado con: google --google-admin ... --salida RUTA")
+    i.add_argument("--recolector", help="JSON guardado con: recolector DOMINIO ... (DOMINIO.recolector.json)")
     i.add_argument("--sesion", help="Fichero de la entrevista")
     i.add_argument("--empresa", help="Nombre de la empresa (por defecto, el de la sesión)")
     i.add_argument("--dominio", help="Dominio (por defecto, el del escaneo)")
@@ -730,6 +814,13 @@ def main(argv: list[str] | None = None) -> int:
     ins.add_argument("--google", help="JSON de Google Workspace (por defecto, DOMINIO.google.json de la carpeta)")
     ins.add_argument("--ver", action="store_true", help="Solo muestra el resumen de la instantánea guardada")
     ins.set_defaults(func=_cmd_instantanea)
+    rc = sub.add_parser("recolector", help="Incorpora los ficheros del recolector de equipos y red (Windows y Mac)")
+    rc.add_argument("dominio")
+    rc.add_argument("ficheros", nargs="*", help="Ficheros JSON del recolector o carpetas que los contienen")
+    rc.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
+    rc.add_argument("--empresa", help="Nombre de la empresa")
+    rc.add_argument("--demo", action="store_true", help="Usar la gestoría de demostración en lugar de equipos reales")
+    rc.set_defaults(func=_cmd_recolector)
     args = parser.parse_args(argv)
     from auditoria.perfil import AltaCancelada
 
