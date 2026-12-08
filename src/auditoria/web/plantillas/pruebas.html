@@ -9,8 +9,8 @@
 <p class="suave">Una captura o un documento hace que el consultor pueda dar el punto por comprobado. Formatos: PNG, JPG, PDF, Word o texto (hasta 30 MB). Tapa contraseñas y datos personales que no hagan falta.</p>
 <table><tr><th>Tema</th><th>Qué sirve</th><th>Subir</th></tr>
 {% for c in controles %}{% set n = (sesion.controles.get(c.id, {}).get("pruebas", []))|length %}
-<tr><td><b>{{ c.titulo }}</b>{% if n %}<br><span class="etiqueta">{{ n }} aportada{{ "s" if n > 1 }}</span>{% endif %}</td>
-<td class="suave">{{ c.pruebas_aceptadas|join("; ") }}</td>
+<tr id="{{ c.id }}"><td><b>{{ c.titulo }}</b>{% if c.id in pedidos %}<br><span class="etiqueta">Lo pide la revisión técnica</span>{% endif %}{% if n %}<br><span class="etiqueta">{{ n }} aportada{{ "s" if n > 1 }}</span>{% endif %}</td>
+<td class="suave">{% if c.id in pedidos %}{{ pedidos[c.id] }}{% else %}{{ c.pruebas_aceptadas|join("; ") }}{% endif %}</td>
 <td><form method="post" action="/c/{{ token }}/pruebas" enctype="multipart/form-data">
 <input type="hidden" name="control" value="{{ c.id }}"><input type="file" name="fichero" required> <button class="sec">Subir</button></form></td></tr>
 {% endfor %}</table>

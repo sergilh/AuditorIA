@@ -15,6 +15,36 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 {% if firma %}<p class="e-cumple">Firmado por {{ firma.consultor }} el {{ firma.fecha[:10] }}.</p>{% endif %}
 </div>
 
+
+<div class="tarjeta" id="tecnica"><h2>Revisión técnica (equipos, red y agentes por área)</h2>
+<p class="suave">Equipos del recolector: {% if tecnica.equipos %}{{ tecnica.equipos|length }}{% if tecnica.demo %} <span class="etiqueta">demostración</span>{% endif %}{% else %}ninguno{% endif %}
+· Evidencias reunidas: {% if tecnica.evidencias %}<a href="/clientes/{{ dominio }}/evidencias">{{ tecnica.evidencias }}</a>{% else %}0{% endif %}</p>
+<div class="fila" style="align-items:end">
+<form method="post" action="/clientes/{{ dominio }}/recolector" enctype="multipart/form-data">
+<label>Ficheros del recolector (uno por equipo)<input type="file" name="ficheros" accept=".json" multiple required></label>
+<button class="sec">Subir y comprobar</button></form>
+<form method="post" action="/clientes/{{ dominio }}/recolector/demo"><button class="sec">Equipos de demostración</button></form>
+<form method="post" action="/clientes/{{ dominio }}/auditar">
+{% if usar_ia %}<label><input type="checkbox" name="con_ia" value="1" checked> Con IA (gasto máximo según agentes.yaml)</label>{% else %}<p class="suave">Sin clave de la API: cada área se queda con las comprobaciones automáticas.</p>{% endif %}
+<button>{% if tecnica.auditoria %}Repetir{% else %}Lanzar{% endif %} auditoría por áreas</button></form>
+</div>
+{% if tecnica.agentes %}
+<p class="suave">Última auditoría: {{ tecnica.auditoria.fecha[:16]|replace("T", " ") }} UTC · gasto {{ "%.3f"|format(tecnica.auditoria.coste_dolares or 0) }} $</p>
+<table><tr><th>Área</th><th>Estado</th><th>Evidencias</th><th>Hallazgos</th><th>Riesgos</th><th>Coste</th></tr>
+{% for a in tecnica.agentes %}<tr><td><a href="/clientes/{{ dominio }}/evidencias?agente={{ a.agente }}">{{ a.titulo }}</a></td>
+<td>{{ a.texto }}{% if a.error %}<br><span class="suave">{{ a.error }}</span>{% endif %}</td><td>{{ a.evidencias }}</td>
+<td>{{ a.hallazgos|length }}</td><td>{{ a.riesgos|length }}</td><td>{{ "%.3f"|format(a.coste_dolares) }} $</td></tr>{% endfor %}
+</table>
+{% if tecnica.cierre and tecnica.cierre.resumen %}<h2 style="margin-top:14px">Resumen redactado</h2><p>{{ tecnica.cierre.resumen }}</p>
+<p class="suave">Revisión de calidad: {{ tecnica.cierre.estado }}</p>{% endif %}
+{% if tecnica.riesgos %}<h2 style="margin-top:14px">Riesgos detectados por las áreas</h2><ul>
+{% for r in tecnica.riesgos %}<li><span class="etiqueta">{{ r.gravedad }}</span> <b>{{ r.titulo }}</b>. {{ r.descripcion }}
+{% for c in r.citas %} <a class="suave" href="/clientes/{{ dominio }}/evidencias/{{ c }}">[{{ c }}]</a>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+{% if tecnica.peticiones %}<h2 style="margin-top:14px">Información que falta (aparece en el portal del cliente)</h2><ul>
+{% for p in tecnica.peticiones %}<li><b>{{ p.control_id }}</b>: {{ p.que_falta }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+</div>
+
 {% if por_revisar %}
 <div class="tarjeta"><h2>Pruebas del cliente por revisar ({{ por_revisar|length }})</h2>
 {% for cid, p in por_revisar %}
@@ -36,7 +66,8 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 <tr id="{{ c.id }}"><td><b>{{ c.id }}</b><br><span class="suave">{{ c.titulo }}</span></td>
 <td class="e-{{ h.estado.value if h else 'no_evaluado' }}">{{ TEXTO_ESTADO[h.estado.value if h else 'no_evaluado'] }}<br>
 <span class="suave">{{ h.respaldo.value if h else "" }}</span>{% if c.id in pendientes %}<br><span class="etiqueta">IA sin confirmar</span>{% endif %}</td>
-<td>{{ h.resumen if h else "" }}{% if h and h.detalles %}<details><summary class="suave">Detalles</summary><ul>{% for d in h.detalles %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}</td>
+<td>{{ h.resumen if h else "" }}{% if h and h.detalles %}<details><summary class="suave">Detalles</summary><ul>{% for d in h.detalles %}<li>{{ d }}</li>{% endfor %}</ul></details>{% endif %}
+{% if h and h.evidencia.get("citas") %}<div class="suave">Evidencias:{% for e in h.evidencia.citas %} <a href="/clientes/{{ dominio }}/evidencias/{{ e }}">{{ e }}</a>{% endfor %}</div>{% endif %}</td>
 <td style="width:300px"><form method="post" action="/clientes/{{ dominio }}/ajuste" class="ajuste">
 <input type="hidden" name="control" value="{{ c.id }}"><input type="hidden" name="consultor" class="consultor">
 <div style="display:flex;gap:6px"><select name="estado">{% for v, t in TEXTO_ESTADO.items() %}<option value="{{ v }}" {% if (h.estado.value if h else 'no_evaluado') == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>

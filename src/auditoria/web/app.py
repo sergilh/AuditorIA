@@ -1,13 +1,18 @@
 """Aplicación web local (FastAPI). Arranque: `auditoria web` (escucha solo en 127.0.0.1).
 
-- Panel del consultor (/): clientes, escaneo, conectores de demostración, revisión de cada control,
-  pruebas aportadas, firma e informe imprimible en PDF.
-- Portal del cliente (/c/<enlace>): entrevista por formulario (sin IA) y subida de pruebas.
+- Panel del consultor (/): clientes, escaneo, conectores de demostración, ficheros del recolector de equipos,
+  auditoría con agentes (estado por área, riesgos, datos que faltan), evidencias citadas por cada hallazgo,
+  revisión de cada control, pruebas aportadas, firma e informe imprimible en PDF.
+- Portal del cliente (/c/<enlace>): entrevista por formulario (sin IA), datos que pide la auditoría y subida
+  de pruebas.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import shutil
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -29,6 +34,10 @@ PLANTILLAS = Path(__file__).with_name("plantillas")
 MAX_SUBIDA = 30 * 1024 * 1024
 TEXTO_ESTADO = {"cumple": "Cumple", "parcial": "Parcial", "no_cumple": "No cumple", "no_aplica": "No aplica",
                 "no_evaluado": "Sin evaluar"}
+FUENTES = ("escaneo", "m365", "google", "recolector", "auditoria")
+TEXTO_AGENTE = {"ok": "Revisado", "sin_evidencias": "Sin evidencias", "incompleto": "Incompleto",
+                "presupuesto": "Sin presupuesto", "error": "Error", "sin_ia": "Comprobaciones automáticas"}
+GRAVEDADES = ["critica", "alta", "media", "baja"]
 
 
 def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None) -> FastAPI:
@@ -48,15 +57,16 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
 
     def estado_cliente(dominio: str):
         sesion = almacen.sesion(dominio)
-        fuentes = [almacen.hallazgos(dominio, s) for s in ("escaneo", "m365", "google")]
+        fuentes = [almacen.hallazgos(dominio, s) for s in FUENTES]
         hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes, sesion.hallazgos()),
                                      sesion.revision)
         return sesion, fuentes, hallazgos
 
     def temas_cliente(dominio: str):
         sesion, fuentes, _ = estado_cliente(dominio)
-        escaneo, m365, google = fuentes
-        verificados = {h.control_id for h in m365 + google if h.estado != Estado.NO_EVALUADO}
+        escaneo, *verificadores = fuentes
+        verificados = {h.control_id for f in verificadores for h in f
+                       if h.estado != Estado.NO_EVALUADO and h.respaldo.value == "verificado"}
         sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
         temas = [c for c in controles_de_entrevista(catalogo, None, sin_escaneo) if c.id not in verificados]
         hechos = {cid for cid, e in sesion.controles.items() if "hallazgo" in e}
@@ -107,8 +117,9 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                        if p.get("revisor") == "pendiente"]
         return pagina(request, "cliente.html", dominio=dominio, sesion=sesion, controles=controles,
                       hallazgos=hallazgos, pendientes=set(pendientes(hallazgos)), por_revisar=por_revisar,
-                      firma=firma_vigente(sesion.revision, hallazgos), fuentes={
-                          "escaneo": bool(fuentes[0]), "m365": bool(fuentes[1]), "google": bool(fuentes[2])},
+                      firma=firma_vigente(sesion.revision, hallazgos),
+                      fuentes={f: bool(h) for f, h in zip(FUENTES, fuentes)}, tecnica=revision_tecnica(dominio),
+                      usar_ia=usar_ia,
                       enlace=f"/c/{almacen.token(dominio)}", perfil=Perfil.model_validate(sesion.perfil)
                       if sesion.perfil else None, ajustes=(sesion.revision or {}).get("ajustes", {}))
 
@@ -132,10 +143,16 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     def demo(dominio: str, conector: str):
         exigir(dominio)
         if conector == "m365":
-            from auditoria.conectores.demo import ClienteGraphDemo
+            from auditoria.conectores import evidencias_m365
+            from auditoria.conectores.demo import ClienteDefenderDemo, ClienteGraphDemo
             from auditoria.conectores.m365 import evaluar_m365
 
-            hallazgos, _ = evaluar_m365(ClienteGraphDemo("premium"), catalogo)
+            graph = ClienteGraphDemo("premium")
+            hallazgos, _ = evaluar_m365(graph, catalogo)
+            crudo = evidencias_m365.recoger(graph, ClienteDefenderDemo())
+            crudo["demostracion"] = True
+            evidencias_m365.guardar(crudo, almacen.ruta(dominio, "m365.crudo.json"))
+            hallazgos += evidencias_m365.evaluar_defender(crudo, catalogo)
         elif conector == "google":
             from auditoria.conectores.demo import ClienteGoogleDemo
             from auditoria.conectores.workspace import evaluar_workspace
@@ -213,6 +230,168 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                  '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
         return html.replace("<body>", "<body>\n" + boton, 1)
 
+    # ---------------- revisión técnica: recolector, instantánea y agentes
+
+    def ruta_instantanea(dominio: str) -> Path:
+        return almacen.ruta(dominio, "instantanea.json")
+
+    def rehacer_instantanea(dominio: str):
+        from auditoria.cli import _construir_instantanea
+
+        inst = _construir_instantanea(almacen.carpeta, dominio, almacen.sesion(dominio).empresa,
+                                      mostrar=lambda *_: None)
+        if inst.recogidas:
+            inst.guardar(ruta_instantanea(dominio))
+        return inst
+
+    def instantanea(dominio: str):
+        from auditoria.instantanea import Instantanea
+
+        ruta = ruta_instantanea(dominio)
+        return Instantanea.cargar(ruta) if ruta.exists() else None
+
+    def carpeta_recolector(dominio: str) -> Path:
+        almacen.ruta(dominio, "x")  # valida el dominio
+        return almacen.carpeta / "recolector" / dominio
+
+    def evaluar_equipos(dominio: str) -> None:
+        from auditoria.recolector.reglas import evaluar_recolector
+
+        inst = rehacer_instantanea(dominio)
+        almacen.guardar_hallazgos(dominio, "recolector", evaluar_recolector(inst, catalogo))
+
+    def revision_tecnica(dominio: str) -> dict:
+        from auditoria.agentes.cierre import cargar_para_informe
+        from auditoria.instantanea import AGENTES
+
+        carpeta = carpeta_recolector(dominio)
+        equipos = sorted(p.name for p in carpeta.glob("*.json")) if carpeta.exists() else []
+        inst = instantanea(dominio)
+        ruta = almacen.ruta(dominio, "agentes.json")
+        datos = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
+        agentes, riesgos, peticiones, cierre = [], [], [], None
+        if datos:
+            resumen = inst.resumen() if inst else {}
+            for a in datos.get("agentes", []):
+                agentes.append({**a, "titulo": AGENTES.get(a["agente"], (a["agente"],))[0],
+                                "texto": TEXTO_AGENTE.get(a["estado"], a["estado"]),
+                                "evidencias": sum(resumen.get(a["agente"], {}).values())})
+            extra = cargar_para_informe(ruta) or {}
+            riesgos = sorted(extra.get("riesgos_agentes", []),
+                             key=lambda r: GRAVEDADES.index(r["gravedad"]) if r.get("gravedad") in GRAVEDADES else 9)
+            peticiones = extra.get("peticiones", [])
+            cierre = datos.get("cierre")
+        if inst:
+            revelar = inst.revelar
+            riesgos = [{**r, "titulo": revelar(r.get("titulo", "")), "descripcion": revelar(r.get("descripcion", ""))}
+                       for r in riesgos]
+            peticiones = [{**p, "que_falta": revelar(p.get("que_falta", ""))} for p in peticiones]
+        return {"equipos": equipos, "demo": (carpeta / ".demo").exists(), "instantanea": inst,
+                "evidencias": len(inst.evidencias) if inst else 0, "auditoria": datos, "agentes": agentes,
+                "riesgos": riesgos, "peticiones": peticiones, "cierre": cierre}
+
+    @app.post("/clientes/{dominio}/recolector")
+    async def subir_recolector(dominio: str, ficheros: list[UploadFile] = File(...)):
+        """Ficheros JSON del recolector (uno por equipo). Se validan todos antes de guardar ninguno."""
+        from auditoria.recolector.importar import ErrorRecolector, leer
+
+        exigir(dominio)
+        carpeta = carpeta_recolector(dominio)
+        temporal = almacen.carpeta / "recolector" / f".subida-{dominio}"
+        shutil.rmtree(temporal, ignore_errors=True)
+        temporal.mkdir(parents=True)
+        try:
+            for f in ficheros:
+                datos = await f.read(MAX_SUBIDA + 1)
+                nombre = re.sub(r"[^\w.-]", "_", Path(f.filename or "equipo.json").name)[-80:]
+                if len(datos) > MAX_SUBIDA:
+                    raise HTTPException(400, f"{nombre}: pasa de 30 MB")
+                ruta = temporal / (nombre if nombre.endswith(".json") else nombre + ".json")
+                ruta.write_bytes(datos)
+                try:
+                    leer(ruta)
+                except ErrorRecolector as exc:
+                    raise HTTPException(400, str(exc)) from exc
+            carpeta.mkdir(parents=True, exist_ok=True)
+            (carpeta / ".demo").unlink(missing_ok=True)
+            for ruta in temporal.iterdir():
+                shutil.move(str(ruta), carpeta / ruta.name)
+        finally:
+            shutil.rmtree(temporal, ignore_errors=True)
+        evaluar_equipos(dominio)
+        return RedirectResponse(f"/clientes/{dominio}#tecnica", status_code=303)
+
+    @app.post("/clientes/{dominio}/recolector/demo")
+    def demo_recolector(dominio: str):
+        from auditoria.recolector.importar import ficheros_demo
+
+        exigir(dominio)
+        carpeta = carpeta_recolector(dominio)
+        shutil.rmtree(carpeta, ignore_errors=True)
+        carpeta.mkdir(parents=True)
+        for ruta in ficheros_demo():
+            shutil.copy2(ruta, carpeta / ruta.name)
+        (carpeta / ".demo").write_text("Ficheros de demostración", encoding="utf-8")
+        evaluar_equipos(dominio)
+        return RedirectResponse(f"/clientes/{dominio}#tecnica", status_code=303)
+
+    @app.post("/clientes/{dominio}/auditar")
+    def lanzar_auditoria(dominio: str, con_ia: str = Form("")):
+        """Agentes por área sobre una instantánea nueva de todo lo recogido. Con IA solo si la web arrancó con
+        clave de la API; si no, cada área se queda con las comprobaciones automáticas."""
+        from auditoria.agentes.coordinador import auditar
+        from auditoria.agentes.motor import Config
+        from auditoria.entrevista.modelo import ErrorModeloFatal
+
+        exigir(dominio)
+        inst = rehacer_instantanea(dominio)
+        if not inst.recogidas:
+            raise HTTPException(400, "No hay nada recogido todavía: lanza el escaneo, un conector o sube los "
+                                     "ficheros del recolector.")
+        previos = [h for s in FUENTES[:-1] for h in almacen.hallazgos(dominio, s)]
+        config = Config.cargar()
+        modelo = None
+        if con_ia and usar_ia:
+            from auditoria.agentes.motor import ModeloClaudeAgente
+
+            modelo = ModeloClaudeAgente()
+        try:
+            resultado = auditar(inst, catalogo, config, modelo, previos)
+            if modelo is not None:
+                from auditoria.cli import _cierre_auditoria
+
+                resultado.cierre = _cierre_auditoria(almacen.carpeta, dominio, inst, catalogo, config, previos,
+                                                     resultado)
+        except ErrorModeloFatal as exc:
+            raise HTTPException(502, f"Auditoría detenida: {exc}") from exc
+        resultado.guardar(almacen.ruta(dominio, "agentes.json"))
+        almacen.guardar_hallazgos(dominio, "auditoria", resultado.hallazgos())
+        return RedirectResponse(f"/clientes/{dominio}#tecnica", status_code=303)
+
+    @app.get("/clientes/{dominio}/evidencias/{ident:path}", response_class=HTMLResponse)
+    def ver_evidencia(request: Request, dominio: str, ident: str):
+        """Una evidencia de la instantánea, con los nombres reales (solo el consultor la ve así)."""
+        exigir(dominio)
+        inst = instantanea(dominio)
+        evidencia = inst.obtener(ident) if inst else None
+        if evidencia is None:
+            raise HTTPException(404, "Evidencia no encontrada")
+        datos = inst.revelar(json.dumps(evidencia.datos, ensure_ascii=False, indent=2))
+        citado = [h for h in estado_cliente(dominio)[2].values() if ident in h.evidencia.get("citas", [])]
+        return pagina(request, "evidencia.html", dominio=dominio, ev=evidencia, sujeto=inst.revelar(evidencia.sujeto),
+                      datos=datos, citado=citado, recogida=next((r for r in inst.recogidas
+                                                                 if r.fuente == evidencia.fuente), None))
+
+    @app.get("/clientes/{dominio}/evidencias", response_class=HTMLResponse)
+    def lista_evidencias(request: Request, dominio: str, agente: str = ""):
+        from auditoria.instantanea import AGENTES
+
+        exigir(dominio)
+        inst = instantanea(dominio)
+        evidencias = [e for e in (inst.evidencias if inst else []) if not agente or e.agente == agente]
+        return pagina(request, "evidencias.html", dominio=dominio, evidencias=evidencias, agente=agente,
+                      AGENTES=AGENTES, revelar=inst.revelar if inst else str, inst=inst)
+
     # ---------------- portal del cliente
 
     def dominio_portal(token: str) -> str:
@@ -227,6 +406,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         sesion, temas, hechos = temas_cliente(dominio)
         siguiente = next((c for c in temas if c.id not in hechos), None)
         return pagina(request, "portal.html", token=token, sesion=sesion, temas=temas, hechos=hechos,
+                      peticiones=revision_tecnica(dominio)["peticiones"],
                       control=siguiente, preguntas=_preguntas({"preguntas_de_referencia": siguiente.preguntas})
                       if siguiente else [], numero=len([c for c in temas if c.id in hechos]) + 1)
 
@@ -249,8 +429,12 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     def portal_pruebas(request: Request, token: str, aviso: str = ""):
         dominio = dominio_portal(token)
         sesion = almacen.sesion(dominio)
-        con_pruebas = [c for c in catalogo.values() if c.pruebas_aceptadas]
-        return pagina(request, "pruebas.html", token=token, sesion=sesion, controles=con_pruebas, aviso=aviso)
+        pedidos = {p["control_id"]: p["que_falta"] for p in revision_tecnica(dominio)["peticiones"]
+                   if p.get("control_id") in catalogo}
+        con_pruebas = [c for c in catalogo.values() if c.id in pedidos] + [
+            c for c in catalogo.values() if c.pruebas_aceptadas and c.id not in pedidos]
+        return pagina(request, "pruebas.html", token=token, sesion=sesion, controles=con_pruebas, aviso=aviso,
+                      pedidos=pedidos)
 
     @app.post("/c/{token}/pruebas")
     async def subir(token: str, control: str = Form(...), fichero: UploadFile = File(...)):

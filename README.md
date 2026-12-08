@@ -70,7 +70,7 @@ Con una autorización del superadministrador del cliente, verifica la verificaci
 
 ### Web local
 
-`auditoria web` abre en el navegador el panel del consultor (alta, escaneo, revisión de cada control y de las pruebas, firma e informe en PDF) y genera un enlace para que el cliente responda la entrevista por formulario y suba pruebas. Solo escucha en el propio equipo. Detalles: [docs/web.md](docs/web.md).
+`auditoria web` abre en el navegador el panel del consultor (alta, escaneo, ficheros del recolector, auditoría por áreas con sus evidencias, revisión de cada control y de las pruebas, firma e informe en PDF) y genera un enlace para que el cliente responda la entrevista por formulario y suba pruebas. Solo escucha en el propio equipo. Detalles: [docs/web.md](docs/web.md).
 
 ### Instantánea de evidencias (auditoría multiagente)
 
