@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from auditoria.escaneo import correo_dns, exposicion, web
+from auditoria.escaneo import correo_dns, exposicion, publicas, web
 from auditoria.escaneo.contexto import Contexto, ErrorFuente
 from auditoria.escaneo.correo_dns import Resultado, normalizar_dominio
 from auditoria.escaneo.resolutor import ErrorDNS
@@ -14,6 +14,7 @@ COMPROBACIONES: dict[str, Callable[[Contexto, str], Resultado]] = {
     **{k: (lambda ctx, d, f=f: f(ctx.resolutor, d)) for k, f in correo_dns.COMPROBACIONES.items()},
     **web.COMPROBACIONES,
     **exposicion.COMPROBACIONES,
+    **publicas.COMPROBACIONES,
 }
 
 _BAJAR = {Severidad.CRITICA: Severidad.ALTA, Severidad.ALTA: Severidad.MEDIA,

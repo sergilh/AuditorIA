@@ -17,6 +17,8 @@
     parcial: Copias de parte de los datos, manuales o sin prueba.
     no_cumple: Sin copias o desconocido.
   recomendacion: Automatizar copias diarias de todos los datos críticos, incluida la nube, y vigilar los avisos de fallo.
+  esfuerzo: medio
+  coste_orientativo: "5-30 €/mes (software y almacenamiento de copias)"
   referencias:
     cis: ["11.1", "11.2"]
     nist_csf: [PR.DS-11]
@@ -42,6 +44,8 @@
     parcial: Copia fuera de la oficina pero accesible desde la red con las mismas credenciales.
     no_cumple: Todas las copias accesibles desde la red de la empresa.
   recomendacion: Añadir una copia inmutable o desconectada, con credenciales distintas de las del dominio.
+  esfuerzo: medio
+  coste_orientativo: "100-300 € (disco desconectado) o 5-20 €/mes (nube inmutable)"
   referencias:
     cis: ["11.3", "11.4"]
     nist_csf: [PR.DS-11]
@@ -67,6 +71,8 @@
     parcial: Restauración puntual sin documentar, o hace más de 12 meses.
     no_cumple: Nunca se ha probado.
   recomendacion: Programar una prueba de restauración al menos anual y anotar el tiempo que lleva.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (2-4 horas de trabajo al año)"
   referencias:
     cis: ["11.1"]
     nist_csf: [RC.RP-03, PR.DS-11]
@@ -89,6 +95,8 @@
     parcial: Acceso restringido pero sin cifrado, o al revés.
     no_cumple: Sin cifrado ni restricción de acceso.
   recomendacion: Cifrar las copias y limitar el acceso a una o dos personas con MFA.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
   referencias:
     cis: ["11.3"]
     nist_csf: [PR.DS-11, PR.DS-01]

@@ -13,6 +13,8 @@
     parcial: Hay subdominios con nombre de servicio delicado (VPN, administración, pruebas, copias) pendientes de revisar.
     no_cumple: El cliente no reconoce subdominios activos o hay servicios olvidados expuestos.
   recomendacion: Revisar la lista de subdominios con el proveedor de la web y retirar los que no se usen.
+  esfuerzo: medio
+  coste_orientativo: "0 € (revisión del DNS)"
   referencias:
     cis: ["1.1", "12.1"]
     nist_csf: [ID.AM-02]
@@ -31,8 +33,34 @@
     parcial: No aplica.
     no_cumple: Al menos un subdominio apunta a un recurso borrado en un servicio reclamable.
   recomendacion: Borrar del DNS los registros que apuntan a servicios dados de baja y revisarlo cada vez que se retire un servicio.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (borrar registros DNS)"
   referencias:
     cis: ["4.1"]
     nist_csf: [ID.AM-02, PR.PS-01]
     nis2: ["21.2.e"]
     iso27001: [A.8.9]
+
+- id: EXT-03
+  area: exposicion
+  titulo: Sin servicios delicados abiertos a internet
+  descripcion: Las IP del dominio no exponen servicios de administración o bases de datos (escritorio remoto, SMB, bases de datos, VNC…) ni constan vulnerabilidades conocidas según fuentes públicas.
+  severidad_si_falla: alta
+  critico: true
+  metodos: [escaneo, entrevista]
+  comprobacion: servicios
+  preguntas:
+    - ¿Hay algún servicio de la oficina accesible desde internet (escritorio remoto, NAS, cámaras, VPN)?
+  criterios:
+    cumple: Sin servicios delicados ni vulnerabilidades conocidas en las IP del dominio.
+    parcial: Sin servicios delicados, pero constan vulnerabilidades conocidas pendientes de confirmar.
+    no_cumple: Hay servicios delicados expuestos (RDP, SMB, bases de datos, VNC…).
+  recomendacion: Cerrar en el router o cortafuegos los servicios delicados y acceder a ellos solo por VPN con MFA.
+  esfuerzo: medio
+  coste_orientativo: "0–200 € (configuración del cortafuegos)"
+  referencias:
+    cis: ["4.4", "4.5", "12.2", "7.1"]
+    nist_csf: [ID.RA-01, PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1]
+    iso27001: [A.8.20, A.8.8]

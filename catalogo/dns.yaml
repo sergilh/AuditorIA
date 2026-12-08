@@ -11,6 +11,8 @@
     parcial: No aplica.
     no_cumple: Sin MX ni MX nulo.
   recomendacion: Publicar los MX del proveedor de correo o un MX nulo si el dominio no recibe correo.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
   referencias:
     nist_csf: [PR.PS-01]
     iso27001: [A.8.20]
@@ -27,6 +29,8 @@
     parcial: No aplica.
     no_cumple: Sin registro DS.
   recomendacion: Activar DNSSEC en el proveedor DNS y publicar el registro DS en el registrador.
+  esfuerzo: bajo
+  coste_orientativo: "0-20 €/año según registrador"
   referencias:
     nist_csf: [PR.PS-01]
     nis2: ["21.2.h"]
@@ -44,6 +48,29 @@
     parcial: No aplica.
     no_cumple: Sin registro CAA.
   recomendacion: Publicar un registro CAA con las autoridades de certificación que usa la empresa.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
   referencias:
     nist_csf: [PR.PS-01]
     iso27001: [A.8.24]
+
+- id: DNS-04
+  area: dns
+  titulo: Dominio con renovación asegurada
+  descripcion: El dominio no está a punto de caducar y su renovación es automática, con un contacto de la empresa que recibe los avisos del registrador.
+  severidad_si_falla: alta
+  metodos: [escaneo, entrevista]
+  comprobacion: caducidad
+  preguntas:
+    - ¿El dominio se renueva automáticamente? ¿Quién recibe los avisos del registrador?
+  criterios:
+    cumple: Caduca en más de 60 días y la renovación es automática.
+    parcial: Caduca en menos de 60 días o no consta la renovación automática.
+    no_cumple: Caduca en menos de 15 días o ya ha caducado.
+  recomendacion: Activar la renovación automática, renovar varios años y poner como contacto un buzón de la empresa, no de una persona.
+  esfuerzo: bajo
+  coste_orientativo: "10–30 €/año (renovación)"
+  referencias:
+    nist_csf: [ID.AM-02, GV.SC-07]
+    nis2: ["21.2.c"]
+    iso27001: [A.5.9]

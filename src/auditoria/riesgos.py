@@ -12,6 +12,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo, Severidad
+from auditoria.perfil import Perfil
 
 RUTA_ESCENARIOS = Path(__file__).resolve().parents[2] / "riesgos" / "escenarios.yaml"
 
@@ -30,6 +31,7 @@ class Escenario(BaseModel):
     impacto: int = Field(ge=1, le=5)
     dimensiones: list[str]
     controles: list[str]
+    ajustes: dict[str, dict[str, int]] = Field(default_factory=dict)  # factor de perfil -> {impacto, probabilidad}
 
 
 def cargar_escenarios(catalogo: dict[str, Control], ruta: Path = RUTA_ESCENARIOS) -> list[Escenario]:
@@ -60,6 +62,7 @@ class Riesgo:
     justificacion: str
     controles_debiles: list[str] = field(default_factory=list)
     sin_evaluar: list[str] = field(default_factory=list)
+    base: int = 0  # probabilidad sin salvaguardas, ya ajustada por el perfil
 
     @property
     def nivel(self) -> int:
@@ -76,10 +79,20 @@ def _mitigacion(h: Hallazgo) -> float:
     return _MITIGACION[h.estado]
 
 
+def _limitar(valor: int) -> int:
+    return max(1, min(5, valor))
+
+
 def evaluar_riesgos(escenarios: list[Escenario], catalogo: dict[str, Control],
-                    hallazgos: dict[str, Hallazgo]) -> list[Riesgo]:
+                    hallazgos: dict[str, Hallazgo], perfil: Perfil | None = None) -> list[Riesgo]:
     riesgos = []
     for e in escenarios:
+        base, impacto, motivos = e.probabilidad_base, e.impacto, []
+        for factor, cambio in e.ajustes.items():
+            if perfil and perfil.tiene(factor):
+                base = _limitar(base + cambio.get("probabilidad", 0))
+                impacto = _limitar(impacto + cambio.get("impacto", 0))
+                motivos.append(factor.replace("_", " "))
         peso_total = cubierto = 0.0
         debiles, sin_evaluar = [], []
         for cid in e.controles:
@@ -96,13 +109,15 @@ def evaluar_riesgos(escenarios: list[Escenario], catalogo: dict[str, Control],
                 sin_evaluar.append(cid)
         cobertura = cubierto / peso_total if peso_total else 1.0
         # Con cobertura total la probabilidad baja a 1; sin cobertura se queda en la base.
-        probabilidad = max(1, round(e.probabilidad_base - (e.probabilidad_base - 1) * cobertura))
+        probabilidad = max(1, round(base - (base - 1) * cobertura))
         partes = [f"Salvaguardas eficaces al {cobertura:.0%}."]
+        if motivos:
+            partes.append("Ajustado por el perfil: " + ", ".join(motivos) + ".")
         if debiles:
             partes.append("Débiles: " + ", ".join(debiles) + ".")
         if sin_evaluar:
             partes.append("Sin evaluar (se consideran no mitigadas): " + ", ".join(sin_evaluar) + ".")
-        riesgos.append(Riesgo(e, probabilidad, e.impacto, cobertura, " ".join(partes), debiles, sin_evaluar))
+        riesgos.append(Riesgo(e, probabilidad, impacto, cobertura, " ".join(partes), debiles, sin_evaluar, base))
     return sorted(riesgos, key=lambda r: (-r.nivel, r.escenario.id))
 
 
@@ -114,23 +129,42 @@ class Accion:
     responsable: str  # empresa | proveedor_it | consultor
     motivo: str
     riesgos: list[str] = field(default_factory=list)
+    esfuerzo: str = "medio"
+    coste: str = ""
+    reduccion: float = 0.0  # puntos de riesgo (P×I) que se eliminarían al cerrar el control
 
 
-_ORDEN_SEVERIDAD = {Severidad.CRITICA: 0, Severidad.ALTA: 1, Severidad.MEDIA: 2, Severidad.BAJA: 3}
 _AREAS_TECNICAS = {"correo", "dns", "web", "exposicion", "parches"}
+
+
+_ORDEN_ESFUERZO = {"bajo": 0, "medio": 1, "alto": 2}
+
+
+def _reduccion(cid: str, catalogo: dict[str, Control], relacionados: list[Riesgo], hallazgo: Hallazgo | None) -> float:
+    """Cuánto bajaría el riesgo total (suma de P×I) si este control pasara a cumplir."""
+    total = 0.0
+    for r in relacionados:
+        pesos = {c: (2.0 if catalogo[c].critico else 1.0) for c in r.escenario.controles}
+        cuota = pesos[cid] / sum(pesos.values())
+        mitigado = _mitigacion(hallazgo) if hallazgo else 0.0
+        # La probabilidad baja en proporción a la cuota del control en el escenario (misma fórmula que evaluar_riesgos).
+        total += r.impacto * (r.base - 1) * cuota * (1 - mitigado)
+    return round(total, 2)
 
 
 def _plazo(control: Control, h: Hallazgo, en_riesgo_alto: bool) -> int:
     if h.severidad == Severidad.CRITICA or control.critico:
         return 30
     if h.severidad == Severidad.ALTA:
-        return 30 if en_riesgo_alto and h.estado == Estado.NO_CUMPLE else 90
+        rapido = control.esfuerzo == "bajo"
+        return 30 if (en_riesgo_alto and h.estado == Estado.NO_CUMPLE) or rapido else 90
     if h.severidad == Severidad.MEDIA:
-        return 90
+        return 30 if control.esfuerzo == "bajo" and en_riesgo_alto else 90
     return 180
 
 
 def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo], riesgos: list[Riesgo]) -> list[Accion]:
+    """Medidas en tres plazos; dentro de cada plazo, primero las que más riesgo quitan con menos esfuerzo."""
     riesgos_por_control: dict[str, list[Riesgo]] = {}
     for r in riesgos:
         for cid in r.escenario.controles:
@@ -141,22 +175,20 @@ def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo],
         relacionados = riesgos_por_control.get(cid, [])
         en_riesgo_alto = any(r.nivel >= 10 for r in relacionados)
         ids_riesgo = [r.escenario.id for r in relacionados]
+        comun = {"riesgos": ids_riesgo, "reduccion": _reduccion(cid, catalogo, relacionados, h)}
         if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL):
             acciones.append(Accion(
-                control_id=cid,
-                descripcion=control.recomendacion,
-                plazo_dias=_plazo(control, h, en_riesgo_alto),
-                responsable="proveedor_it" if control.area in _AREAS_TECNICAS else "empresa",
-                motivo=h.resumen,
-                riesgos=ids_riesgo,
-            ))
+                control_id=cid, descripcion=control.recomendacion, plazo_dias=_plazo(control, h, en_riesgo_alto),
+                responsable="proveedor_it" if control.area in _AREAS_TECNICAS else "empresa", motivo=h.resumen,
+                esfuerzo=control.esfuerzo, coste=control.coste_orientativo, **comun))
         elif h.estado == Estado.CUMPLE and h.respaldo == Respaldo.DECLARADO and control.pruebas_aceptadas:
             if control.critico:
                 acciones.append(Accion(cid, "Aportar prueba: " + "; ".join(control.pruebas_aceptadas), 30,
-                                       "consultor", "Declarado por el cliente, pendiente de verificar.", ids_riesgo))
+                                       "consultor", "Declarado por el cliente, pendiente de verificar.",
+                                       esfuerzo="bajo", coste="0 €", **comun))
         elif h.estado == Estado.NO_EVALUADO and (control.critico or en_riesgo_alto):
             acciones.append(Accion(cid, f"Evaluar «{control.titulo}» con el cliente o con una prueba.",
                                    30 if control.critico else 90, "consultor",
-                                   "No se pudo evaluar en este diagnóstico.", ids_riesgo))
-    return sorted(acciones, key=lambda a: (a.plazo_dias, _ORDEN_SEVERIDAD[hallazgos[a.control_id].severidad],
+                                   "No se pudo evaluar en este diagnóstico.", esfuerzo="bajo", coste="0 €", **comun))
+    return sorted(acciones, key=lambda a: (a.plazo_dias, -a.reduccion / (1 + _ORDEN_ESFUERZO[a.esfuerzo]),
                                            a.control_id))

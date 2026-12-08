@@ -15,6 +15,8 @@
     parcial: Se conocen, pero no hay lista ni revisión.
     no_cumple: No se sabe qué proveedores tienen acceso.
   recomendacion: Hacer una lista de proveedores con acceso a sistemas o datos, indicando qué acceso tienen, y revisarla una vez al año o al cambiar de proveedor.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (una hoja de cálculo)"
   referencias:
     cis: ["15.1"]
     nist_csf: [GV.SC-04]
@@ -38,6 +40,8 @@
     parcial: Contrato con algunos proveedores o sin cláusulas de seguridad.
     no_cumple: Sin contratos.
   recomendacion: Firmar el contrato de encargado del tratamiento (artículo 28 del RGPD; la AEPD publica un modelo) con cada proveedor que trate datos personales e incluir la obligación de avisar de incidentes.
+  esfuerzo: medio
+  coste_orientativo: "0 € con el modelo de la AEPD; asesoría legal opcional"
   referencias:
     nist_csf: [GV.SC-05]
     nis2: ["21.2.d"]

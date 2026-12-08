@@ -11,6 +11,8 @@
     parcial: HTTPS disponible pero HTTP no redirige.
     no_cumple: La web solo responde por HTTP.
   recomendacion: Servir la web solo por HTTPS y redirigir todo el tráfico HTTP.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (certificado gratuito Let's Encrypt)"
   referencias:
     nist_csf: [PR.DS-02]
     nis2: ["21.2.h"]
@@ -30,6 +32,8 @@
     parcial: Certificado válido que caduca en menos de 15 días.
     no_cumple: Certificado caducado, autofirmado o de otro dominio.
   recomendacion: Usar un certificado de una autoridad reconocida con renovación automática.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (renovación automática)"
   referencias:
     nist_csf: [PR.DS-02]
     nis2: ["21.2.h"]
@@ -48,8 +52,32 @@
     parcial: HSTS presente o al menos dos cabeceras básicas.
     no_cumple: Ninguna o solo una cabecera básica.
   recomendacion: Pedir al proveedor de la web que añada las cabeceras de seguridad y oculte las versiones del servidor.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración del servidor web)"
   referencias:
     nist_csf: [PR.PS-01]
     nis2: ["21.2.e"]
     ens: [mp.s.2]
     iso27001: [A.8.9]
+
+- id: WEB-04
+  area: web
+  titulo: Software de la web con soporte y sin versiones a la vista
+  descripcion: La web no anuncia las versiones de su servidor o lenguaje, y ninguna de las que se ven está fuera de soporte de seguridad.
+  severidad_si_falla: media
+  metodos: [escaneo, entrevista]
+  comprobacion: versiones
+  preguntas:
+    - ¿Quién mantiene la web y cada cuánto actualiza el servidor, el gestor de contenidos y sus complementos?
+  criterios:
+    cumple: No se revelan versiones y el mantenimiento está asignado.
+    parcial: Se revelan versiones, aunque sean actuales.
+    no_cumple: Se ve software sin soporte de seguridad (por ejemplo PHP anterior a 8.2).
+  recomendacion: Actualizar el software sin soporte y pedir al proveedor de la web que oculte las versiones en las cabeceras.
+  esfuerzo: medio
+  coste_orientativo: "0–300 € (hora del proveedor web)"
+  referencias:
+    cis: ["2.2", "7.3", "16.1"]
+    nist_csf: [ID.RA-01, PR.PS-02]
+    nis2: ["21.2.e"]
+    iso27001: [A.8.8, A.8.9]

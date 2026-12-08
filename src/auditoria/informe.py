@@ -11,7 +11,8 @@ from datetime import date
 from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
-from auditoria.modelos import Control, Estado, Hallazgo, Respaldo, Severidad
+from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+from auditoria.perfil import Perfil
 from auditoria.riesgos import Accion, Riesgo
 
 
@@ -30,8 +31,8 @@ NIS2_LETRAS = {
 FUNCIONES_CSF = {"GV": "Gobernar", "ID": "Identificar", "PR": "Proteger", "DE": "Detectar", "RS": "Responder",
                  "RC": "Recuperar"}
 
-_PESO = {Severidad.CRITICA: 4, Severidad.ALTA: 3, Severidad.MEDIA: 2, Severidad.BAJA: 1}
-_PUNTOS = {Estado.CUMPLE: 1.0, Estado.PARCIAL: 0.5, Estado.NO_CUMPLE: 0.0}
+PESO_CRITICO = 3
+_PUNTOS = {Estado.CUMPLE: 2, Estado.PARCIAL: 1, Estado.NO_CUMPLE: 0}
 _TEXTO_ESTADO = {Estado.CUMPLE: "Cumple", Estado.PARCIAL: "Parcial", Estado.NO_CUMPLE: "No cumple",
                  Estado.NO_APLICA: "No aplica", Estado.NO_EVALUADO: "Sin evaluar"}
 _ICONO = {Estado.CUMPLE: "🟢", Estado.PARCIAL: "🟡", Estado.NO_CUMPLE: "🔴", Estado.NO_APLICA: "⚪",
@@ -48,7 +49,8 @@ def combinar_hallazgos(catalogo: dict[str, Control], *fuentes: list[Hallazgo]) -
             if h.control_id not in catalogo:
                 raise ValueError(f"Hallazgo de un control que no está en el catálogo: {h.control_id}")
             previo = combinados.get(h.control_id)
-            if previo and previo.respaldo == Respaldo.VERIFICADO and h.respaldo != Respaldo.VERIFICADO:
+            if (previo and previo.estado != Estado.NO_EVALUADO and previo.respaldo == Respaldo.VERIFICADO
+                    and h.respaldo != Respaldo.VERIFICADO):
                 continue
             if previo and previo.estado != Estado.NO_EVALUADO and h.estado == Estado.NO_EVALUADO:
                 continue
@@ -57,8 +59,12 @@ def combinar_hallazgos(catalogo: dict[str, Control], *fuentes: list[Hallazgo]) -
 
 
 def puntuacion(controles: list[Control], hallazgos: dict[str, Hallazgo]) -> tuple[int | None, int, int]:
-    """Puntuación 0-100 ponderada por severidad, controles evaluados y controles aplicables."""
-    total = logrado = 0.0
+    """Porcentaje de 0 a 100, controles evaluados y controles aplicables.
+
+    Como en el diseño: cada control vale 0 (no cumple), 1 (parcial) o 2 (cumple) y los críticos pesan el triple.
+    Los no evaluados y los que no aplican no cuentan.
+    """
+    total = logrado = 0
     evaluados = aplicables = 0
     for c in controles:
         h = hallazgos.get(c.id)
@@ -69,22 +75,20 @@ def puntuacion(controles: list[Control], hallazgos: dict[str, Hallazgo]) -> tupl
         if estado == Estado.NO_EVALUADO:
             continue
         evaluados += 1
-        peso = _PESO[c.severidad_si_falla]
-        total += peso
-        logrado += peso * _PUNTOS[estado]
+        peso = PESO_CRITICO if c.critico else 1
+        total += 2 * peso
+        logrado += _PUNTOS[estado] * peso
     return (round(100 * logrado / total) if total else None), evaluados, aplicables
 
 
-def _nota(p: int | None) -> str:
+def semaforo(p: int | None) -> str:
     if p is None:
-        return "sin datos"
+        return "⚪ sin datos"
     if p >= 80:
-        return "buena"
-    if p >= 60:
-        return "mejorable"
-    if p >= 40:
-        return "deficiente"
-    return "muy deficiente"
+        return "🟢 bien"
+    if p >= 50:
+        return "🟡 mejorable"
+    return "🔴 deficiente"
 
 
 def _celda(texto: str) -> str:
@@ -100,6 +104,7 @@ class DatosInforme:
     riesgos: list[Riesgo]
     acciones: list[Accion]
     fecha: date | None = None
+    perfil: Perfil | None = None
 
 
 def generar_informe(d: DatosInforme) -> str:
@@ -107,7 +112,7 @@ def generar_informe(d: DatosInforme) -> str:
     controles = sorted(d.catalogo.values(), key=lambda c: (ORDEN_AREAS.index(c.area) if c.area in ORDEN_AREAS
                                                            else len(ORDEN_AREAS), c.id))
     estado = {c.id: (d.hallazgos[c.id].estado if c.id in d.hallazgos else Estado.NO_EVALUADO) for c in controles}
-    p, evaluados, aplicables = puntuacion(controles, d.hallazgos)
+    _, evaluados, aplicables = puntuacion(controles, d.hallazgos)
     s: list[str] = []
     w = s.append
 
@@ -116,6 +121,18 @@ def generar_informe(d: DatosInforme) -> str:
     w(f"**Fecha:** {fecha}  ")
     if d.dominio:
         w(f"**Dominio analizado:** {d.dominio}  ")
+    if d.perfil:
+        p = d.perfil
+        if p.sector or p.empleados:
+            w(f"**Perfil:** {p.sector or 'sector sin indicar'}"
+              f"{f', {p.empleados} personas' if p.empleados else ''}"
+              f"{f'; herramientas: {p.herramientas}' if p.herramientas else ''}  ")
+        a = p.autorizacion
+        if a.firmada:
+            w(f"**Autorización:** firmada por {a.firmante}{f' ({a.cargo})' if a.cargo else ''} el {a.fecha}. "
+              f"Alcance: {a.alcance}  ")
+        else:
+            w("**Autorización:** no consta autorización firmada; solo consultas públicas y entrevista.  ")
     w(f"**Versión de AuditorIA:** {__version__}  ")
     w("**Estado:** BORRADOR pendiente de revisión y firma por un consultor.")
     w("")
@@ -124,11 +141,23 @@ def generar_informe(d: DatosInforme) -> str:
     w("## 1. Resumen ejecutivo")
     w("")
     cuenta = {e: sum(1 for x in estado.values() if x == e) for e in Estado}
-    w(f"Nivel general de protección: **{f'{p}/100' if p is not None else '—'} ({_nota(p)})**, "
-      f"calculado sobre {evaluados} de {aplicables} controles aplicables "
-      f"({cuenta[Estado.CUMPLE]} cumplen, {cuenta[Estado.PARCIAL]} parcialmente, "
-      f"{cuenta[Estado.NO_CUMPLE]} no cumplen, {cuenta[Estado.NO_EVALUADO]} sin evaluar).")
+    w(f"Se han evaluado {evaluados} de {aplicables} controles aplicables: {cuenta[Estado.CUMPLE]} cumplen, "
+      f"{cuenta[Estado.PARCIAL]} parcialmente y {cuenta[Estado.NO_CUMPLE]} no cumplen. No se da una nota única, "
+      "porque una media esconde los fallos graves; la situación se muestra por función de NIST CSF 2.0.")
     w("")
+    w("| Función | Situación | Controles evaluados |")
+    w("|---|---|---|")
+    for clave, nombre in FUNCIONES_CSF.items():
+        de_funcion = [c for c in controles if any(x.startswith(clave + ".") for x in c.referencias.nist_csf)]
+        pf, ev, ap = puntuacion(de_funcion, d.hallazgos)
+        w(f"| {nombre} ({clave}) | {semaforo(pf)} | {ev} de {ap} |")
+    w("")
+    criticos = [c for c in controles if c.critico and estado[c.id] in (Estado.NO_CUMPLE, Estado.PARCIAL,
+                                                                        Estado.NO_EVALUADO)]
+    if criticos:
+        w(f"**Controles críticos sin cumplir del todo ({len(criticos)}):** "
+          + "; ".join(f"{c.titulo} ({_TEXTO_ESTADO[estado[c.id]].lower()})" for c in criticos) + ".")
+        w("")
     if aplicables and evaluados < aplicables:
         w(f"> Quedan {aplicables - evaluados} controles sin evaluar. En el análisis de riesgos cuentan como "
           "no protegidos hasta que se comprueben.")
@@ -151,7 +180,7 @@ def generar_informe(d: DatosInforme) -> str:
     # 2. Estado por área
     w("## 2. Estado por área")
     w("")
-    w("| Área | Nivel | Cumple | Parcial | No cumple | Sin evaluar | Verificados |")
+    w("| Área | Situación | Cumple | Parcial | No cumple | Sin evaluar | Verificados |")
     w("|---|---|---|---|---|---|---|")
     for area in [a for a in ORDEN_AREAS if any(c.area == a for c in controles)] + \
             sorted({c.area for c in controles} - set(ORDEN_AREAS)):
@@ -160,7 +189,7 @@ def generar_informe(d: DatosInforme) -> str:
         n = {e: sum(1 for c in del_area if estado[c.id] == e) for e in Estado}
         verif = sum(1 for c in del_area if c.id in d.hallazgos and d.hallazgos[c.id].respaldo == Respaldo.VERIFICADO
                     and estado[c.id] != Estado.NO_EVALUADO)
-        w(f"| {NOMBRE_AREA.get(area, area)} | {f'{pa}/100' if pa is not None else '—'} | {n[Estado.CUMPLE]} | "
+        w(f"| {NOMBRE_AREA.get(area, area)} | {semaforo(pa)}{f' ({pa} %)' if pa is not None else ''} | {n[Estado.CUMPLE]} | "
           f"{n[Estado.PARCIAL]} | {n[Estado.NO_CUMPLE]} | {n[Estado.NO_EVALUADO]} | {verif} |")
     w("")
     w("*Verificados*: comprobados técnicamente o con una prueba. El resto se basa en lo que declaró la empresa.")
@@ -182,6 +211,9 @@ def generar_informe(d: DatosInforme) -> str:
     # 4. Plan de acción
     w("## 4. Plan de acción")
     w("")
+    w("Dentro de cada plazo, primero las medidas que más riesgo quitan con menos esfuerzo. Los costes son "
+      "orientativos para una pyme de unas 10 personas y no incluyen el tiempo del proveedor informático.")
+    w("")
     if not d.acciones:
         w("No hay acciones pendientes con los datos disponibles.")
         w("")
@@ -191,11 +223,11 @@ def generar_informe(d: DatosInforme) -> str:
             continue
         w(f"### En {plazo} días")
         w("")
-        w("| Control | Acción | Responsable | Motivo | Reduce |")
-        w("|---|---|---|---|---|")
+        w("| Control | Acción | Responsable | Esfuerzo | Coste orientativo | Motivo | Reduce |")
+        w("|---|---|---|---|---|---|---|")
         for a in del_plazo:
-            w(f"| {a.control_id} | {_celda(a.descripcion)} | {_RESPONSABLE[a.responsable]} | {_celda(a.motivo)} | "
-              f"{', '.join(a.riesgos) or '—'} |")
+            w(f"| {a.control_id} | {_celda(a.descripcion)} | {_RESPONSABLE[a.responsable]} | {a.esfuerzo} | "
+              f"{_celda(a.coste or '—')} | {_celda(a.motivo)} | {', '.join(a.riesgos) or '—'} |")
         w("")
 
     # 5. Cumplimiento
@@ -206,6 +238,10 @@ def generar_informe(d: DatosInforme) -> str:
     w("")
     w("### NIS2, artículo 21.2")
     w("")
+    if d.perfil and d.perfil.tiene("proveedor_nis2"):
+        w("> La empresa da servicio a organizaciones que pueden exigirle estas medidas por contrato como proveedor "
+          "(art. 21.2.d de NIS2) o el ENS si trabaja con la Administración.")
+        w("")
     w("| Letra | Medida | Controles | Situación |")
     w("|---|---|---|---|")
     for letra, texto in NIS2_LETRAS.items():

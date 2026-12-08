@@ -86,3 +86,60 @@ class FuenteCrtSh:
             nombres.extend(str(entrada.get("name_value", "")).splitlines())
             nombres.append(str(entrada.get("common_name", "")))
         return [n for n in nombres if n]
+
+
+class FuenteRDAP:
+    """Caducidad del dominio por RDAP (sucesor de WHOIS), usando el directorio de servidores de la IANA."""
+
+    DIRECTORIO = "https://data.iana.org/rdap/dns.json"
+
+    def __init__(self, tiempo_limite: float = 20.0):
+        self.tiempo_limite = tiempo_limite
+        self._servidores: dict[str, str] | None = None
+
+    def _json(self, url: str) -> dict:
+        peticion = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Accept": "application/rdap+json"})
+        try:
+            with urllib.request.urlopen(peticion, timeout=self.tiempo_limite) as resp:  # noqa: S310
+                return json.loads(resp.read().decode("utf-8"))
+        except (OSError, urllib.error.URLError, json.JSONDecodeError) as exc:
+            raise ErrorFuente(f"RDAP no respondió ({url}): {exc}") from exc
+
+    def caducidad(self, dominio: str):
+        if self._servidores is None:
+            self._servidores = {}
+            for tlds, urls in self._json(self.DIRECTORIO).get("services", []):
+                for tld in tlds:
+                    self._servidores[tld.lower()] = next((u for u in urls if u.startswith("https://")), urls[0])
+        base = self._servidores.get(dominio.rsplit(".", 1)[-1])
+        if not base:
+            return None  # el registro (por ejemplo .es) no ofrece RDAP
+        datos = self._json(base.rstrip("/") + "/domain/" + urllib.parse.quote(dominio))
+        for evento in datos.get("events", []):
+            if evento.get("eventAction") == "expiration":
+                return datetime.fromisoformat(evento["eventDate"].replace("Z", "+00:00"))
+        return None
+
+
+class FuenteInternetDB:
+    """Shodan InternetDB: puertos y CVE ya observados por Shodan en una IP. Gratuito, sin clave y pasivo.
+
+    Su uso gratuito es solo no comercial; para vender el servicio hay que usar la API de pago de Shodan.
+    """
+
+    URL = "https://internetdb.shodan.io/{ip}"
+
+    def __init__(self, tiempo_limite: float = 15.0):
+        self.tiempo_limite = tiempo_limite
+
+    def host(self, ip: str) -> dict | None:
+        peticion = urllib.request.Request(self.URL.format(ip=urllib.parse.quote(ip)), headers={"User-Agent": AGENTE})
+        try:
+            with urllib.request.urlopen(peticion, timeout=self.tiempo_limite) as resp:  # noqa: S310
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise ErrorFuente(f"InternetDB respondió {exc.code}") from exc
+        except (OSError, urllib.error.URLError, json.JSONDecodeError) as exc:
+            raise ErrorFuente(f"InternetDB no respondió: {exc}") from exc

@@ -30,7 +30,8 @@ def test_diagnosticar_sin_ia(monkeypatch, tmp_path, capsys):
                         severidad=Severidad.ALTA, resumen="Sin DMARC", evidencia={"dominio": "pyme.es"})
     monkeypatch.setattr(cli, "escanear_dominio", lambda dominio, ctx, catalogo: [hallazgo])
     monkeypatch.setattr(cli, "ResolutorDNS", lambda: None)
-    respuestas = iter(["no", "nadie", "3", "salir"])
+    alta = ["Talleres", "8", "Microsoft 365", "n", "s", "n", "s", "n", "n"]  # sector… 5 factores, sin autorización
+    respuestas = iter(alta + ["no", "nadie", "3", "salir"])
     monkeypatch.setattr("builtins.input", lambda _: next(respuestas))
     assert cli.main(["diagnosticar", "https://www.Pyme.es/", "--empresa", "Pyme Z", "--sin-ia", "--areas", "mfa",
                      "--carpeta", str(tmp_path), "--sin-web", "--sin-subdominios"]) == 0
@@ -40,7 +41,10 @@ def test_diagnosticar_sin_ia(monkeypatch, tmp_path, capsys):
     assert "Pyme Z" in pagina and "Sin DMARC" in pagina
     md = (tmp_path / "pyme.es.md").read_text(encoding="utf-8")
     assert "🔴 MFA-01" in md  # respondió 3 = no cumple
-    assert "3/3 Informe" in capsys.readouterr().out
+    salida = capsys.readouterr().out
+    assert "3/3 Informe" in salida and "Alta del cliente" in salida
+    assert "no consta autorización firmada" in md and "Talleres, 8 personas" in md
+    assert "Ajustado por el perfil: venta online" in md
 
 
 def test_informe_crea_md_y_html(catalogo, tmp_path):

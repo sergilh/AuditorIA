@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -72,6 +73,8 @@ class Control(BaseModel):
     pruebas_aceptadas: list[str] = Field(default_factory=list)
     criterios: Criterios
     recomendacion: str
+    esfuerzo: Literal["bajo", "medio", "alto"] = "medio"
+    coste_orientativo: str = "A valorar"
     referencias: Referencias
 
 

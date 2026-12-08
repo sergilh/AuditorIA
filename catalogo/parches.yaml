@@ -15,6 +15,8 @@
     parcial: Automáticas sin verificación, o manuales pero regulares.
     no_cumple: Sin actualizar o sin control.
   recomendacion: Activar las actualizaciones automáticas y revisar cada mes qué equipos se han quedado atrás.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
   referencias:
     cis: ["7.1", "7.3"]
     nist_csf: [PR.PS-02, ID.RA-01]
@@ -35,6 +37,8 @@
     parcial: Solo algunas aplicaciones se actualizan automáticamente.
     no_cumple: Sin actualizar o desconocido.
   recomendacion: Activar la actualización automática de las aplicaciones y retirar las que ya no se usan.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración; tiempo del proveedor)"
   referencias:
     cis: ["7.4", "2.2"]
     nist_csf: [PR.PS-02]
@@ -56,6 +60,8 @@
     parcial: Equipos sin soporte aislados y con plan de sustitución.
     no_cumple: Equipos sin soporte en uso normal.
   recomendacion: Sustituir o aislar los equipos sin soporte y contratar actualizaciones extendidas mientras tanto.
+  esfuerzo: alto
+  coste_orientativo: "150-1.000 € por equipo a renovar"
   referencias:
     cis: ["2.2"]
     nist_csf: [ID.AM-08, PR.PS-02]
@@ -77,6 +83,8 @@
     parcial: Actualizado hace más de 6 meses.
     no_cumple: Nunca actualizado o desconocido.
   recomendacion: Activar las actualizaciones automáticas de firmware o encargar al proveedor una revisión semestral.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (tiempo del proveedor)"
   referencias:
     cis: ["12.1"]
     nist_csf: [PR.PS-02]

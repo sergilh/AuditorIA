@@ -16,6 +16,8 @@
     parcial: Formación hace más de un año o solo para parte del personal.
     no_cumple: Nunca se ha hecho.
   recomendacion: Organizar una formación anual breve (por ejemplo, los recursos gratuitos de INCIBE) y una charla de bienvenida para nuevas incorporaciones. NIS2 exige además formación a la dirección.
+  esfuerzo: medio
+  coste_orientativo: "0 € con materiales de INCIBE; 10-30 €/usuario/año con plataforma de simulación"
   referencias:
     cis: ["14.1", "14.2", "14.3"]
     nist_csf: [PR.AT-01]
@@ -37,6 +39,8 @@
     parcial: Se avisa a alguien, pero de manera informal y no todos lo saben.
     no_cumple: No hay nadie definido.
   recomendacion: Definir a quién se avisa (persona, teléfono y correo), comunicarlo a todo el personal y recordar que avisar pronto no tiene castigo.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (comunicado interno)"
   referencias:
     cis: ["14.6", "17.3"]
     nist_csf: [PR.AT-01, RS.MA-01]

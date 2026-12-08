@@ -11,6 +11,8 @@
     parcial: Registro SPF sin mecanismo "all" final o con ?all.
     no_cumple: Sin SPF, varios registros SPF, más de 10 consultas DNS o +all.
   recomendacion: Publicar un único registro SPF con los servicios que envían correo y terminarlo en -all (o ~all mientras se despliega DMARC).
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración DNS)"
   referencias:
     cis: ["9.5 (IG2)"]
     nist_csf: [PR.DS-02]
@@ -30,6 +32,8 @@
     parcial: Registro DMARC válido con p=none (solo monitorización).
     no_cumple: Sin registro DMARC o registro inválido.
   recomendacion: Publicar DMARC con rua= para recibir informes, revisar los envíos legítimos y subir la política a quarantine y después a reject.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración DNS y revisión de informes)"
   referencias:
     cis: ["9.5 (IG2)"]
     nist_csf: [PR.DS-02]
@@ -53,6 +57,8 @@
     no_cumple: Las cabeceras aportadas muestran que el correo saliente no se firma.
     # Si el escaneo no encuentra ningún selector conocido, el control queda "no evaluado" y se pide prueba.
   recomendacion: Activar la firma DKIM en el proveedor de correo (Microsoft 365, Google Workspace u otro) y publicar la clave.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (incluido en el proveedor de correo)"
   referencias:
     cis: ["9.5 (IG2)"]
     nist_csf: [PR.DS-02]
@@ -72,6 +78,8 @@
     parcial: Solo uno de los dos publicado.
     no_cumple: Ninguno publicado.
   recomendacion: Publicar MTA-STS en modo testing, revisar los informes TLS-RPT y pasar a enforce.
+  esfuerzo: medio
+  coste_orientativo: "0-100 € (alojar la política MTA-STS)"
   referencias:
     nist_csf: [PR.DS-02]
     nis2: ["21.2.h", "21.2.j"]
@@ -95,6 +103,8 @@
     parcial: Filtro activo pero sin procedimiento de reporte, o solo el filtro básico.
     no_cumple: Sin filtro o desconocido.
   recomendacion: Activar las protecciones avanzadas del proveedor de correo y un botón o buzón para reportar phishing.
+  esfuerzo: bajo
+  coste_orientativo: "0 € con Microsoft 365/Google; 1-3 €/usuario/mes con filtro externo"
   referencias:
     cis: ["9.2", "10.1"]
     nist_csf: [DE.CM-09]
@@ -115,6 +125,8 @@
     parcial: Permitido pero vigilado con alertas.
     no_cumple: Permitido sin control.
   recomendacion: Bloquear el reenvío automático externo en el proveedor de correo y revisar las reglas existentes.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
   referencias:
     nist_csf: [PR.AA-05]
     nis2: ["21.2.i"]

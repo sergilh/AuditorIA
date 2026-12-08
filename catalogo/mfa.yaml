@@ -16,6 +16,8 @@
     parcial: MFA en parte de los usuarios, o MFA en todos solo declarado.
     no_cumple: Sin MFA.
   recomendacion: Activar MFA obligatorio para todos los usuarios, preferiblemente con aplicación autenticadora o llaves de acceso, y desactivar la autenticación heredada.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (incluido en Microsoft 365/Google)"
   referencias:
     cis: ["6.3"]
     nist_csf: [PR.AA-03]
@@ -41,6 +43,8 @@
     parcial: Algunas cuentas de administrador sin MFA, o solo declarado.
     no_cumple: Las cuentas de administrador no usan MFA.
   recomendacion: Exigir MFA resistente al phishing en todas las cuentas de administrador y separarlas de las cuentas de uso diario.
+  esfuerzo: bajo
+  coste_orientativo: "0 €; llaves FIDO2 opcionales 25-50 € cada una"
   referencias:
     cis: ["6.5", "5.4"]
     nist_csf: [PR.AA-03, PR.AA-05]
@@ -63,6 +67,8 @@
     parcial: Parte de los accesos remotos con MFA.
     no_cumple: Acceso remoto sin MFA.
   recomendacion: Activar MFA en la VPN y en las herramientas de soporte remoto, y no exponer escritorio remoto (RDP) a internet.
+  esfuerzo: medio
+  coste_orientativo: "0-5 €/usuario/mes según VPN o herramienta remota"
   referencias:
     cis: ["6.4"]
     nist_csf: [PR.AA-03]
@@ -84,6 +90,8 @@
     parcial: Algunas aplicaciones críticas sin MFA.
     no_cumple: Ninguna aplicación crítica con MFA.
   recomendacion: Activar MFA en todas las aplicaciones que lo permitan, empezando por banca y administración de la web.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (activar en cada servicio)"
   referencias:
     cis: ["6.3"]
     nist_csf: [PR.AA-03]

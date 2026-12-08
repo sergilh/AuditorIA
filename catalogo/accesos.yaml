@@ -16,6 +16,8 @@
     parcial: Se desactivan las cuentas, pero con retraso o sin cambiar claves compartidas.
     no_cumple: Quedan cuentas activas de personas que ya no están.
   recomendacion: Usar una lista de comprobación de bajas (cuentas, equipos, claves compartidas, accesos de proveedores) y aplicarla el mismo día de la salida.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (lista de comprobación)"
   referencias:
     cis: ["6.2"]
     nist_csf: [PR.AA-01, PR.AA-05]
@@ -38,6 +40,8 @@
     parcial: Revisión ocasional, con alguna cuenta inactiva.
     no_cumple: Nunca se revisa.
   recomendacion: Revisar cada seis o doce meses las cuentas del correo, la nube y las aplicaciones, y desactivar las que lleven más de 45 días sin uso.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (revisión semestral)"
   referencias:
     cis: ["5.1", "5.3"]
     nist_csf: [PR.AA-01]
@@ -60,6 +64,8 @@
     parcial: Hay alguna restricción, pero datos sensibles accesibles a quien no los necesita.
     no_cumple: Todo el mundo accede a todo.
   recomendacion: Organizar las carpetas por departamento y restringir las de información sensible (nóminas, clientes, contabilidad) a quien la necesita.
+  esfuerzo: medio
+  coste_orientativo: "0 € (reorganizar permisos)"
   referencias:
     cis: ["3.3", "6.1"]
     nist_csf: [PR.AA-05]
