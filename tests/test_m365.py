@@ -52,6 +52,13 @@ def equipo(eid, so="Windows", version="10.0.26200.100", cifrado=True):
 PROTEGIDO = {"realTimeProtectionEnabled": True, "malwareProtectionEnabled": True, "signatureUpdateOverdue": False}
 
 
+PUNTUACION = {"currentScore": 60.0, "maxScore": 80.0, "createdDateTime": "2026-12-08T00:00:00Z",
+              "averageComparativeScores": [{"basis": "AllTenants", "averageScore": 36.4}],
+              "controlScores": [{"controlName": "AdminMFAV2", "score": 10.0},
+                                {"controlName": "mdo_safeattachments", "score": 2.0},
+                                {"controlName": "Viejo", "score": 0.0}]}
+
+
 def base(**cambios):
     datos = {
         "/reports/authenticationMethods/userRegistrationDetails": [
@@ -65,6 +72,11 @@ def base(**cambios):
         "/deviceManagement/managedDevices/b/windowsProtectionState": PROTEGIDO,
         "/users/1/mailFolders/inbox/messageRules": [],
         "/users/2/mailFolders/inbox/messageRules": [],
+        "/security/secureScores": {"value": [PUNTUACION]},
+        "/security/secureScoreControlProfiles": [
+            {"id": "AdminMFAV2", "title": "Exigir MFA a administradores", "maxScore": 10},
+            {"id": "mdo_safeattachments", "title": "Datos adjuntos seguros", "maxScore": 8},
+            {"id": "Viejo", "title": "Obsoleto", "maxScore": 50, "deprecated": True}],
     }
     datos.update(cambios)
     return datos
@@ -79,7 +91,8 @@ def test_todo_bien(catalogo):
     h, faltan = evaluar(catalogo, base())
     assert {k: v.estado for k, v in h.items()} == {
         "MFA-01": Estado.CUMPLE, "MFA-02": Estado.CUMPLE, "ACC-02": Estado.CUMPLE, "PRO-01": Estado.CUMPLE,
-        "PRO-03": Estado.CUMPLE, "PAR-03": Estado.CUMPLE}  # COR-06 sin reenvíos: no concluye
+        "PRO-03": Estado.CUMPLE, "PAR-03": Estado.CUMPLE, "MFA-05": Estado.CUMPLE,
+        "GOB-05": Estado.CUMPLE}  # COR-06 sin reenvíos: no concluye
     assert all(x.respaldo == Respaldo.VERIFICADO and x.evidencia["fuente"] == "Microsoft 365" for x in h.values())
     assert not faltan
 
@@ -187,3 +200,34 @@ def test_cli_m365_guarda_y_alimenta_el_informe(monkeypatch, tmp_path, catalogo):
     assert cli.main(["informe", "--m365", str(salida), "--empresa", "P", "--salida", str(tmp_path / "i.md")]) == 0
     texto = (tmp_path / "i.md").read_text(encoding="utf-8")
     assert "Los 2 usuarios tienen MFA y es obligatorio." in texto
+
+
+BLOQUEO = {"displayName": "Bloquear heredada", "state": "enabled", "grantControls": {"builtInControls": ["block"]},
+           "conditions": {"clientAppTypes": ["exchangeActiveSync", "other"],
+                          "applications": {"includeApplications": ["All"]}, "users": {"includeUsers": ["All"]}}}
+SIN_PREDETERMINADOS = {"/policies/identitySecurityDefaultsEnforcementPolicy": {"isEnabled": False}}
+
+
+def test_autenticacion_heredada(catalogo):
+    h, _ = evaluar(catalogo, base(**SIN_PREDETERMINADOS, **{"/identity/conditionalAccess/policies": [BLOQUEO]}))
+    assert h["MFA-05"].estado == Estado.CUMPLE and "Bloquear heredada" in h["MFA-05"].resumen
+    informe = {**BLOQUEO, "state": "enabledForReportingButNotEnforced"}
+    h, _ = evaluar(catalogo, base(**SIN_PREDETERMINADOS, **{"/identity/conditionalAccess/policies": [informe]}))
+    assert h["MFA-05"].estado == Estado.PARCIAL and "modo informe" in h["MFA-05"].detalles[0]
+    sin_p1 = ErrorGraph("HTTP 403", 403)
+    h, _ = evaluar(catalogo, base(**SIN_PREDETERMINADOS, **{"/identity/conditionalAccess/policies": sin_p1}))
+    assert h["MFA-05"].estado == Estado.PARCIAL and "SMTP AUTH" in h["MFA-05"].detalles[0]
+    h, _ = evaluar(catalogo, base(**{"/policies/identitySecurityDefaultsEnforcementPolicy": sin_p1,
+                                     "/identity/conditionalAccess/policies": sin_p1}))
+    assert "MFA-05" not in h
+
+
+def test_puntuacion_de_seguridad(catalogo):
+    h, _ = evaluar(catalogo, base())
+    g = h["GOB-05"]
+    assert "75 %" in g.resumen and "36,4" in g.resumen
+    assert g.detalles == ["Mejoras con más puntos pendientes:", "Datos adjuntos seguros (+6 puntos)"]
+    h, _ = evaluar(catalogo, base(**{"/security/secureScores": {"value": [{**PUNTUACION, "currentScore": 20.0}]}}))
+    assert h["GOB-05"].estado == Estado.NO_CUMPLE
+    h, faltan = evaluar(catalogo, base(**{"/security/secureScores": ErrorGraph("HTTP 403", 403)}))
+    assert "GOB-05" not in h and "SecurityEvents" in faltan["puntuacion_seguridad"]

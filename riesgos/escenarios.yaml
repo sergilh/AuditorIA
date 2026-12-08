@@ -11,7 +11,7 @@
   probabilidad_base: 4
   impacto: 5
   dimensiones: [disponibilidad, confidencialidad]
-  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02]
+  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02, PRO-06, PRO-07]
 
 - id: R02
   nombre: Fraude por suplantación de correo
@@ -19,7 +19,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [integridad, autenticidad]
-  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02]
+  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05]
   ajustes:
     pagos_frecuentes: {impacto: 1, probabilidad: 1}
 
@@ -29,7 +29,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03]
+  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03, MFA-05]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -39,7 +39,7 @@
   probabilidad_base: 3
   impacto: 5
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, EXT-03, RED-01, RED-02, RED-03]
+  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, EXT-03, RED-01, RED-02, RED-03, GOB-04]
   ajustes:
     teletrabajo: {probabilidad: 1}
 
@@ -49,7 +49,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PAR-01, PAR-02, PAR-03, PAR-04, EXT-01, EXT-03, WEB-03, WEB-04, INV-01, INV-02, PRO-01]
+  controles: [PAR-01, PAR-02, PAR-03, PAR-04, EXT-01, EXT-03, WEB-03, WEB-04, INV-01, INV-02, PRO-01, GOB-05]
 
 - id: R06
   nombre: Pérdida de datos por avería
@@ -75,7 +75,7 @@
   probabilidad_base: 3
   impacto: 5
   dimensiones: [integridad, disponibilidad]
-  controles: [MFA-02, CON-01, CON-02, COP-02, COP-04, PRO-05, ACC-01, ACC-02, INC-03]
+  controles: [MFA-02, CON-01, CON-02, COP-02, COP-04, PRO-05, ACC-01, ACC-02, INC-03, MFA-05]
 
 - id: R09
   nombre: Fuga de datos personales
@@ -83,7 +83,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad]
-  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06]
+  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06, PRO-07]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -113,7 +113,7 @@
   probabilidad_base: 3
   impacto: 3
   dimensiones: [confidencialidad, disponibilidad]
-  controles: [PRO-03, PRO-04, INV-01, MFA-01, COP-01, ACC-01]
+  controles: [PRO-03, PRO-04, INV-01, MFA-01, COP-01, ACC-01, GOB-04]
   ajustes:
     teletrabajo: {probabilidad: 1}
     datos_sensibles: {impacto: 1}

@@ -25,6 +25,7 @@ PERMISOS = [
     "Directory.Read.All",  # roles de administrador y dominios
     "DeviceManagementManagedDevices.Read.All",  # equipos gestionados con Intune
     "MailboxSettings.Read",  # reglas de reenvío de los buzones
+    "SecurityEvents.Read.All",  # Puntuación de seguridad de Microsoft (Secure Score)
 ]
 
 

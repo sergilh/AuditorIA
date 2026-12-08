@@ -97,3 +97,25 @@
     nist_csf: [PR.AA-03]
     nis2: ["21.2.j"]
     iso27001: [A.8.5]
+
+- id: MFA-05
+  area: mfa
+  titulo: Autenticación heredada bloqueada
+  descripcion: Los protocolos antiguos que solo piden usuario y contraseña (POP, IMAP, SMTP AUTH básico, ActiveSync antiguo) están bloqueados, porque con ellos el MFA no sirve.
+  severidad_si_falla: alta
+  metodos: [conector, entrevista]
+  preguntas:
+    - ¿Algún programa, impresora, escáner o aplicación envía o lee correo con usuario y contraseña (sin aplicación de Microsoft o Google)?
+  criterios:
+    cumple: Bloqueada por política (valores de seguridad predeterminados o acceso condicional) o confirmado que no se usa.
+    parcial: No se usa, pero no hay política que lo impida.
+    no_cumple: Hay dispositivos o programas que usan autenticación básica.
+  recomendacion: Bloquear la autenticación heredada con una política de acceso condicional (o los valores de seguridad predeterminados) y pasar impresoras y escáneres a un conector o a OAuth. Microsoft desactiva por defecto el SMTP AUTH básico desde finales de diciembre de 2026, pero el administrador puede volver a activarlo.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (incluido en Microsoft 365/Google)"
+  referencias:
+    cis: ["6.3", "4.8"]
+    nist_csf: [PR.AA-03, PR.PS-01]
+    nis2: ["21.2.j"]
+    ens: [op.acc.6]
+    iso27001: [A.8.5]

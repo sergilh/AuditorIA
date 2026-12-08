@@ -64,3 +64,49 @@
     nis2: ["20.1", "21.2.a", "21.2.f"]
     ens: [org.1]
     iso27001: [A.5.1]
+
+- id: GOB-04
+  area: gobierno
+  titulo: Normas de teletrabajo
+  descripcion: Si se trabaja fuera de la oficina, hay normas sobre qué equipos se usan, cómo se conecta (VPN o aplicaciones con MFA), el wifi de casa o público y la custodia de papeles y pantallas.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Alguien trabaja desde casa o de viaje? ¿Con el equipo de la empresa o con el suyo?
+    - ¿Hay normas sobre cómo conectarse y qué hacer con el wifi público o los papeles?
+  pruebas_aceptadas:
+    - Política o normas de teletrabajo firmadas por el personal
+  criterios:
+    cumple: Normas escritas y conocidas; solo equipos de la empresa o gestionados; acceso con MFA o VPN.
+    parcial: Se teletrabaja con equipos de la empresa pero sin normas escritas, o con normas pero en equipos personales sin gestionar.
+    no_cumple: Se teletrabaja desde equipos personales sin control ni normas.
+  recomendacion: Redactar unas normas de teletrabajo sencillas (modelo de INCIBE «Políticas de seguridad para la pyme», apartado de teletrabajo) y exigir equipo de la empresa o gestionado, MFA y nada de wifi público sin VPN.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (modelo de INCIBE)"
+  referencias:
+    cis: ["12.7"]
+    nist_csf: [GV.PO-01, PR.AA-03]
+    nis2: ["21.2.g"]
+    ens: [mp.eq.3, mp.per.2]
+    iso27001: [A.6.7]
+
+- id: GOB-05
+  area: gobierno
+  titulo: Configuración de seguridad de la nube revisada
+  descripcion: Alguien revisa periódicamente la configuración de seguridad de Microsoft 365 o Google Workspace con las recomendaciones del propio fabricante (por ejemplo, la Puntuación de seguridad de Microsoft).
+  severidad_si_falla: media
+  metodos: [conector, entrevista]
+  preguntas:
+    - ¿Alguien revisa de vez en cuando la configuración de seguridad de Microsoft 365 o Google (por ejemplo la «Puntuación de seguridad»)?
+  criterios:
+    cumple: Revisión periódica; en Microsoft 365, Puntuación de seguridad de al menos el 70 %.
+    parcial: Revisión ocasional; Puntuación de seguridad entre el 40 % y el 70 %.
+    no_cumple: Nadie la revisa; Puntuación de seguridad por debajo del 40 %.
+  recomendacion: Revisar cada trimestre la Puntuación de seguridad (security.microsoft.com) o el panel de seguridad de Google Workspace y aplicar primero las recomendaciones de más puntos y menos impacto. Umbrales orientativos de AuditorIA, no de Microsoft.
+  esfuerzo: medio
+  coste_orientativo: "0–300 € (horas del proveedor)"
+  referencias:
+    cis: ["4.1"]
+    nist_csf: [ID.RA-01, PR.PS-01, GV.OV-03]
+    nis2: ["21.2.f"]
+    iso27001: [A.8.9]
