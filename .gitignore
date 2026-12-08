@@ -11,3 +11,10 @@ build/
 sesiones/
 *.sesion.json
 informes/
+
+# Resultados del recolector y la sonda: datos de equipos reales
+auditoria-*.json
+!src/auditoria/recolector/demo/auditoria-*.json
+sonda-*.zip
+sonda.json
+salida-sonda/
