@@ -331,6 +331,9 @@ def generar_informe(d: DatosInforme) -> str:
         w(f"### {_ICONO[e]} {c.id} · {c.titulo}")
         w("")
         respaldo = ("verificado" if h and h.respaldo == Respaldo.VERIFICADO else "declarado") if h else "—"
+        fuente = (h.evidencia or {}).get("fuente") if h and isinstance(h.evidencia, dict) else None
+        if fuente and respaldo == "verificado":
+            respaldo += f" ({fuente})"
         linea = f"**Estado:** {_TEXTO_ESTADO[e]}"
         if h and e in (Estado.NO_CUMPLE, Estado.PARCIAL):
             linea += f" · **Severidad:** {h.severidad.value}"

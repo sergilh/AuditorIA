@@ -23,6 +23,24 @@ DIAS_CLAVE_ADMIN = 365
 DIAS_ADMIN_INTEGRADO = 30
 
 
+def _cuantos(n: int, uno: str, varios: str, todos: bool = False) -> str:
+    if n == 1:
+        return f"El único {uno}" if todos else f"1 {uno}"
+    return f"Los {n} {varios}" if todos else f"{n} {varios}"
+
+
+def _singular(frase: str) -> str:
+    """Pasa a singular los verbos habituales de las frases de los equipos ("tienen" → "tiene")."""
+    for pl, sg in (("tienen", "tiene"), ("se actualizan", "se actualiza"), ("están", "está"), ("usan", "usa"),
+                   ("cifran", "cifra"), ("bloquean", "bloquea"), ("piden", "pide"), ("hacen", "hace")):
+        frase = re.sub(rf"\b{pl}\b", sg, frase)
+    return frase
+
+
+def _hace(dias: int) -> str:
+    return "hoy" if dias <= 0 else "ayer" if dias == 1 else f"hace {dias} días"
+
+
 def _agregado(pares: list[tuple[str, bool | None]], que: str, bien: str, mal: str) -> Resultado | None:
     """Cumple si todos los equipos con dato están bien; no cumple si ninguno; parcial en otro caso."""
     conocidos = [(n, ok) for n, ok in pares if ok is not None]
@@ -35,10 +53,12 @@ def _agregado(pares: list[tuple[str, bool | None]], que: str, bien: str, mal: st
         detalles.append(f"{sin_dato} equipos sin dato de {que}.")
     evidencia = {"equipos": len(pares), "con_dato": len(conocidos), "con_problemas": len(malos)}
     if not malos:
+        if len(conocidos) == 1:
+            return Resultado(Estado.CUMPLE, f"El único equipo revisado {_singular(bien)}.", detalles, evidencia)
         return Resultado(Estado.CUMPLE, f"Los {len(conocidos)} equipos revisados {bien}.", detalles, evidencia)
     if len(malos) == len(conocidos):
-        return Resultado(Estado.NO_CUMPLE, f"Ninguno de los {len(conocidos)} equipos revisados {bien}.",
-                         detalles, evidencia)
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(conocidos), 'equipo revisado', 'equipos revisados', todos=True)}: "
+                         f"{mal.lower()}.", detalles, evidencia)
     return Resultado(Estado.PARCIAL, f"{len(malos)} de {len(conocidos)} equipos: {mal.lower()}.", detalles, evidencia)
 
 
@@ -248,7 +268,7 @@ def protocolos_en_claro(eqs, inst):
         return Resultado(Estado.CUMPLE, f"Ninguno de los {len(disp)} dispositivos de la red ofrece Telnet, FTP ni "
                          "VNC.", detalles, evidencia)
     if telnet or len(hallados) > 1:
-        return Resultado(Estado.NO_CUMPLE, f"{len(hallados)} dispositivos de la red con servicios que envían las "
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(hallados), 'dispositivo', 'dispositivos')} de la red con servicios que envían las "
                          "contraseñas sin cifrar" + (" (incluido Telnet)." if telnet else "."), detalles, evidencia)
     return Resultado(Estado.PARCIAL, "Un dispositivo de la red ofrece FTP o VNC sin cifrar.", detalles, evidencia)
 
@@ -281,7 +301,7 @@ def panel_sin_cifrar(eqs, inst):
     if graves:
         return Resultado(Estado.NO_CUMPLE, "El router o el NAS solo se administran por HTTP, sin cifrar.", detalles,
                          evidencia)
-    return Resultado(Estado.PARCIAL, f"{len(solo_http)} dispositivos solo con panel web sin cifrar (HTTP).",
+    return Resultado(Estado.PARCIAL, f"{_cuantos(len(solo_http), 'dispositivo', 'dispositivos')} solo con panel web sin cifrar (HTTP).",
                      detalles, evidencia)
 
 
@@ -318,7 +338,7 @@ def equipos_sin_revisar(eqs, inst):
         return Resultado(Estado.CUMPLE, f"Los {len(ordenadores)} ordenadores Windows vistos en la red están "
                          "revisados.", detalles, evidencia)
     return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
-                     f"{len(faltan)} ordenadores de la red sin revisar con el recolector.", detalles, evidencia)
+                     f"{_cuantos(len(faltan), 'ordenador', 'ordenadores')} de la red sin revisar con el recolector.", detalles, evidencia)
 
 
 def escritorio_remoto(eqs, _inst):
@@ -529,10 +549,10 @@ def cuentas_sin_clave(_eqs, inst):
     inactivas = [u.get("cuenta") for u in usuarios if u.get("sin_clave") and not u.get("activa")]
     evidencia = {"cuentas": len(usuarios), "activas_sin_clave": len(activas), "desactivadas_sin_clave": len(inactivas)}
     if activas:
-        return Resultado(Estado.NO_CUMPLE, f"{len(activas)} cuentas activas no necesitan contraseña.",
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(activas), 'cuenta activa no necesita', 'cuentas activas no necesitan')} contraseña.",
                          [f"Cuentas activas sin contraseña exigida: {', '.join(map(str, activas))}"], evidencia)
     if inactivas:
-        return Resultado(Estado.PARCIAL, f"{len(inactivas)} cuentas desactivadas no necesitan contraseña.",
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(inactivas), 'cuenta desactivada no necesita', 'cuentas desactivadas no necesitan')} contraseña.",
                          [f"Cuentas desactivadas sin contraseña exigida: {', '.join(map(str, inactivas))}"], evidencia)
     return Resultado(Estado.CUMPLE, f"Las {len(usuarios)} cuentas del dominio exigen contraseña.", [], evidencia)
 
@@ -552,12 +572,12 @@ def clave_admins(_eqs, inst):
     edades = {u.get("cuenta"): (ahora - _fecha_iso(u["clave_cambiada"])).days for u in privs}
     viejas = {c: d for c, d in edades.items() if d > DIAS_CLAVE_ADMIN}
     evidencia = {"privilegiadas": len(privs), "dias_por_cuenta": edades}
-    detalles = [f"{c}: contraseña de hace {d} días" for c, d in viejas.items()]
+    detalles = [f"{c}: contraseña cambiada {_hace(d)}" for c, d in viejas.items()]
     if not viejas:
         return Resultado(Estado.CUMPLE, f"Las {len(privs)} cuentas privilegiadas han cambiado la contraseña en el "
                          "último año.", detalles, evidencia)
     estado = Estado.NO_CUMPLE if max(viejas.values()) > 3 * 365 else Estado.PARCIAL
-    return Resultado(estado, f"{len(viejas)} cuentas privilegiadas con la contraseña de hace más de un año.",
+    return Resultado(estado, f"{_cuantos(len(viejas), 'cuenta privilegiada', 'cuentas privilegiadas')} con la contraseña de hace más de un año.",
                      detalles, evidencia)
 
 
@@ -594,9 +614,9 @@ def admin_integrado(_eqs, inst):
                  "otras_cuentas_admin": len(otros)}
     if not integrado.get("activa") or dias is None or dias > DIAS_ADMIN_INTEGRADO:
         return Resultado(Estado.CUMPLE, "La cuenta Administrador integrada no se usa en el día a día.", [], evidencia)
-    detalle = [f"Último inicio de sesión de la cuenta Administrador integrada: hace {dias} días."]
+    detalle = [f"Último inicio de sesión de la cuenta Administrador integrada: {_hace(dias)}."]
     if otros:
-        return Resultado(Estado.PARCIAL, f"La cuenta Administrador integrada se ha usado hace {dias} días, aunque "
+        return Resultado(Estado.PARCIAL, f"La cuenta Administrador integrada se ha usado {_hace(dias)}, aunque "
                          "hay cuentas de administrador nominales.", detalle, evidencia)
     return Resultado(Estado.NO_CUMPLE, "La cuenta Administrador integrada es la única de administrador y se usa.",
                      detalle, evidencia)
@@ -632,10 +652,10 @@ def vulnerabilidades_dispositivos(_eqs, inst):
     evidencia = {"dispositivos_identificados": revisados, "criticas": len(graves), "altas": len(altas),
                  "sin_version": len(sin_version), "base": ev.datos.get("base")}
     if graves:
-        return Resultado(Estado.NO_CUMPLE, f"{len(graves)} programas de dispositivos de la red con vulnerabilidades "
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(graves), 'programa', 'programas')} de dispositivos de la red con vulnerabilidades "
                          "críticas o explotadas.", detalles, evidencia)
     if altas:
-        return Resultado(Estado.PARCIAL, f"{len(altas)} programas de dispositivos de la red con vulnerabilidades "
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(altas), 'programa', 'programas')} de dispositivos de la red con vulnerabilidades "
                          "altas conocidas.", detalles, evidencia)
     if not revisados:
         return Resultado(Estado.NO_EVALUADO, "Ningún dispositivo muestra su versión: no se pueden cruzar con las "
@@ -690,8 +710,6 @@ def evaluar_recolector(inst: Instantanea, catalogo: dict[str, Control]) -> list[
         detalles = [inst.revelar(d) for d in res.detalles]
         if "usuarios_admin" in res.evidencia:
             res.evidencia["usuarios_admin"] = [inst.revelar(u) for u in res.evidencia["usuarios_admin"]]
-        if tipos[0] not in ("directorio_activo", "descubrimiento_red", "vulnerabilidades_red"):
-            detalles.append(f"Resultado sobre los {len(eqs)} equipos revisados con el recolector.")
         control = catalogo[control_id]
         hallazgos.append(Hallazgo(
             control_id=control_id, estado=res.estado, respaldo=Respaldo.VERIFICADO,
