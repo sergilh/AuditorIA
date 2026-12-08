@@ -117,7 +117,7 @@ class Sesion:
         temporal.replace(self.ruta)
 
     def hallazgos(self) -> list[Hallazgo]:
-        return [Hallazgo.model_validate(c["hallazgo"]) for c in self.controles.values()]
+        return [Hallazgo.model_validate(c["hallazgo"]) for c in self.controles.values() if "hallazgo" in c]
 
 
 class Salir(Exception):
@@ -139,7 +139,8 @@ class Entrevistador:
         incluir: controles automáticos que el escaneo dejó sin evaluar y se preguntan al cliente."""
         omitir = omitir or set()
         pendientes = [c for c in controles_de_entrevista(self.catalogo, areas, incluir)
-                      if c.id not in sesion.controles and c.id not in omitir]
+                      if (c.id not in sesion.controles or set(sesion.controles[c.id]) == {"pruebas"})
+                      and c.id not in omitir]
         if not sesion.controles:
             self.mostrar(self.aviso)
         else:
@@ -147,7 +148,8 @@ class Entrevistador:
         try:
             for i, control in enumerate(pendientes, 1):
                 self.mostrar(f"\n— Tema {i} de {len(pendientes)}: {control.titulo}")
-                sesion.controles[control.id] = self._control(control)
+                # Se conservan las pruebas que se hubieran aportado antes de la entrevista.
+                sesion.controles[control.id] = {**sesion.controles.get(control.id, {}), **self._control(control)}
                 sesion.guardar()
         except Salir:
             sesion.guardar()

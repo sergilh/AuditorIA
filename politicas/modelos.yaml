@@ -1,0 +1,88 @@
+# Puntos mínimos que debe recoger cada documento del cliente para dar por bueno el control.
+# Redactados por AuditorIA a partir de los temas de las «Políticas de seguridad para la pyme» de INCIBE
+# y, en los documentos legales, de los apartados del RGPD que se citan. No reproducen esos textos.
+
+- id: normas_uso
+  nombre: Normas de uso de equipos, correo y datos
+  control: GOB-02
+  fuente: INCIBE, Políticas de seguridad para la pyme (normativa general de uso)
+  puntos:
+    - {id: equipos, texto: "Uso aceptable de ordenadores y móviles de la empresa (uso personal, instalar programas)."}
+    - {id: correo, texto: "Uso del correo e internet, incluido qué hacer con correos sospechosos."}
+    - {id: contrasenas, texto: "Contraseñas propias e intransferibles y uso del segundo factor (MFA)."}
+    - {id: datos, texto: "Tratamiento de la información de clientes y de la empresa: dónde guardarla y qué no sacar."}
+    - {id: soportes, texto: "Memorias USB, discos externos y servicios en la nube personales."}
+    - {id: puesto, texto: "Bloqueo de la sesión al ausentarse y puesto de trabajo despejado."}
+    - {id: incidentes, texto: "Obligación y forma de avisar de un incidente o de una pérdida de equipo."}
+    - {id: aceptacion, texto: "Firma o aceptación por el personal y consecuencias del incumplimiento."}
+    - {id: revision, texto: "Fecha de aprobación o de la última revisión (no más de 2 años)."}
+
+- id: teletrabajo
+  nombre: Normas de teletrabajo
+  control: GOB-04
+  fuente: INCIBE, Políticas de seguridad para la pyme (teletrabajo)
+  puntos:
+    - {id: equipos, texto: "Qué equipos se pueden usar (de la empresa o personales gestionados)."}
+    - {id: acceso, texto: "Conexión a los sistemas de la empresa por VPN o aplicaciones con MFA."}
+    - {id: wifi, texto: "Wifi de casa protegida y nada de wifi pública sin VPN."}
+    - {id: almacenamiento, texto: "Los ficheros se guardan en los sistemas de la empresa, no en el equipo o nubes personales."}
+    - {id: mantenimiento, texto: "Equipos actualizados y con antivirus."}
+    - {id: entorno, texto: "Custodia de papeles y pantallas fuera de la oficina (familiares, lugares públicos)."}
+    - {id: perdida, texto: "Aviso inmediato en caso de pérdida o robo del equipo."}
+    - {id: aceptacion, texto: "Aceptación firmada por quien teletrabaja."}
+
+- id: contrasenas
+  nombre: Política de contraseñas
+  control: CON-03
+  fuente: INCIBE, Políticas de seguridad para la pyme (contraseñas); CIS Control 5.2
+  puntos:
+    - {id: longitud, texto: "Longitud mínima de 8 caracteres con MFA o de 14 sin MFA."}
+    - {id: unicas, texto: "Contraseñas únicas para cada servicio y prohibido compartirlas."}
+    - {id: gestor, texto: "Uso de un gestor de contraseñas."}
+    - {id: filtradas, texto: "Bloqueo o cambio de contraseñas comunes o filtradas."}
+    - {id: caducidad, texto: "Cambio solo ante indicio de compromiso, sin caducidad periódica forzada."}
+    - {id: fabrica, texto: "Cambio de las contraseñas de fábrica de equipos y programas."}
+    - {id: mfa, texto: "Segundo factor obligatorio donde el servicio lo permita."}
+
+- id: incidentes
+  nombre: Procedimiento de respuesta a incidentes
+  control: INC-02
+  fuente: INCIBE, Políticas de seguridad para la pyme (gestión de incidentes); RGPD arts. 33 y 34
+  puntos:
+    - {id: aviso, texto: "Cómo y a quién avisa el personal al detectar algo raro."}
+    - {id: contencion, texto: "Primeros pasos de contención (desconectar el equipo, cambiar contraseñas)."}
+    - {id: contactos, texto: "Contactos: responsable, proveedor informático, seguro y la línea 017 de INCIBE."}
+    - {id: evidencias, texto: "Conservar registros y pruebas sin borrar nada."}
+    - {id: recuperacion, texto: "Recuperación desde las copias y vuelta a la normalidad."}
+    - {id: aepd, texto: "Notificación de brechas de datos personales a la AEPD en 72 horas (art. 33 RGPD)."}
+    - {id: afectados, texto: "Comunicación a las personas afectadas cuando haya alto riesgo (art. 34 RGPD)."}
+    - {id: registro, texto: "Registro de todos los incidentes, también los menores (art. 33.5 RGPD)."}
+
+- id: encargado
+  nombre: Contrato de encargado del tratamiento
+  control: PRV-02
+  fuente: RGPD art. 28.3; modelo de cláusulas de la AEPD
+  puntos:
+    - {id: objeto, texto: "Objeto, duración, naturaleza y finalidad del tratamiento, tipo de datos y categorías de interesados."}
+    - {id: instrucciones, texto: "Tratar los datos solo siguiendo instrucciones documentadas del responsable."}
+    - {id: confidencialidad, texto: "Compromiso de confidencialidad de las personas autorizadas."}
+    - {id: seguridad, texto: "Medidas de seguridad del artículo 32 del RGPD."}
+    - {id: subencargados, texto: "Condiciones para recurrir a otros encargados (autorización previa)."}
+    - {id: derechos, texto: "Ayuda al responsable para atender los derechos de los interesados."}
+    - {id: brechas, texto: "Ayuda con la seguridad, la notificación de brechas y las evaluaciones de impacto (arts. 32 a 36)."}
+    - {id: fin, texto: "Devolución o borrado de los datos al terminar el servicio."}
+    - {id: auditoria, texto: "Información para demostrar el cumplimiento y permitir auditorías."}
+
+- id: registro_tratamientos
+  nombre: Registro de actividades de tratamiento
+  control: DAT-01
+  fuente: RGPD art. 30.1
+  puntos:
+    - {id: responsable, texto: "Nombre y datos de contacto del responsable (y del delegado de protección de datos si lo hay)."}
+    - {id: fines, texto: "Fines de cada tratamiento."}
+    - {id: categorias, texto: "Categorías de interesados y de datos personales."}
+    - {id: destinatarios, texto: "Destinatarios a quienes se comunican los datos."}
+    - {id: transferencias, texto: "Transferencias internacionales, si las hay."}
+    - {id: plazos, texto: "Plazos de supresión de los datos."}
+    - {id: medidas, texto: "Descripción general de las medidas de seguridad."}
+    - {id: revision, texto: "Fecha de la última revisión (no más de 2 años)."}

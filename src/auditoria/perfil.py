@@ -46,6 +46,12 @@ def _si(texto: str) -> bool | None:
     return None
 
 
+def _alcance(respuesta: str, defecto: str) -> str:
+    """Una respuesta vacía o un simple «sí» acepta el alcance propuesto."""
+    r = respuesta.strip()
+    return defecto if r.lower() in ("", "s", "si", "sí", "ok", "vale") else r
+
+
 class AltaCancelada(Exception):
     """Se escribió "salir" durante el alta: no se guarda nada."""
 
@@ -77,15 +83,15 @@ def preguntar_perfil(preguntar_base: Callable[[str], str], mostrar: Callable[[st
     mostrar("\nAutorización. Sin autorización firmada solo se hacen consultas públicas y la entrevista: "
             "no se conecta a Microsoft 365 ni a ningún sistema del cliente.")
     autorizacion = Autorizacion()
+    defecto = f"{dominio}, escaneo pasivo, entrevista, Microsoft 365 o Google Workspace de solo lectura"
     if si_no("¿El cliente ha firmado la autorización del diagnóstico?"):
         autorizacion = Autorizacion(
             firmada=True,
             firmante=preguntar("Nombre de quien firma: ").strip(),
             cargo=preguntar("Cargo: ").strip(),
             fecha=preguntar("Fecha de la firma (AAAA-MM-DD): ").strip(),
-            alcance=preguntar(f"Alcance autorizado (dominios y métodos) [{dominio}, escaneo pasivo, entrevista, "
-                              "Microsoft 365 de solo lectura]: ").strip()
-            or f"{dominio}, escaneo pasivo, entrevista, Microsoft 365 de solo lectura",
+            alcance=_alcance(preguntar(f"Alcance autorizado (dominios y métodos). Pulsa Enter para usar «{defecto}»: "),
+                             defecto),
         )
     return Perfil(sector=sector, empleados=empleados, herramientas=herramientas, factores=factores,
                   autorizacion=autorizacion)
