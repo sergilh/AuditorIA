@@ -12,6 +12,8 @@
     parcial: Hay alguien que se ocupa, pero sin designación ni funciones claras.
     no_cumple: Nadie es responsable.
   recomendacion: Designar por escrito a un responsable de seguridad (puede ser el gerente) y definir qué decide él y qué hace el proveedor informático.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (nombramiento interno)"
   referencias:
     nist_csf: [GV.RR-02]
     nis2: ["21.2.a", "20.1"]
@@ -33,6 +35,8 @@
     parcial: Hay normas, pero no se han comunicado a todos o están muy desactualizadas.
     no_cumple: No hay normas escritas.
   recomendacion: Redactar unas normas de uso de una o dos páginas (INCIBE ofrece plantillas), hacer que el personal las firme y revisarlas cada dos años.
+  esfuerzo: medio
+  coste_orientativo: "0 € (plantillas de INCIBE)"
   referencias:
     cis: ["14.1"]
     nist_csf: [GV.PO-01]
@@ -53,6 +57,8 @@
     parcial: Se habla de ello solo cuando hay un problema.
     no_cumple: La dirección no se ocupa.
   recomendacion: Revisar una vez al año en dirección el estado de la ciberseguridad (este diagnóstico sirve de base) y aprobar un plan y un presupuesto. NIS2 hace responsable a la dirección.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (una reunión al año)"
   referencias:
     nist_csf: [GV.OV-01, GV.RM-01]
     nis2: ["20.1", "21.2.a", "21.2.f"]

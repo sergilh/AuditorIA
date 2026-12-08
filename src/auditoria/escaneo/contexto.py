@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol
 
 from auditoria.escaneo.resolutor import Resolutor
@@ -42,11 +43,23 @@ class FuenteCT(Protocol):
         """Nombres de host vistos en los registros públicos de transparencia de certificados."""
 
 
+class FuenteRDAP(Protocol):
+    def caducidad(self, dominio: str) -> datetime | None:
+        """Fecha de caducidad del registro del dominio, o None si el registro no la publica. Lanza ErrorFuente."""
+
+
+class FuenteExposicion(Protocol):
+    def host(self, ip: str) -> dict | None:
+        """Datos públicos ya recogidos por terceros sobre una IP (puertos, CPE, CVE), o None si no hay."""
+
+
 @dataclass
 class Contexto:
     resolutor: Resolutor
     web: ClienteWeb | None = None
     ct: FuenteCT | None = None
+    rdap: FuenteRDAP | None = None
+    exposicion: FuenteExposicion | None = None
     _subdominios: list[str] | None = field(default=None, repr=False)
 
     def subdominios(self, dominio: str) -> list[str]:

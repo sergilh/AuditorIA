@@ -1,0 +1,128 @@
+"""Comprobaciones con fuentes públicas: caducidad del dominio (RDAP), versiones que la web revela
+y servicios expuestos según datos ya recogidos por terceros (Shodan InternetDB). Todo pasivo."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+from auditoria.escaneo.contexto import Contexto, ErrorFuente
+from auditoria.escaneo.correo_dns import Resultado
+from auditoria.escaneo.resolutor import ErrorDNS
+from auditoria.escaneo.web import _host_web
+from auditoria.modelos import Estado
+
+DIAS_AVISO_DOMINIO = 60
+DIAS_CRITICO_DOMINIO = 15
+MAX_HOSTS_EXPOSICION = 15
+
+PUERTOS_DE_RIESGO = {
+    21: "FTP", 23: "Telnet", 135: "RPC de Windows", 139: "NetBIOS", 445: "SMB (carpetas compartidas)",
+    161: "SNMP", 1433: "SQL Server", 1521: "Oracle", 2375: "Docker sin TLS", 3306: "MySQL",
+    3389: "Escritorio remoto (RDP)", 5432: "PostgreSQL", 5900: "VNC", 5985: "WinRM", 6379: "Redis",
+    8291: "MikroTik Winbox", 9200: "Elasticsearch", 10000: "Webmin", 11211: "Memcached", 27017: "MongoDB",
+}
+
+_CABECERAS_VERSION = ("server", "x-powered-by", "x-aspnet-version", "x-aspnetmvc-version", "x-generator")
+# Versiones sin soporte de seguridad a diciembre de 2026 (revisar cada año).
+_OBSOLETAS = [
+    (re.compile(r"php/(5\.|7\.|8\.[01]\b)", re.I), "PHP sin soporte de seguridad (anterior a 8.2)"),
+    (re.compile(r"apache/2\.[0-2]\.", re.I), "Apache 2.2 o anterior"),
+    (re.compile(r"microsoft-iis/[5-8]\.", re.I), "IIS 8.5 o anterior (Windows Server sin soporte)"),
+    (re.compile(r"nginx/1\.(\d|1\d)\.", re.I), "nginx anterior a 1.20"),
+]
+
+
+def comprobar_caducidad(ctx: Contexto, dominio: str) -> Resultado:
+    if ctx.rdap is None:
+        raise ErrorFuente("No hay fuente RDAP configurada.")
+    caduca = ctx.rdap.caducidad(dominio)
+    if caduca is None:
+        return Resultado(Estado.NO_EVALUADO, "El registro de este dominio no publica la fecha de caducidad por "
+                         "RDAP; hay que comprobarla en el registrador.", [])
+    dias = (caduca - datetime.now(timezone.utc)).days
+    evidencia = {"caduca": caduca.date().isoformat(), "dias_restantes": dias}
+    if dias < DIAS_CRITICO_DOMINIO:
+        return Resultado(Estado.NO_CUMPLE, f"El dominio caduca en {dias} días ({caduca:%d/%m/%Y}).", [], evidencia)
+    if dias < DIAS_AVISO_DOMINIO:
+        return Resultado(Estado.PARCIAL, f"El dominio caduca en {dias} días ({caduca:%d/%m/%Y}); confirmar la "
+                         "renovación automática.", [], evidencia)
+    return Resultado(Estado.CUMPLE, f"El dominio caduca el {caduca:%d/%m/%Y} ({dias} días).", [], evidencia)
+
+
+def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
+    host, resp = _host_web(ctx, dominio)
+    reveladas = {}
+    for nombre in _CABECERAS_VERSION:
+        valor = resp.cabecera(nombre)
+        if valor and re.search(r"\d", valor):
+            reveladas[nombre] = valor
+    obsoletas = [f"{texto} ({v})" for v in reveladas.values() for patron, texto in _OBSOLETAS if patron.search(v)]
+    detalles = [f"{k}: {v}" for k, v in reveladas.items()]
+    evidencia = {"host": host, "cabeceras": reveladas}
+    if obsoletas:
+        return Resultado(Estado.NO_CUMPLE, "La web usa software sin soporte de seguridad: " + "; ".join(obsoletas),
+                         detalles, evidencia)
+    if reveladas:
+        return Resultado(Estado.PARCIAL, "La web revela las versiones de su software, lo que facilita buscar "
+                         "vulnerabilidades.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "La web no revela versiones de software en las cabeceras.", [], evidencia)
+
+
+def _ips(ctx: Contexto, dominio: str) -> dict[str, str]:
+    """IP -> nombre, del dominio, www y los subdominios conocidos (si ya se consultaron)."""
+    nombres = [dominio, f"www.{dominio}"]
+    try:
+        if ctx.ct is not None:
+            nombres += ctx.subdominios(dominio)
+    except ErrorFuente:
+        pass
+    ips: dict[str, str] = {}
+    for nombre in list(dict.fromkeys(nombres))[:MAX_HOSTS_EXPOSICION]:
+        try:
+            for ip in ctx.resolutor.registros(nombre, "A"):
+                ips.setdefault(ip, nombre)
+        except ErrorDNS:
+            continue
+    return ips
+
+
+def comprobar_servicios(ctx: Contexto, dominio: str) -> Resultado:
+    if ctx.exposicion is None:
+        raise ErrorFuente("No hay fuente de exposición configurada.")
+    ips = _ips(ctx, dominio)
+    if not ips:
+        return Resultado(Estado.NO_EVALUADO, "El dominio no resuelve a ninguna IP.", [])
+    riesgos, cves, compartidas = [], set(), 0
+    for ip, nombre in ips.items():
+        datos = ctx.exposicion.host(ip)
+        if not datos:
+            continue
+        if {"cdn", "cloud"} & set(datos.get("tags") or []):
+            compartidas += 1
+        for puerto in datos.get("ports") or []:
+            if puerto in PUERTOS_DE_RIESGO:
+                riesgos.append(f"{nombre} ({ip}): puerto {puerto}, {PUERTOS_DE_RIESGO[puerto]}")
+        cves.update(datos.get("vulns") or [])
+    detalles = riesgos[:15]
+    if cves:
+        detalles.append(f"Vulnerabilidades conocidas (CVE) asociadas: {', '.join(sorted(cves)[:15])}"
+                        f"{' …' if len(cves) > 15 else ''}")
+    detalles.append("Fuente: Shodan InternetDB (datos públicos de la última semana). En alojamiento compartido "
+                    "o CDN los servicios pueden ser del proveedor: confirmarlo con el cliente.")
+    evidencia = {"ips": list(ips), "puertos_de_riesgo": len(riesgos), "cves": len(cves), "ips_cdn_o_nube": compartidas}
+    if riesgos:
+        return Resultado(Estado.NO_CUMPLE, f"Hay {len(riesgos)} servicios delicados expuestos a internet.",
+                         detalles, evidencia)
+    if cves:
+        return Resultado(Estado.PARCIAL, f"No hay servicios delicados, pero constan {len(cves)} vulnerabilidades "
+                         "conocidas en las IP del dominio.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Sin servicios delicados ni vulnerabilidades conocidas en {len(ips)} IP.",
+                     detalles[-1:], evidencia)
+
+
+COMPROBACIONES = {
+    "caducidad": comprobar_caducidad,
+    "versiones": comprobar_versiones,
+    "servicios": comprobar_servicios,
+}

@@ -14,6 +14,8 @@
     parcial: Hecho pero sin revisar desde hace años.
     no_cumple: No existe.
   recomendacion: Elaborar o actualizar el registro de actividades de tratamiento (la herramienta Facilita RGPD de la AEPD sirve para casos sencillos) y revisarlo al cambiar de procesos o proveedores.
+  esfuerzo: medio
+  coste_orientativo: "0 € con Facilita RGPD; 200-600 € con asesoría"
   referencias:
     cis: ["3.2"]
     nist_csf: [ID.AM-07, GV.OC-03]
@@ -36,6 +38,8 @@
     parcial: Se borra de forma básica (formatear) o no siempre.
     no_cumple: Se tiran o se venden sin borrar.
   recomendacion: Borrar con herramientas de borrado seguro o restablecimiento con cifrado, o encargar la destrucción a un gestor que la certifique.
+  esfuerzo: bajo
+  coste_orientativo: "0-50 € por equipo (borrado o destrucción certificada)"
   referencias:
     cis: ["3.5"]
     nist_csf: [PR.DS-01]

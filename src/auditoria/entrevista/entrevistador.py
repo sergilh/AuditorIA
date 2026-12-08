@@ -66,10 +66,15 @@ def ficha_control(control: Control) -> str:
     }, ensure_ascii=False, indent=2)
 
 
-def controles_de_entrevista(catalogo: dict[str, Control], areas: list[str] | None = None) -> list[Control]:
-    """Controles que se resuelven hablando con el cliente (los automáticos los cubre el escaneo)."""
+def controles_de_entrevista(catalogo: dict[str, Control], areas: list[str] | None = None,
+                            incluir: set[str] | None = None) -> list[Control]:
+    """Controles que se resuelven hablando con el cliente (los automáticos los cubre el escaneo).
+
+    incluir: controles automáticos que el escaneo no pudo evaluar y que también tienen preguntas.
+    """
+    incluir = incluir or set()
     elegidos = [c for c in catalogo.values()
-                if Metodo.ENTREVISTA in c.metodos and c.preguntas and not c.comprobacion
+                if Metodo.ENTREVISTA in c.metodos and c.preguntas and (not c.comprobacion or c.id in incluir)
                 and (areas is None or c.area in areas)]
     orden = {a: i for i, a in enumerate(ORDEN_AREAS)}
     return sorted(elegidos, key=lambda c: (orden.get(c.area, len(orden)), c.id))
@@ -91,18 +96,21 @@ class Sesion:
     ruta: Path | None = None
     creada: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     controles: dict[str, dict] = field(default_factory=dict)
+    perfil: dict | None = None  # perfil.Perfil serializado; se rellena en el alta
 
     @classmethod
     def abrir(cls, ruta: Path, empresa: str) -> Sesion:
         if ruta.exists():
             datos = json.loads(ruta.read_text(encoding="utf-8"))
-            return cls(empresa=datos["empresa"], ruta=ruta, creada=datos["creada"], controles=datos["controles"])
+            return cls(empresa=datos["empresa"], ruta=ruta, creada=datos["creada"], controles=datos["controles"],
+                       perfil=datos.get("perfil"))
         return cls(empresa=empresa, ruta=ruta)
 
     def guardar(self) -> None:
         if self.ruta is None:
             return
-        datos = {"version": __version__, "empresa": self.empresa, "creada": self.creada, "controles": self.controles}
+        datos = {"version": __version__, "empresa": self.empresa, "creada": self.creada, "perfil": self.perfil,
+                 "controles": self.controles}
         self.ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = self.ruta.with_suffix(self.ruta.suffix + ".tmp")
         temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -125,10 +133,12 @@ class Entrevistador:
         self.preguntar = preguntar
         self.mostrar = mostrar
 
-    def entrevistar(self, sesion: Sesion, areas: list[str] | None = None, omitir: set[str] | None = None) -> Sesion:
-        """omitir: controles ya verificados por otra vía (por ejemplo, el conector de Microsoft 365)."""
+    def entrevistar(self, sesion: Sesion, areas: list[str] | None = None, omitir: set[str] | None = None,
+                    incluir: set[str] | None = None) -> Sesion:
+        """omitir: controles ya verificados por otra vía (por ejemplo, el conector de Microsoft 365).
+        incluir: controles automáticos que el escaneo dejó sin evaluar y se preguntan al cliente."""
         omitir = omitir or set()
-        pendientes = [c for c in controles_de_entrevista(self.catalogo, areas)
+        pendientes = [c for c in controles_de_entrevista(self.catalogo, areas, incluir)
                       if c.id not in sesion.controles and c.id not in omitir]
         if not sesion.controles:
             self.mostrar(self.aviso)

@@ -8,7 +8,7 @@ import sys
 
 from auditoria.catalogo import cargar_catalogo
 from auditoria.escaneo.contexto import Contexto
-from auditoria.escaneo.fuentes import ClienteWebReal, FuenteCrtSh
+from auditoria.escaneo.fuentes import ClienteWebReal, FuenteCrtSh, FuenteInternetDB, FuenteRDAP
 from auditoria.escaneo.orquestador import escanear_dominio
 from auditoria.escaneo.resolutor import ResolutorDNS
 from auditoria.modelos import Estado
@@ -40,6 +40,8 @@ def _cmd_escanear(args) -> int:
             resolutor=ResolutorDNS(),
             web=None if args.sin_web else ClienteWebReal(),
             ct=None if args.sin_subdominios else FuenteCrtSh(),
+            rdap=FuenteRDAP(),
+            exposicion=None if args.sin_exposicion else FuenteInternetDB(),
         )
         hallazgos = escanear_dominio(args.dominio, ctx, catalogo)
     except ValueError as exc:
@@ -104,7 +106,7 @@ def _leer_json(ruta) -> object:
     return json.loads(crudo.decode("utf-8-sig"))
 
 
-def _generar_informe(catalogo, fuentes, empresa, dominio, salida) -> list:
+def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None) -> list:
     """Combina hallazgos, calcula riesgos y plan, y escribe el informe en Markdown y HTML."""
     from pathlib import Path
 
@@ -113,10 +115,10 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida) -> list:
     from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
 
     hallazgos = combinar_hallazgos(catalogo, *fuentes)
-    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos)
+    riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
     acciones = plan_de_accion(catalogo, hallazgos, riesgos)
     nombre = empresa or dominio or "Empresa"
-    texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones))
+    texto = generar_informe(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones, perfil=perfil))
     salida = Path(salida).with_suffix(".md")
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text(texto, encoding="utf-8")
@@ -139,7 +141,9 @@ def _cmd_informe(args) -> int:
         print("Indica al menos --escaneo, --m365 o --sesion.", file=sys.stderr)
         return 2
     catalogo = cargar_catalogo()
-    fuentes, empresa, dominio = [], args.empresa, args.dominio
+    from auditoria.perfil import Perfil
+
+    fuentes, empresa, dominio, perfil = [], args.empresa, args.dominio, None
     try:
         if args.escaneo:
             datos = _leer_json(Path(args.escaneo))
@@ -152,10 +156,11 @@ def _cmd_informe(args) -> int:
             sesion = _leer_json(Path(args.sesion))
             fuentes.append([Hallazgo.model_validate(c["hallazgo"]) for c in sesion["controles"].values()])
             empresa = empresa or sesion.get("empresa")
+            perfil = Perfil.model_validate(sesion["perfil"]) if sesion.get("perfil") else None
     except (OSError, ValueError, KeyError) as exc:
         print(f"No se pudo leer la entrada: {exc}", file=sys.stderr)
         return 2
-    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida)
+    _generar_informe(catalogo, fuentes, empresa, dominio, args.salida, perfil)
     return 0
 
 
@@ -216,6 +221,22 @@ def _cmd_m365(args) -> int:
     return 0
 
 
+def _cmd_alta(args) -> int:
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.perfil import preguntar_perfil
+
+    ruta = Path(args.sesion)
+    sesion = Sesion.abrir(ruta, args.empresa or ruta.stem)
+    if args.empresa:
+        sesion.empresa = args.empresa
+    sesion.perfil = preguntar_perfil(input, print, args.dominio or "").model_dump()
+    sesion.guardar()
+    print(f"Alta guardada en {ruta}")
+    return 0
+
+
 def _cmd_diagnosticar(args) -> int:
     """Escaneo, entrevista e informe seguidos."""
     from pathlib import Path
@@ -230,11 +251,23 @@ def _cmd_diagnosticar(args) -> int:
         print(exc, file=sys.stderr)
         return 2
     base = Path(args.carpeta)
+    from auditoria.perfil import Perfil, preguntar_perfil
+
+    sesion = Sesion.abrir(Path(args.sesion) if args.sesion else base / f"{dominio}.sesion.json", args.empresa or dominio)
+    if sesion.perfil is None:
+        sesion.perfil = preguntar_perfil(input, print, dominio).model_dump()
+        sesion.guardar()
+    perfil = Perfil.model_validate(sesion.perfil)
+    if args.m365_tenant and not perfil.autorizacion.firmada:
+        print("No consta autorización firmada: no se accede a Microsoft 365 del cliente. Regístrala con "
+              "`auditoria alta` y vuelve a lanzar.", file=sys.stderr)
+        return 2
     usa_m365 = bool(args.m365_tenant or args.m365_demo)
     pasos = 4 if usa_m365 else 3
     print(f"1/{pasos} Escaneo pasivo de {dominio}...")
     ctx = Contexto(resolutor=ResolutorDNS(), web=None if args.sin_web else ClienteWebReal(),
-                   ct=None if args.sin_subdominios else FuenteCrtSh())
+                   ct=None if args.sin_subdominios else FuenteCrtSh(), rdap=FuenteRDAP(),
+                   exposicion=None if args.sin_exposicion else FuenteInternetDB())
     escaneo = escanear_dominio(dominio, ctx, catalogo)
     ruta_escaneo = base / f"{dominio}.escaneo.json"
     ruta_escaneo.parent.mkdir(parents=True, exist_ok=True)
@@ -252,7 +285,6 @@ def _cmd_diagnosticar(args) -> int:
             json.dumps([h.model_dump(mode="json") for h in m365], ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"\n{pasos - 1}/{pasos} Entrevista")
-    sesion = Sesion.abrir(Path(args.sesion) if args.sesion else base / f"{dominio}.sesion.json", args.empresa or dominio)
     extra = {}
     if args.sin_ia:
         from auditoria.entrevista.sin_ia import AVISO_SIN_IA, ModeloSinIA
@@ -264,10 +296,13 @@ def _cmd_diagnosticar(args) -> int:
         modelo = ModeloClaude(modelo=args.modelo)
     areas = args.areas.split(",") if args.areas else None
     verificados = {h.control_id for h in m365 if h.estado != Estado.NO_EVALUADO}
-    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(sesion, areas, verificados)
+    sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
+    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
+        sesion, areas, verificados, sin_escaneo)
 
     print(f"\n{pasos}/{pasos} Informe")
-    _generar_informe(catalogo, [escaneo, m365, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md")
+    _generar_informe(catalogo, [escaneo, m365, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
+                     perfil)
     return 0
 
 
@@ -280,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="Salida en JSON")
     p.add_argument("--sin-web", action="store_true", help="No visitar la web del dominio")
     p.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
+    p.add_argument("--sin-exposicion", action="store_true",
+                   help="No consultar servicios expuestos en Shodan InternetDB")
     p.add_argument("--salida", help="Guardar también el resultado en este fichero JSON (para el informe)")
     p.set_defaults(func=_cmd_escanear)
     e = sub.add_parser("entrevistar", help="Entrevista guiada por IA sobre los controles no visibles desde fuera")
@@ -308,11 +345,18 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
     g.add_argument("--sin-web", action="store_true", help="No visitar la web del dominio")
     g.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
+    g.add_argument("--sin-exposicion", action="store_true",
+                   help="No consultar servicios expuestos en Shodan InternetDB")
     g.add_argument("--m365-tenant", help="Dominio o id del tenant de Microsoft 365 del cliente (opcional)")
     g.add_argument("--m365-app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
     g.add_argument("--m365-demo", nargs="?", const="premium", choices=["premium", "estandar"],
                    help="Usar la empresa de demostración de Microsoft 365 en lugar de un tenant real")
     g.set_defaults(func=_cmd_diagnosticar)
+    a = sub.add_parser("alta", help="Perfil del cliente y registro de la autorización firmada")
+    a.add_argument("--sesion", required=True, help="Fichero de la sesión del cliente")
+    a.add_argument("--empresa", help="Nombre de la empresa")
+    a.add_argument("--dominio", help="Dominio del cliente")
+    a.set_defaults(func=_cmd_alta)
     m = sub.add_parser("m365", help="Lee Microsoft 365 del cliente (solo lectura) y verifica controles")
     m.add_argument("--m365-tenant", help="Dominio (empresa.onmicrosoft.com) o id del tenant")
     m.add_argument("--demo", dest="m365_demo", nargs="?", const="premium", choices=["premium", "estandar"],

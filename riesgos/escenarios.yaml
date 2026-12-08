@@ -2,6 +2,7 @@
 # probabilidad_base: probabilidad de 1 a 5 sin ninguna salvaguarda (riesgo potencial).
 # impacto: daño de 1 a 5 si ocurre (económico, operativo, legal y reputacional). El consultor puede ajustarlo por cliente.
 # controles: salvaguardas del catálogo que reducen la probabilidad. Las críticas pesan el doble.
+# ajustes: cambios por el perfil del cliente (factores de perfil.py), con el resultado limitado a 1-5.
 # Fuentes de los escenarios: INCIBE (Protege tu empresa), ENISA Threat Landscape y CCN-CERT Ciberamenazas y tendencias.
 
 - id: R01
@@ -19,6 +20,8 @@
   impacto: 4
   dimensiones: [integridad, autenticidad]
   controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02]
+  ajustes:
+    pagos_frecuentes: {impacto: 1, probabilidad: 1}
 
 - id: R03
   nombre: Robo de cuentas por phishing o contraseñas filtradas
@@ -27,6 +30,8 @@
   impacto: 4
   dimensiones: [confidencialidad, integridad]
   controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03]
+  ajustes:
+    datos_sensibles: {impacto: 1}
 
 - id: R04
   nombre: Intrusión por acceso remoto o equipos de red expuestos
@@ -34,7 +39,9 @@
   probabilidad_base: 3
   impacto: 5
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, RED-01, RED-02, RED-03]
+  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, EXT-03, RED-01, RED-02, RED-03]
+  ajustes:
+    teletrabajo: {probabilidad: 1}
 
 - id: R05
   nombre: Explotación de vulnerabilidades sin parchear
@@ -42,11 +49,11 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PAR-01, PAR-02, PAR-03, PAR-04, EXT-01, WEB-03, INV-01, INV-02, PRO-01]
+  controles: [PAR-01, PAR-02, PAR-03, PAR-04, EXT-01, EXT-03, WEB-03, WEB-04, INV-01, INV-02, PRO-01]
 
 - id: R06
-  nombre: Pérdida de datos por avería, error o robo de un equipo
-  descripcion: Se pierden datos de negocio por un disco que falla, un borrado accidental o un portátil robado.
+  nombre: Pérdida de datos por avería
+  descripcion: Se pierden datos de negocio porque falla un disco, un servidor o un NAS.
   probabilidad_base: 3
   impacto: 4
   dimensiones: [disponibilidad, confidencialidad]
@@ -58,7 +65,9 @@
   probabilidad_base: 3
   impacto: 3
   dimensiones: [integridad, autenticidad]
-  controles: [WEB-01, WEB-02, WEB-03, EXT-01, EXT-02, DNS-02, DNS-03]
+  controles: [WEB-01, WEB-02, WEB-03, WEB-04, EXT-01, EXT-02, DNS-02, DNS-03, DNS-04]
+  ajustes:
+    venta_online: {impacto: 1}
 
 - id: R08
   nombre: Abuso de cuentas con privilegios
@@ -75,6 +84,8 @@
   impacto: 4
   dimensiones: [confidencialidad]
   controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06]
+  ajustes:
+    datos_sensibles: {impacto: 1}
 
 - id: R10
   nombre: Incidente a través de un proveedor
@@ -83,3 +94,36 @@
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
   controles: [PRV-01, PRV-02, MFA-03, ACC-01, ACC-02, INC-01, COP-02]
+  ajustes:
+    proveedor_nis2: {impacto: 1}
+
+- id: R11
+  nombre: Caída de un proveedor o servicio crítico
+  descripcion: El correo, la nube, el programa de gestión o el proveedor informático dejan de estar disponibles durante días.
+  probabilidad_base: 3
+  impacto: 4
+  dimensiones: [disponibilidad]
+  controles: [COP-01, COP-02, COP-03, PRV-01, INC-01, INV-02, DNS-04]
+  ajustes:
+    venta_online: {impacto: 1}
+
+- id: R12
+  nombre: Pérdida o robo de un portátil o móvil
+  descripcion: Un equipo con acceso a datos y cuentas de la empresa se pierde o se roba fuera de la oficina.
+  probabilidad_base: 3
+  impacto: 3
+  dimensiones: [confidencialidad, disponibilidad]
+  controles: [PRO-03, PRO-04, INV-01, MFA-01, COP-01, ACC-01]
+  ajustes:
+    teletrabajo: {probabilidad: 1}
+    datos_sensibles: {impacto: 1}
+
+- id: R13
+  nombre: Error humano
+  descripcion: Un borrado, un envío al destinatario equivocado o un cambio de configuración erróneo expone o destruye información.
+  probabilidad_base: 4
+  impacto: 3
+  dimensiones: [confidencialidad, integridad, disponibilidad]
+  controles: [FOR-01, GOB-02, COP-01, COP-03, ACC-03, PRO-05]
+  ajustes:
+    datos_sensibles: {impacto: 1}

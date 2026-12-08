@@ -15,6 +15,8 @@
     parcial: Se sabe a quién llamar, pero no está escrito.
     no_cumple: No está definido.
   recomendacion: Designar un responsable y preparar una ficha de contactos de emergencia (proveedor informático, línea 017 de INCIBE, aseguradora, AEPD) guardada también en papel o en el móvil.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (una hoja de contactos)"
   referencias:
     cis: ["17.1", "17.2"]
     nist_csf: [GV.RR-02, RS.CO-02]
@@ -39,6 +41,8 @@
     parcial: Se conoce la obligación de notificar, pero no hay procedimiento escrito o registro.
     no_cumple: No hay procedimiento ni se conoce la obligación.
   recomendacion: Escribir un procedimiento de una página (detectar, aislar, avisar, recuperar, notificar) y llevar un registro de incidentes, aunque sean menores, como pide el artículo 33.5 del RGPD.
+  esfuerzo: medio
+  coste_orientativo: "0 € (redactar procedimiento; plantillas INCIBE)"
   referencias:
     cis: ["17.3"]
     nist_csf: [RS.MA-01, RS.CO-02]
@@ -62,6 +66,8 @@
     parcial: Activado con conservación menor de 90 días o solo en parte de los servicios.
     no_cumple: Desactivado o desconocido.
   recomendacion: Comprobar que el registro de auditoría de la suite está activado y conservar al menos 90 días; pedir al proveedor que revise alertas de inicios de sesión sospechosos.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
   referencias:
     cis: ["8.1", "8.2", "8.3"]
     nist_csf: [PR.PS-04, DE.CM-09]

@@ -15,6 +15,8 @@
     parcial: Clave propia pero sin cambiar en años.
     no_cumple: Clave de fábrica, WEP o red abierta.
   recomendacion: Usar WPA2 o WPA3 con una clave larga propia, desactivar WPS y cambiar la clave cuando salga alguien de la empresa.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración del router)"
   referencias:
     cis: ["4.2", "4.7"]
     nist_csf: [PR.IR-01]
@@ -38,6 +40,8 @@
     parcial: Red de invitados para visitas, pero cámaras o IoT en la red de trabajo.
     no_cumple: Todo en la misma red.
   recomendacion: Activar la red de invitados del router para visitas y móviles personales, y pasar cámaras y otros dispositivos a esa red o a una VLAN aparte.
+  esfuerzo: medio
+  coste_orientativo: "0 € si el router lo permite; 50-150 € si hay que cambiarlo"
   referencias:
     cis: ["12.2"]
     nist_csf: [PR.IR-01]
@@ -61,6 +65,8 @@
     parcial: Algún servicio expuesto con contraseña robusta y actualizado.
     no_cumple: Escritorio remoto, NAS, cámaras o administración del router expuestos a internet.
   recomendacion: Cerrar las redirecciones de puertos innecesarias, no exponer nunca el escritorio remoto (RDP), acceder desde fuera solo por VPN con MFA y desactivar la administración remota del router.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración); VPN 0-5 €/usuario/mes"
   referencias:
     cis: ["4.2", "4.4", "12.1"]
     nist_csf: [PR.IR-01, PR.PS-01]

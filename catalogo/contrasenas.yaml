@@ -13,6 +13,8 @@
     parcial: Gestor en uso por parte de la plantilla, o solo para contraseñas compartidas.
     no_cumple: Contraseñas en papel, hojas de cálculo, navegador sin control o repetidas.
   recomendacion: Implantar un gestor de contraseñas corporativo y mover a él las credenciales compartidas.
+  esfuerzo: medio
+  coste_orientativo: "2-5 €/usuario/mes (gestor de contraseñas de empresa)"
   referencias:
     cis: ["5.2"]
     nist_csf: [PR.AA-01]
@@ -35,6 +37,8 @@
     parcial: Alguna cuenta compartida justificada, o dudas sobre algún equipo.
     no_cumple: Equipos con contraseña de fábrica o cuentas compartidas de uso general.
   recomendacion: Cambiar todas las contraseñas de fábrica y crear cuentas personales; documentar las cuentas compartidas inevitables en el gestor de contraseñas.
+  esfuerzo: medio
+  coste_orientativo: "0 € (cambiar claves y crear cuentas individuales)"
   referencias:
     cis: ["4.7", "5.2"]
     nist_csf: [PR.AA-01]
@@ -55,6 +59,8 @@
     parcial: Longitud mínima inferior, o caducidad periódica forzada que fomenta contraseñas débiles.
     no_cumple: Sin política o desconocida.
   recomendacion: Exigir longitud mínima, bloquear contraseñas comunes y cambiarlas solo cuando haya indicio de compromiso.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
   referencias:
     cis: ["5.2"]
     nist_csf: [PR.AA-01]

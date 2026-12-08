@@ -15,6 +15,8 @@
     parcial: Inventario incompleto o desactualizado.
     no_cumple: Sin inventario.
   recomendacion: Llevar una hoja con cada equipo (tipo, usuario, sistema operativo, fecha de compra) y revisarla cada seis meses; decidir qué equipos personales pueden acceder y con qué condiciones.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (hoja de cálculo o Intune)"
   referencias:
     cis: ["1.1", "1.2"]
     nist_csf: [ID.AM-01]
@@ -38,6 +40,8 @@
     parcial: Se conocen los principales, pero sin lista o sin saber quién los administra.
     no_cumple: No se sabe.
   recomendacion: Hacer una lista de software y servicios en la nube con su responsable y la cuenta de administrador, y eliminar lo que no se use.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (hoja de cálculo)"
   referencias:
     cis: ["2.1", "2.2"]
     nist_csf: [ID.AM-02]
@@ -61,6 +65,8 @@
     parcial: Se sabe dónde están, pero hay datos importantes en equipos personales o USB.
     no_cumple: No se sabe dónde están.
   recomendacion: Centralizar los datos importantes en una carpeta o servicio común con copia y permisos, y evitar que queden solo en equipos individuales o memorias USB.
+  esfuerzo: medio
+  coste_orientativo: "0 € (organizar carpetas)"
   referencias:
     cis: ["3.1", "3.2"]
     nist_csf: [ID.AM-07]
