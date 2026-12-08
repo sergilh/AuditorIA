@@ -7,7 +7,9 @@ import json
 import sys
 
 from auditoria.catalogo import cargar_catalogo
-from auditoria.escaneo.correo_dns import escanear_dominio
+from auditoria.escaneo.contexto import Contexto
+from auditoria.escaneo.fuentes import ClienteWebReal, FuenteCrtSh
+from auditoria.escaneo.orquestador import escanear_dominio
 from auditoria.escaneo.resolutor import ResolutorDNS
 from auditoria.modelos import Estado
 
@@ -34,7 +36,12 @@ def _cmd_catalogo(_args) -> int:
 def _cmd_escanear(args) -> int:
     catalogo = cargar_catalogo()
     try:
-        hallazgos = escanear_dominio(args.dominio, ResolutorDNS(), catalogo)
+        ctx = Contexto(
+            resolutor=ResolutorDNS(),
+            web=None if args.sin_web else ClienteWebReal(),
+            ct=None if args.sin_subdominios else FuenteCrtSh(),
+        )
+        hallazgos = escanear_dominio(args.dominio, ctx, catalogo)
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -46,7 +53,7 @@ def _cmd_escanear(args) -> int:
         print(f"{_ICONO[h.estado]}{h.control_id}  {control.titulo}")
         etiqueta = f"  [severidad: {h.severidad.value}]" if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL) else ""
         print(f"     {h.resumen}{etiqueta}")
-        for d in h.detalles:
+        for d in h.detalles[:8]:
             print(f"     - {d}")
     return 0
 
@@ -58,6 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("escanear", help="Comprobaciones pasivas de correo y DNS de un dominio")
     p.add_argument("dominio")
     p.add_argument("--json", action="store_true", help="Salida en JSON")
+    p.add_argument("--sin-web", action="store_true", help="No visitar la web del dominio")
+    p.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
     p.set_defaults(func=_cmd_escanear)
     args = parser.parse_args(argv)
     return args.func(args)

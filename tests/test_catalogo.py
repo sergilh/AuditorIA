@@ -1,7 +1,7 @@
 import pytest
 
 from auditoria.catalogo import ErrorCatalogo, cargar_catalogo
-from auditoria.escaneo.correo_dns import COMPROBACIONES
+from auditoria.escaneo.orquestador import COMPROBACIONES
 from auditoria.modelos import Metodo
 
 

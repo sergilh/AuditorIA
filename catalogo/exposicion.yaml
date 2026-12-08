@@ -1,0 +1,38 @@
+# Área: exposición externa del dominio (subdominios visibles en internet)
+- id: EXT-01
+  area: exposicion
+  titulo: Subdominios públicos inventariados
+  descripcion: Los subdominios que aparecen en los registros públicos de certificados están identificados y ninguno expone servicios delicados u olvidados.
+  severidad_si_falla: media
+  metodos: [escaneo, entrevista]
+  comprobacion: subdominios
+  preguntas:
+    - ¿Reconocéis todos estos subdominios? ¿Alguno es de pruebas o de un servicio que ya no usáis?
+  criterios:
+    cumple: Todos los subdominios conocidos y en uso.
+    parcial: Hay subdominios con nombre de servicio delicado (VPN, administración, pruebas, copias) pendientes de revisar.
+    no_cumple: El cliente no reconoce subdominios activos o hay servicios olvidados expuestos.
+  recomendacion: Revisar la lista de subdominios con el proveedor de la web y retirar los que no se usen.
+  referencias:
+    cis: ["1.1", "12.1"]
+    nist_csf: [ID.AM-02]
+    nis2: ["21.2.i"]
+    iso27001: [A.5.9]
+
+- id: EXT-02
+  area: exposicion
+  titulo: Sin subdominios huérfanos
+  descripcion: Ningún subdominio apunta (CNAME) a un servicio en la nube dado de baja, que un tercero podría reclamar para suplantar a la empresa.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  comprobacion: huerfanos
+  criterios:
+    cumple: Ningún CNAME apunta a un recurso inexistente en un servicio reclamable.
+    parcial: No aplica.
+    no_cumple: Al menos un subdominio apunta a un recurso borrado en un servicio reclamable.
+  recomendacion: Borrar del DNS los registros que apuntan a servicios dados de baja y revisarlo cada vez que se retire un servicio.
+  referencias:
+    cis: ["4.1"]
+    nist_csf: [ID.AM-02, PR.PS-01]
+    nis2: ["21.2.e"]
+    iso27001: [A.8.9]

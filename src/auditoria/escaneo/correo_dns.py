@@ -11,8 +11,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from auditoria.escaneo.resolutor import ErrorDNS, Resolutor
-from auditoria.modelos import Control, Estado, Hallazgo, Respaldo, Severidad
+from auditoria.escaneo.resolutor import Resolutor
+from auditoria.modelos import Estado
 
 LIMITE_CONSULTAS_SPF = 10
 
@@ -274,44 +274,3 @@ COMPROBACIONES: dict[str, Callable[[Resolutor, str], Resultado]] = {
     "dnssec": comprobar_dnssec,
     "caa": comprobar_caa,
 }
-
-
-# ---------------------------------------------------------------- orquestación
-
-_BAJAR = {Severidad.CRITICA: Severidad.ALTA, Severidad.ALTA: Severidad.MEDIA,
-          Severidad.MEDIA: Severidad.BAJA, Severidad.BAJA: Severidad.BAJA}
-
-
-def severidad_para(control: Control, estado: Estado) -> Severidad:
-    """Un incumplimiento hereda la severidad del control; un parcial, un nivel menos."""
-    if estado == Estado.NO_CUMPLE:
-        return control.severidad_si_falla
-    if estado == Estado.PARCIAL:
-        return _BAJAR[control.severidad_si_falla]
-    return Severidad.BAJA
-
-
-def escanear_dominio(dominio: str, resolutor: Resolutor, catalogo: dict[str, Control]) -> list[Hallazgo]:
-    """Ejecuta todas las comprobaciones automáticas del catálogo contra el dominio."""
-    dominio = normalizar_dominio(dominio)
-    hallazgos = []
-    for control in catalogo.values():
-        if not control.comprobacion:
-            continue
-        funcion = COMPROBACIONES.get(control.comprobacion)
-        if funcion is None:
-            raise KeyError(f"{control.id}: comprobación desconocida {control.comprobacion!r}")
-        try:
-            res = funcion(resolutor, dominio)
-        except ErrorDNS as exc:
-            res = Resultado(Estado.NO_EVALUADO, "No se pudo completar la consulta DNS.", [str(exc)])
-        hallazgos.append(Hallazgo(
-            control_id=control.id,
-            estado=res.estado,
-            respaldo=Respaldo.VERIFICADO,
-            severidad=severidad_para(control, res.estado),
-            resumen=res.resumen,
-            detalles=res.detalles,
-            evidencia={"dominio": dominio, **res.evidencia},
-        ))
-    return hallazgos

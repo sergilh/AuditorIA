@@ -1,0 +1,55 @@
+# Área: web pública del dominio (lo que ve cualquier visitante)
+- id: WEB-01
+  area: web
+  titulo: Web servida por HTTPS
+  descripcion: La web responde por HTTPS y las visitas por HTTP se redirigen a HTTPS.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  comprobacion: https
+  criterios:
+    cumple: HTTPS disponible y HTTP redirige a HTTPS (o no se sirve por HTTP).
+    parcial: HTTPS disponible pero HTTP no redirige.
+    no_cumple: La web solo responde por HTTP.
+  recomendacion: Servir la web solo por HTTPS y redirigir todo el tráfico HTTP.
+  referencias:
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.h"]
+    rgpd: ["32.1.a"]
+    ens: [mp.s.2]
+    iso27001: [A.8.24]
+
+- id: WEB-02
+  area: web
+  titulo: Certificado TLS válido y vigente
+  descripcion: El certificado de la web es de confianza, corresponde al dominio y no está a punto de caducar.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  comprobacion: certificado
+  criterios:
+    cumple: Certificado válido con más de 15 días de vigencia.
+    parcial: Certificado válido que caduca en menos de 15 días.
+    no_cumple: Certificado caducado, autofirmado o de otro dominio.
+  recomendacion: Usar un certificado de una autoridad reconocida con renovación automática.
+  referencias:
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.h"]
+    ens: [mp.s.2]
+    iso27001: [A.8.24]
+
+- id: WEB-03
+  area: web
+  titulo: Cabeceras de seguridad de la web
+  descripcion: La web envía las cabeceras básicas que protegen a los visitantes (HSTS, nosniff, protección contra incrustación y Referrer-Policy).
+  severidad_si_falla: media
+  metodos: [escaneo]
+  comprobacion: cabeceras
+  criterios:
+    cumple: Las cuatro cabeceras básicas presentes y HSTS de al menos 180 días.
+    parcial: HSTS presente o al menos dos cabeceras básicas.
+    no_cumple: Ninguna o solo una cabecera básica.
+  recomendacion: Pedir al proveedor de la web que añada las cabeceras de seguridad y oculte las versiones del servidor.
+  referencias:
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [mp.s.2]
+    iso27001: [A.8.9]

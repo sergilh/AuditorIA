@@ -8,8 +8,11 @@ Diseño completo: [AuditorIA: diseño del diagnóstico de ciberseguridad para py
 
 Primera versión (fase 1 del MVP):
 
-- **Catálogo de controles** (`catalogo/*.yaml`): 24 controles de correo, DNS, MFA, contraseñas, copias de seguridad y parches. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
-- **Escaneo pasivo de correo y DNS** (`src/auditoria/escaneo/`): SPF, DMARC (RFC 9989), DKIM, MTA-STS, TLS-RPT, MX, DNSSEC y CAA. Solo hace consultas DNS públicas.
+- **Catálogo de controles** (`catalogo/*.yaml`): 29 controles de correo, DNS, web, exposición externa, MFA, contraseñas, copias de seguridad y parches. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
+- **Escaneo externo pasivo** (`src/auditoria/escaneo/`):
+  - Correo y DNS: SPF, DMARC (RFC 9989), DKIM, MTA-STS, TLS-RPT, MX, DNSSEC y CAA.
+  - Web: HTTPS y redirección, certificado (validez y caducidad) y cabeceras de seguridad. Visita solo la portada, como un navegador.
+  - Exposición: subdominios publicados en los registros de transparencia de certificados (vía crt.sh) y subdominios huérfanos que apuntan a servicios en la nube dados de baja.
 - **Esquema de base de datos** (`supabase/migrations/`): tablas de clientes, evaluaciones, respuestas, pruebas, hallazgos, riesgos, acciones e informes, con seguridad por filas para que cada consultor vea solo lo suyo.
 
 Pendiente: agente entrevistador, evaluadores por área, agente de riesgos, informe y panel de revisión.
@@ -25,7 +28,12 @@ pip install -e ".[dev]"
 auditoria catalogo                 # valida el catálogo y muestra un resumen
 auditoria escanear empresa.es      # escaneo pasivo de correo y DNS
 auditoria escanear empresa.es --json
+auditoria escanear empresa.es --sin-web --sin-subdominios   # solo DNS
 ```
+
+En Windows con Control de aplicaciones activo, usar `python -m pip ...`, `python -m auditoria.cli ...` y `python -m pytest`.
+
+crt.sh es un servicio público gratuito y a veces tarda o no responde; en ese caso los controles de subdominios quedan como no evaluados.
 
 Leyenda del escaneo: `OK` cumple, `~~` parcial, `XX` no cumple, `??` no evaluado.
 
