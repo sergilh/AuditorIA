@@ -5,16 +5,31 @@ from dataclasses import asdict
 from pathlib import Path
 
 from auditoria.instantanea import Instantanea
-from auditoria.recolector.importar import leer, normalizar
+import tempfile
+
+from auditoria.recolector.importar import FORMATO_SONDA, extraer_zip, leer, normalizar
 
 OBLIGATORIAS = ("equipo", "sistema", "parches", "antivirus", "cortafuegos", "administradores", "bloqueo",
                 "servicios", "copias", "software", "errores")
 
-rutas = [p for a in sys.argv[1:] for p in (sorted(Path(a).glob("*.json")) if Path(a).is_dir() else [Path(a)])]
+argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
+rutas = [p for a in argumentos for p in (sorted(Path(a).glob("*.json")) + sorted(Path(a).glob("*.zip"))
+                                           if Path(a).is_dir() else [Path(a)])]
+temporal = Path(tempfile.mkdtemp())
+rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.stem) if r.suffix == ".zip" else [r])]
 if not rutas:
     sys.exit("No se ha generado ningún fichero.")
+sondas = 0
 for ruta in rutas:
     datos = leer(ruta)
+    if datos.get("formato") == FORMATO_SONDA:
+        sondas += 1
+        print(f"{ruta.name}: sonda en {datos.get('equipo_sonda')}")
+        for o in datos["objetivos"]:
+            print(f"  {o.get('equipo')}: {o.get('estado')} {o.get('motivo') or ''}")
+        if "--sonda-leida" in sys.argv and not any(o.get("estado") == "leido" for o in datos["objetivos"]):
+            sys.exit("La sonda no pudo leer ningún equipo a distancia.")
+        continue
     faltan = [k for k in OBLIGATORIAS if k not in datos]
     if faltan:
         sys.exit(f"{ruta.name}: faltan secciones {faltan}")
@@ -26,4 +41,6 @@ for ruta in rutas:
         sys.exit(f"{ruta.name}: no se leyó el nombre o la versión del sistema")
     if equipo.cortafuegos_ok is None:
         sys.exit(f"{ruta.name}: no se leyó el cortafuegos")
+if "--sonda-leida" in sys.argv and not sondas:
+    sys.exit("Falta el resumen de la sonda (sonda.json).")
 print("Ficheros válidos.")

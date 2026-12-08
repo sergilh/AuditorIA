@@ -704,10 +704,24 @@ def _cmd_recolector(args) -> int:
             shutil.rmtree(destino)
         rutas = ficheros_demo()
     else:
+        import tempfile
+
+        from auditoria.recolector.importar import extraer_zip
+
         rutas = []
+        temporal = Path(tempfile.mkdtemp(prefix="auditoria-sonda-"))
         for r in args.ficheros:
             r = Path(r)
-            rutas += sorted(r.glob("*.json")) if r.is_dir() else [r]
+            if r.is_dir():
+                rutas += sorted(r.glob("*.json")) + sorted(r.glob("*.zip"))
+            else:
+                rutas.append(r)
+        try:
+            rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.stem) if r.suffix.lower() == ".zip"
+                                                 else [r])]
+        except (OSError, ErrorRecolector) as exc:
+            print(exc, file=sys.stderr)
+            return 2
         if not rutas and not destino.exists():
             print("Indica los ficheros (o la carpeta) que generó el recolector, o usa --demo.", file=sys.stderr)
             return 2

@@ -17,6 +17,8 @@ from auditoria.conectores.m365 import WINDOWS_COMPILACION_MINIMA
 from auditoria.instantanea import Evidencia, Instantanea, Recogida
 
 FORMATO = "auditoria-recolector"
+FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
+MAX_FICHERO = 30 * 1024 * 1024
 DEMO = Path(__file__).parent / "demo"
 
 # Windows Server 2016 (14393) tiene soporte hasta el 12-1-2027; 2012 R2 (9600) ya no. Revisar en enero.
@@ -67,6 +69,10 @@ def leer(ruta: Path) -> dict:
         datos = json.loads(texto)
     except json.JSONDecodeError as exc:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
+    if isinstance(datos, dict) and datos.get("formato") == FORMATO_SONDA:
+        if datos.get("version") != 1 or not isinstance(datos.get("objetivos"), list):
+            raise ErrorRecolector(f"{Path(ruta).name}: resumen de la sonda no válido.")
+        return datos
     if not isinstance(datos, dict) or datos.get("formato") != FORMATO:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un fichero del recolector de AuditorIA.")
     if datos.get("version") != 1:
@@ -333,15 +339,58 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
     return equipo
 
 
+def cobertura_a_evidencia(inst: Instantanea, datos: dict) -> None:
+    """Resumen de la sonda: qué ordenadores había y cuáles se pudieron leer (los demás, sin revisar)."""
+    fecha = _fecha(datos.get("recogido")) or datetime.now(timezone.utc)
+    ident = "sonda/cobertura"
+    while inst.obtener(ident):
+        ident += "-2"
+    objetivos = [{k: o.get(k) for k in ("equipo", "ip", "origen", "estado", "motivo", "fichero")}
+                 for o in datos.get("objetivos") or [] if isinstance(o, dict)]
+    inst.agregar(Evidencia(id=ident, fuente="recolector", agente="red", sujeto=str(datos.get("equipo_sonda") or "?"),
+                           tipo="cobertura_sonda", recogida=fecha, datos={
+                               "equipo_sonda": datos.get("equipo_sonda"), "credencial": datos.get("credencial"),
+                               "red_revisada": datos.get("red_revisada"), "objetivos": objetivos}))
+
+
 def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -> list[Equipo]:
     equipos = []
     for ruta in rutas:
-        equipos.append(a_evidencias(inst, leer(ruta), str(ruta)))
+        datos = leer(ruta)
+        if datos.get("formato") == FORMATO_SONDA:
+            cobertura_a_evidencia(inst, datos)
+        else:
+            equipos.append(a_evidencias(inst, datos, str(ruta)))
     if equipos:
         nombres = ", ".join(e.nombre for e in equipos)
         inst.registrar(Recogida(fuente="recolector", alcance=f"{len(equipos)} equipos: {nombres}",
                                 demostracion=demostracion))
     return equipos
+
+
+def extraer_zip(ruta: Path, destino: Path) -> list[Path]:
+    """Saca del .zip de la sonda los ficheros JSON (sin carpetas ni rutas) y los valida todos."""
+    import zipfile
+
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    salida = []
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            miembros = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith(".json")]
+            if not miembros:
+                raise ErrorRecolector(f"{Path(ruta).name}: el .zip no contiene ficheros de la sonda.")
+            for m in miembros:
+                if m.file_size > MAX_FICHERO:
+                    raise ErrorRecolector(f"{m.filename}: demasiado grande.")
+                nombre = re.sub(r"[^\w.-]", "_", Path(m.filename.replace("\\", "/")).name)[-100:]
+                fichero = destino / nombre
+                fichero.write_bytes(z.read(m))
+                leer(fichero)
+                salida.append(fichero)
+    except zipfile.BadZipFile as exc:
+        raise ErrorRecolector(f"{Path(ruta).name}: no es un .zip válido.") from exc
+    return salida
 
 
 def ficheros_demo() -> list[Path]:

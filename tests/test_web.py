@@ -128,3 +128,22 @@ def test_peticiones_en_el_portal(web, tmp_path):
     enlace = re.search(r'href="(/c/[\w-]+)"', pagina).group(1)
     assert "Información que nos falta" in web.get(enlace).text
     assert "Lo pide la revisión técnica" in web.get(f"{enlace}/pruebas").text
+
+
+def test_subir_zip_de_la_sonda(web, tmp_path):
+    import io
+    import json
+    import zipfile
+
+    from auditoria.recolector.importar import ficheros_demo
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("sonda.json", json.dumps({"formato": "auditoria-sonda", "version": 1, "recogido": "2026-12-08T12:00:00Z",
+                                             "equipo_sonda": "SERVIDOR", "objetivos": [
+                                                 {"equipo": "PC-ALMACEN", "estado": "sin_respuesta"}]}))
+        for f in ficheros_demo()[:2]:
+            z.write(f, f.name)
+    r = web.post("/clientes/pyme.es/recolector", files=[("ficheros", ("sonda.zip", buf.getvalue(), "application/zip"))])
+    assert r.status_code == 200 and "Equipos del recolector: 2" in r.text
+    assert "PC-ALMACEN" in r.text

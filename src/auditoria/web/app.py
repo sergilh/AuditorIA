@@ -265,7 +265,8 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         from auditoria.instantanea import AGENTES
 
         carpeta = carpeta_recolector(dominio)
-        equipos = sorted(p.name for p in carpeta.glob("*.json")) if carpeta.exists() else []
+        equipos = sorted(p.name for p in carpeta.glob("*.json") if not p.name.startswith("sonda")) \
+            if carpeta.exists() else []
         inst = instantanea(dominio)
         ruta = almacen.ruta(dominio, "agentes.json")
         datos = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
@@ -293,7 +294,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     @app.post("/clientes/{dominio}/recolector")
     async def subir_recolector(dominio: str, ficheros: list[UploadFile] = File(...)):
         """Ficheros JSON del recolector (uno por equipo). Se validan todos antes de guardar ninguno."""
-        from auditoria.recolector.importar import ErrorRecolector, leer
+        from auditoria.recolector.importar import ErrorRecolector, extraer_zip, leer
 
         exigir(dominio)
         carpeta = carpeta_recolector(dominio)
@@ -306,9 +307,15 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                 nombre = re.sub(r"[^\w.-]", "_", Path(f.filename or "equipo.json").name)[-80:]
                 if len(datos) > MAX_SUBIDA:
                     raise HTTPException(400, f"{nombre}: pasa de 30 MB")
-                ruta = temporal / (nombre if nombre.endswith(".json") else nombre + ".json")
-                ruta.write_bytes(datos)
                 try:
+                    if nombre.lower().endswith(".zip"):  # resultado de la sonda
+                        zip_ = temporal / f".{nombre}"
+                        zip_.write_bytes(datos)
+                        extraer_zip(zip_, temporal)
+                        zip_.unlink()
+                        continue
+                    ruta = temporal / (nombre if nombre.endswith(".json") else nombre + ".json")
+                    ruta.write_bytes(datos)
                     leer(ruta)
                 except ErrorRecolector as exc:
                     raise HTTPException(400, str(exc)) from exc

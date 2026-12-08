@@ -23,10 +23,17 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Salida salida
       - run: python scripts/validar_recolector.py salida
+      # La sonda lee "otro" equipo a distancia: aquí el mismo runner por 127.0.0.2 (WMI + Admin$), con la sesión actual.
+      - name: Sonda (lectura remota por WMI)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos 127.0.0.2 -SinRed -SinCredencial -Salida salida-sonda
+      - run: python scripts/validar_recolector.py salida-sonda --sonda-leida
       - uses: actions/upload-artifact@v4
         with:
           name: recolector-windows
-          path: salida/
+          path: |
+            salida/
+            salida-sonda/
 
   macos:
     runs-on: macos-latest

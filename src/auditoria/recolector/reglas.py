@@ -285,11 +285,30 @@ def panel_sin_cifrar(eqs, inst):
                      detalles, evidencia)
 
 
+ESTADOS_SONDA = {"sin_respuesta": "no responde", "sin_credencial": "sin cuenta de administrador",
+                 "sin_permiso": "la cuenta no es administradora", "wmi_bloqueado": "WMI bloqueado",
+                 "sin_admin_share": "Admin$ no accesible", "error": "error"}
+
+
 def equipos_sin_revisar(eqs, inst):
+    revisados = {e["nombre"].split(".")[0].upper() for e in eqs}
+    cobertura = inst.buscar(tipo="cobertura_sonda")
+    if cobertura:
+        objetivos = [o for ev in cobertura for o in ev.datos.get("objetivos") or []]
+        faltan = [f"{o['equipo']} ({ESTADOS_SONDA.get(o.get('estado'), o.get('estado'))})" for o in objetivos
+                  if o.get("estado") != "leido" and str(o.get("equipo") or "").split(".")[0].upper() not in revisados]
+        total = len(objetivos) + 1  # más el equipo donde corrió la sonda
+        evidencia = {"ordenadores_conocidos": total, "revisados": len(eqs), "sin_revisar": len(faltan),
+                     "leidos_por_sonda": sum(1 for o in objetivos if o.get("estado") == "leido")}
+        detalles = [f"Ordenadores sin revisar: {', '.join(faltan)}"] if faltan else []
+        if not faltan:
+            return Resultado(Estado.CUMPLE, f"Los {total} ordenadores conocidos (directorio y red) están revisados.",
+                             detalles, evidencia)
+        return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
+                         f"{len(faltan)} de {total} ordenadores sin revisar.", detalles, evidencia)
     disp = _dispositivos(inst)
     if not disp:
         return None
-    revisados = {e["nombre"].split(".")[0].upper() for e in eqs}
     ordenadores = [d for d in disp if _es_ordenador(d)]
     faltan = [_nombre_disp(d) for d in ordenadores if not d.get("es_este_equipo")
               and (not d.get("nombre") or d["nombre"].split(".")[0].upper() not in revisados)]
@@ -601,7 +620,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-06": (escritorio_remoto, ("equipo_servicios",)),
     "RED-07": (smb1, ("equipo_servicios",)),
     "RED-08": (compartir_en_puestos, ("equipo_servicios",)),
-    "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios")),
+    "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios", "cobertura_sonda")),
     "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
     "PRO-08": (uac, ("equipo_proteccion",)),
     "PRO-09": (protecciones_mac, ("equipo_proteccion",)),
