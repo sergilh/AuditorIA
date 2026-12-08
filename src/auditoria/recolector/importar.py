@@ -414,10 +414,27 @@ def cobertura_a_evidencia(inst: Instantanea, datos: dict) -> None:
                                "red_revisada": datos.get("red_revisada"), "objetivos": objetivos}))
 
 
-def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -> list[Equipo]:
-    equipos = []
+def _mas_recientes(rutas: list[Path]) -> list[tuple[Path, dict]]:
+    """Lee los ficheros y, si un equipo aparece varias veces (se pasó el recolector otra vez), deja el último."""
+    leidos, ultimo = [], {}
     for ruta in rutas:
         datos = leer(ruta)
+        if datos.get("formato") == FORMATO:
+            clave = str((datos.get("equipo") or {}).get("nombre") or ruta.name).upper()
+            previo = ultimo.get(clave)
+            if previo is not None and str(leidos[previo][1].get("recogido") or "") > str(datos.get("recogido") or ""):
+                continue
+            if previo is not None:
+                leidos[previo] = (ruta, datos)
+                continue
+            ultimo[clave] = len(leidos)
+        leidos.append((ruta, datos))
+    return leidos
+
+
+def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -> list[Equipo]:
+    equipos = []
+    for ruta, datos in _mas_recientes(rutas):
         if datos.get("formato") == FORMATO_SONDA:
             cobertura_a_evidencia(inst, datos)
         elif datos.get("formato") == FORMATO_VULNERABILIDADES:
