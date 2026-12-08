@@ -41,6 +41,7 @@ Necesita una clave de la API de Anthropic ([console.anthropic.com](https://conso
 export ANTHROPIC_API_KEY=...          # Windows PowerShell: $env:ANTHROPIC_API_KEY="..."
 auditoria entrevistar --sesion sesiones/pyme-x.sesion.json --empresa "Pyme X"
 auditoria entrevistar --sesion sesiones/pyme-x.sesion.json --areas mfa,copias   # solo esas áreas
+auditoria entrevistar --sesion sesiones/prueba.sesion.json --areas mfa --sin-ia   # sin IA ni créditos: preguntas del catálogo y elección por número
 ```
 
 Si se vuelve a lanzar con el mismo fichero de sesión, retoma donde se quedó. Las sesiones contienen datos del cliente: la carpeta `sesiones/` está excluida de git.

@@ -118,8 +118,9 @@ class Salir(Exception):
 
 class Entrevistador:
     def __init__(self, catalogo: dict[str, Control], modelo: ModeloConversacion,
-                 preguntar: Callable[[str], str], mostrar: Callable[[str], None]):
+                 preguntar: Callable[[str], str], mostrar: Callable[[str], None], aviso: str = AVISO_IA):
         self.catalogo = catalogo
+        self.aviso = aviso
         self.modelo = modelo
         self.preguntar = preguntar
         self.mostrar = mostrar
@@ -127,7 +128,7 @@ class Entrevistador:
     def entrevistar(self, sesion: Sesion, areas: list[str] | None = None) -> Sesion:
         pendientes = [c for c in controles_de_entrevista(self.catalogo, areas) if c.id not in sesion.controles]
         if not sesion.controles:
-            self.mostrar(AVISO_IA)
+            self.mostrar(self.aviso)
         else:
             self.mostrar(f"Retomamos la entrevista: quedan {len(pendientes)} temas.")
         try:

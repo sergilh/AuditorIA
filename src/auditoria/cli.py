@@ -67,13 +67,20 @@ def _cmd_entrevistar(args) -> int:
     catalogo = cargar_catalogo()
     ruta = Path(args.sesion)
     sesion = Sesion.abrir(ruta, args.empresa or ruta.stem)
-    try:
-        modelo = ModeloClaude(modelo=args.modelo)
-    except ImportError:
-        print("Falta el paquete anthropic: python -m pip install -e .", file=sys.stderr)
-        return 2
+    extra = {}
+    if args.sin_ia:
+        from auditoria.entrevista.sin_ia import AVISO_SIN_IA, ModeloSinIA
+
+        modelo = ModeloSinIA()
+        extra["aviso"] = AVISO_SIN_IA
+    else:
+        try:
+            modelo = ModeloClaude(modelo=args.modelo)
+        except ImportError:
+            print("Falta el paquete anthropic: python -m pip install -e .", file=sys.stderr)
+            return 2
     areas = args.areas.split(",") if args.areas else None
-    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print).entrevistar(sesion, areas)
+    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(sesion, areas)
 
     print(f"\nResultado guardado en {ruta}")
     for h in sesion.hallazgos():
@@ -96,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--empresa", help="Nombre de la empresa entrevistada")
     e.add_argument("--areas", help="Limitar a estas áreas, separadas por comas (por ejemplo mfa,copias)")
     e.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
+    e.add_argument("--sin-ia", action="store_true",
+                   help="Sin IA ni créditos: preguntas del catálogo y elección del criterio por número")
     e.set_defaults(func=_cmd_entrevistar)
     args = parser.parse_args(argv)
     return args.func(args)
