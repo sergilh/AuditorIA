@@ -90,3 +90,12 @@ def test_cli_alta(monkeypatch, tmp_path):
     ruta = tmp_path / "c.sesion.json"
     assert cli.main(["alta", "--sesion", str(ruta), "--empresa", "Taller SL"]) == 0
     assert '"sector": "Taller"' in ruta.read_text(encoding="utf-8")
+
+
+def test_salir_en_el_alta_cancela_sin_guardar(monkeypatch, tmp_path):
+    from auditoria import cli
+
+    respuestas = iter(["salir"])
+    monkeypatch.setattr("builtins.input", lambda _: next(respuestas))
+    assert cli.main(["alta", "--sesion", str(tmp_path / "s.json"), "--empresa", "P"]) == 1
+    assert not (tmp_path / "s.json").exists()

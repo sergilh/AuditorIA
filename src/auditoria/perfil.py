@@ -46,8 +46,19 @@ def _si(texto: str) -> bool | None:
     return None
 
 
-def preguntar_perfil(preguntar: Callable[[str], str], mostrar: Callable[[str], None], dominio: str = "") -> Perfil:
+class AltaCancelada(Exception):
+    """Se escribió "salir" durante el alta: no se guarda nada."""
+
+
+def preguntar_perfil(preguntar_base: Callable[[str], str], mostrar: Callable[[str], None],
+                     dominio: str = "") -> Perfil:
     """Alta guiada del cliente. Las preguntas de sí/no se repiten hasta obtener una respuesta válida."""
+
+    def preguntar(texto: str) -> str:
+        r = preguntar_base(texto)
+        if r.strip().lower() in ("salir", "exit", "quit"):
+            raise AltaCancelada
+        return r
 
     def si_no(pregunta: str) -> bool:
         while True:
@@ -56,7 +67,8 @@ def preguntar_perfil(preguntar: Callable[[str], str], mostrar: Callable[[str], N
                 return r
             mostrar("Responde s o n.")
 
-    mostrar("Alta del cliente. Estos datos ajustan el análisis de riesgos y constan en el informe.")
+    mostrar("Alta del cliente. Estos datos ajustan el análisis de riesgos y constan en el informe. "
+            "Escribe \"salir\" para cancelar.")
     sector = preguntar("Sector de actividad: ").strip()
     empleados_txt = preguntar("Número de personas que usan ordenador o correo de empresa: ").strip()
     empleados = int(empleados_txt) if empleados_txt.isdigit() else None

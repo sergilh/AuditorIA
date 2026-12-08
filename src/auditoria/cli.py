@@ -450,7 +450,16 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
     w.set_defaults(func=_cmd_google)
     args = parser.parse_args(argv)
-    return args.func(args)
+    from auditoria.perfil import AltaCancelada
+
+    try:
+        return args.func(args)
+    except AltaCancelada:
+        print("Alta cancelada; no se ha guardado nada.")
+        return 1
+    except KeyboardInterrupt:
+        print("\nInterrumpido. Lo ya respondido en la entrevista está guardado y se retoma al relanzar.")
+        return 130
 
 
 if __name__ == "__main__":
