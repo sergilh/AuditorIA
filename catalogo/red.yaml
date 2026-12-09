@@ -276,3 +276,50 @@
     nis2: ["21.2.e"]
     ens: [mp.com.1]
     iso27001: [A.8.20]
+
+- id: RED-13
+  area: red
+  titulo: Filtrado DNS de webs peligrosas
+  descripcion: El DNS que usan los equipos bloquea dominios de malware y phishing conocidos (filtro del router, del cortafuegos o un servicio como Cloudflare for Teams, Cisco Umbrella, DNSFilter o Quad9), y no se puede saltar usando otro DNS.
+  severidad_si_falla: media
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿El router o el cortafuegos bloquea webs peligrosas? ¿Usáis algún servicio de filtrado DNS?
+  pruebas_aceptadas:
+    - Fichero de la sonda con las pruebas de salida a internet
+    - Captura de la configuración del filtrado DNS
+  criterios:
+    cumple: Los dominios de prueba de malware y phishing están bloqueados y no se puede usar otro DNS.
+    parcial: Hay filtrado, pero los equipos pueden saltárselo usando un DNS público.
+    no_cumple: Sin filtrado DNS.
+  recomendacion: Configurar en el router o en los equipos un DNS con filtrado de amenazas (Quad9 9.9.9.9 y Cloudflare 1.1.1.2 son gratuitos; Cloudflare for Teams, DNSFilter o Umbrella permiten informes y categorías) y bloquear en el router la salida a otros DNS (puerto 53).
+  esfuerzo: bajo
+  coste_orientativo: "0 € con Quad9 o Cloudflare; 1–3 €/usuario/mes con informes"
+  referencias:
+    cis: ["9.2"]
+    nist_csf: [PR.IR-01, DE.CM-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1, op.exp.6]
+    iso27001: [A.8.23]
+
+- id: RED-14
+  area: red
+  titulo: Salida a internet limitada en el router
+  descripcion: El router o el cortafuegos no deja salir desde la oficina por puertos que no se usan para trabajar y que aprovechan los virus para enviar spam, robar credenciales o recibir órdenes (25, 445, 23, 6667, 4444...).
+  severidad_si_falla: baja
+  metodos: [recolector, prueba]
+  pruebas_aceptadas:
+    - Fichero de la sonda con las pruebas de salida a internet
+  criterios:
+    cumple: Solo salen los puertos necesarios (web, correo seguro, VPN).
+    parcial: Sale alguno de los puertos de riesgo.
+    no_cumple: La salida no tiene ningún filtro.
+  recomendacion: En el router o cortafuegos, bloquear la salida por SMB (445), SMTP directo (25), Telnet (23) y otros puertos que no se usen, dejando web (80, 443), correo seguro (465, 587, 993) y la VPN que haga falta.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.4", "4.5"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1]
+    iso27001: [A.8.20, A.8.22]

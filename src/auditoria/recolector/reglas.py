@@ -1044,6 +1044,75 @@ def inicios_fallidos(eqs, _inst):
                      f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", [], evidencia)
 
 
+# --- Salida a internet (RED-13 y RED-14) --------------------------------------------------------------
+
+def _pruebas_internet(eqs):
+    return [(e["nombre"], e["internet"]) for e in eqs if e.get("internet")]
+
+
+def filtrado_dns(eqs, _inst):
+    pruebas = _pruebas_internet(eqs)
+    if not pruebas:
+        return None
+    equipo, d = pruebas[0]
+    if d.get("control_dns") != "resuelve":
+        return None  # el DNS no funciona en este equipo: no se puede concluir
+    bloqueados, abiertos = [], []
+    for x in d.get("dns") or []:
+        local = (x.get("local") or {}).get("estado")
+        referencia = (x.get("referencia") or {}).get("estado")
+        if local == "bloqueado" or (local in ("sin_respuesta", "error") and referencia == "resuelve"):
+            bloqueados.append(x["dominio"])
+        elif local == "resuelve":
+            abiertos.append(x["dominio"])
+    if not bloqueados and not abiertos:
+        return None
+    publico = d.get("dns_publico") == "resuelve"
+    detalles = [f"Prueba desde {equipo}."]
+    if bloqueados:
+        detalles.append(f"Bloqueados: {', '.join(bloqueados)}")
+    if abiertos:
+        detalles.append(f"Sin bloquear: {', '.join(abiertos)}")
+    if publico:
+        detalles.append("Los equipos pueden preguntar a un DNS público (8.8.8.8), así que un programa puede saltarse el filtro.")
+    evidencia = {"bloqueados": len(bloqueados), "sin_bloquear": len(abiertos), "dns_publico_accesible": publico}
+    if not bloqueados:
+        return Resultado(Estado.NO_CUMPLE, "Sin filtrado DNS: los dominios de prueba de malware y phishing se "
+                         "resuelven con normalidad.", detalles, evidencia)
+    if publico or abiertos:
+        return Resultado(Estado.PARCIAL, "Hay filtrado DNS, pero " + ("se puede saltar usando un DNS público."
+                         if publico else "no bloquea todos los dominios de prueba."), detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "El DNS bloquea los dominios de prueba de malware y phishing y no se puede usar "
+                     "otro DNS.", detalles, evidencia)
+
+
+PUERTOS_RIESGO = {"25": "SMTP directo (spam desde un equipo infectado)", "445": "SMB (robo de credenciales de Windows)",
+                  "23": "Telnet", "6667": "IRC (control de redes de bots)", "4444": "puerto típico de troyanos",
+                  "1433": "SQL Server", "3389": "escritorio remoto hacia fuera", "21": "FTP sin cifrar"}
+
+
+def salida_internet(eqs, _inst):
+    pruebas = _pruebas_internet(eqs)
+    if not pruebas:
+        return None
+    equipo, d = pruebas[0]
+    puertos = {str(k): v for k, v in (d.get("puertos") or {}).items()}
+    if not puertos.get("80"):
+        return None  # sin conexión con el servidor de prueba: no se puede concluir
+    abiertos = [p for p in PUERTOS_RIESGO if puertos.get(p)]
+    probados = [p for p in PUERTOS_RIESGO if p in puertos]
+    evidencia = {"abiertos": abiertos, "probados": probados}
+    detalles = [f"Prueba desde {equipo} contra portquiz.net."] + [f"Sale por {p}: {PUERTOS_RIESGO[p]}" for p in abiertos]
+    if not abiertos:
+        return Resultado(Estado.CUMPLE, f"El router bloquea la salida por los {len(probados)} puertos de riesgo probados.",
+                         detalles, evidencia)
+    if len(abiertos) >= len(probados) - 1:
+        return Resultado(Estado.NO_CUMPLE, "La salida a internet no tiene ningún filtro: un equipo infectado puede "
+                         "comunicarse por cualquier puerto.", detalles, evidencia)
+    return Resultado(Estado.PARCIAL, f"Se puede salir a internet por {_cuantos(len(abiertos), 'puerto', 'puertos')} "
+                     "de riesgo.", detalles, evidencia)
+
+
 # control → (comprobación, tipos de evidencia en que se apoya)
 COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-01": (antivirus, ("equipo_proteccion",)),
@@ -1085,6 +1154,8 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "ACC-07": (administrador_local, ("equipo_cuentas_locales",)),
     "PAR-07": (navegadores, ("software_instalado", "equipo_navegadores")),
     "INC-04": (inicios_fallidos, ("equipo_inicios_fallidos",)),
+    "RED-13": (filtrado_dns, ("salida_internet",)),
+    "RED-14": (salida_internet, ("salida_internet",)),
 }
 
 

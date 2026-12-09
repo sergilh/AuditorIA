@@ -23,8 +23,11 @@ jobs:
       # Windows PowerShell 5.1, la que tienen los equipos de los clientes. Sin -Red: no se escanea la red de GitHub.
       - name: Recolector (Windows PowerShell 5.1)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Salida salida
-      - run: python scripts/validar_recolector.py salida
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Internet -Salida salida
+      - run: python scripts/validar_recolector.py salida --internet
+      - name: Sintaxis de la sonda y rangos de red (sin red)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts/probar_sonda.ps1
       - name: Lectura de la página de routers (sin red)
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File scripts/probar_pistas_web.ps1
@@ -43,8 +46,8 @@ jobs:
         run: net share; Test-Path "\\localhost\ADMIN$"
       - name: Sonda (lectura remota por WMI)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos localhost -IncluirEste -SinRed -SinCredencial -Salida salida-sonda
-      - run: python scripts/validar_recolector.py salida-sonda --sonda-leida
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos localhost,127.0.0.1 -IncluirEste -SinRed -SinInternet -SinCredencial -Simultaneos 2 -Salida salida-sonda
+      - run: python scripts/validar_recolector.py salida-sonda --sonda-leida --sonda-minimo=2
       # Resultado cifrado con la clave pública del consultor: no debe quedar nada legible en el equipo.
       - name: Claves del consultor
         env:
@@ -54,7 +57,7 @@ jobs:
           copy ci-informes\claves\clave-publica.xml recolector\windows\clave-publica.xml
       - name: Sonda con resultado cifrado
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -SinRed -Salida salida-sonda-cifrada
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -SinRed -SinInternet -Salida salida-sonda-cifrada
       - name: Abrir el resultado cifrado
         env:
           AUDITORIA_CLAVE_DATOS: contrasena-de-prueba-ci

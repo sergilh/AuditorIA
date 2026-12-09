@@ -20,23 +20,32 @@ Lo que lee: versión y parches, antivirus (Defender u otro), cortafuegos, BitLoc
 
 ## Sonda: toda la oficina desde un solo equipo (Windows)
 
-Para no pasar por cada ordenador. Por asistencia remota (el cliente solo pulsa «Permitir» en Asistencia rápida), copia **`sonda.ps1` y `recolector.ps1` juntos** a un equipo fijo de la oficina, mejor el servidor, y en PowerShell como administrador:
+Funciona como el Data Collector y el Push Deploy de Network Detective Pro: se ejecuta una vez en un PC de la oficina y desde ahí revisa la red y los demás Windows, sin instalar nada. Por asistencia remota (el cliente solo pulsa «Permitir» en Asistencia rápida), copia la carpeta `recolector/windows` (**`IniciarSonda.bat`, `sonda.ps1`, `recolector.ps1`** y, si la tienes, `clave-publica.xml`) a un equipo fijo de la oficina, mejor el servidor, y haz **doble clic en `IniciarSonda.bat`**.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\sonda.ps1
-```
+El asistente pide permisos de administrador y pregunta paso a paso:
 
-Pide una cuenta de administrador (del dominio, o local si todos los equipos comparten la misma) y hace, sin más intervención:
+1. Si hay **autorización firmada** del cliente (sin ella no sigue).
+2. Detecta si el equipo está en un **dominio** o en un **grupo de trabajo** y pide la cuenta de administrador que toca: la del dominio, o una local con el mismo usuario y contraseña en todos los PC. **Comprueba la contraseña antes de empezar** (contra el dominio o contra este equipo) y no la guarda.
+3. **Otras subredes o VLAN** de la oficina (`10.0.2.0/24`, `192.168.5.10-192.168.5.60`; de /22 a /30, como mucho 1024 direcciones cada una).
+4. Algún ordenador más por nombre o IP.
+5. Si hacer las **pruebas de salida a internet**.
+6. Enseña un resumen (cuenta, redes, pruebas, si el resultado irá cifrado) y pide confirmación.
 
-1. Revisa ese equipo, la red local (`-Red`) y el Directorio Activo si lo hay.
-2. Reúne los ordenadores: los del Directorio Activo, los vistos en la red con puertos de Windows (135 o 3389) y los que pases con `-Equipos PC-01,PC-02`.
+Después, sin más intervención:
+
+1. Revisa ese equipo, la red (la suya y los rangos indicados), el Directorio Activo si lo hay y las pruebas de salida a internet:
+    - **Filtrado DNS (RED-13):** pregunta al DNS de la oficina por dominios de prueba de malware y phishing que publican [Cloudflare](https://developers.cloudflare.com/cloudflare-one/traffic-controls/dns-policies/test-dns-filtering/) y [Cisco Umbrella](https://www.cisco.com/c/en/us/support/docs/security/umbrella/224911-understand-umbrella-test-destinations.html) (no alojan nada) y compara con un DNS público sin filtro (8.8.8.8). Si los equipos pueden usar ese DNS público, el filtro se puede saltar.
+    - **Puertos de salida (RED-14):** intenta conectar con portquiz.net, que escucha en todos los puertos, por 21, 22, 23, 25, 445, 1433, 3389, 4444, 6667 y 8080. No envía datos.
+2. Reúne los ordenadores: los del Directorio Activo, los vistos en la red con puertos de Windows (135 o 3389) y los indicados.
 3. **Comprobación previa** de cada uno: responde, puertos 135/445, WMI y recurso `Admin$`.
-4. En los accesibles copia el recolector a `C:\Windows\Temp\auditoria-sonda`, lo ejecuta por WMI, se trae el resultado y **borra lo copiado**. Es el mismo método que usan herramientas como Network Detective.
-5. Deja un **`.zip`** para subir al panel (o `auditoria recolector empresa.es fichero.zip`) y **lista los equipos que no ha podido leer y por qué**. En esos, pasa el recolector a mano en la misma sesión; si no, cuentan como «sin revisar» en el control RED-09.
+4. En los accesibles copia el recolector a una carpeta de nombre aleatorio en `C:\Windows\Temp`, comprueba su SHA-256, lo ejecuta por WMI, se trae el resultado y **borra lo copiado**. Lee **hasta 8 equipos a la vez** (`-Simultaneos`), con 5 minutos como mucho cada uno (`-EsperaSegundos`).
+5. Deja un **`.zip`** (o `.zip.cifrado`) para subir al panel (o `auditoria recolector empresa.es fichero`) y **lista los equipos que no ha podido leer y por qué**. En esos, pasa el recolector a mano en la misma sesión; si no, cuentan como «sin revisar» en el control RED-09.
 
-Requisitos en los demás equipos (los habituales en un dominio; en un grupo de trabajo casi nunca se cumplen): encendidos, en la misma red, con «Instrumental de administración de Windows (WMI)» y «Compartir archivos e impresoras» permitidos en el cortafuegos, y la cuenta como administradora. Opciones: `-SinRed`, `-SinCredencial` (usa la sesión actual), `-EsperaSegundos` (por defecto 300 por equipo).
+Sin asistente, en PowerShell como administrador: `powershell -ExecutionPolicy Bypass -File .\sonda.ps1 [-Rangos 10.0.2.0/24] [-Equipos PC-01,PC-02] [-SinInternet] [-SinRed] [-SinCredencial] [-Simultaneos 8] [-EsperaSegundos 300]`.
 
-La autorización firmada debe cubrir la revisión interna de la red y la ejecución temporal del recolector en los equipos.
+Requisitos en los demás equipos (los mismos que piden Network Detective, Nessus o Lansweeper): encendidos, en la misma red, con «Instrumental de administración de Windows (WMI)» y «Compartir archivos e impresoras» permitidos en el cortafuegos (puertos 135 y 445), `Admin$` activo y la cuenta como administradora. Con cuentas locales (sin dominio), Windows bloquea el acceso remoto de administrador salvo que `LocalAccountTokenFilterPolicy` valga 1 en `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`; conviene volver a ponerlo a 0 al terminar.
+
+La autorización firmada debe cubrir la revisión interna de la red, las pruebas de salida a internet y la ejecución temporal del recolector en los equipos.
 
 ### Resultado cifrado
 
