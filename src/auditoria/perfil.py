@@ -26,6 +26,10 @@ class Autorizacion(BaseModel):
     alcance: str = ""  # dominios y métodos autorizados
 
 
+# Desde 50 personas se considera empresa mediana (definición europea de pyme) y se exige el nivel CIS IG2.
+EMPLEADOS_MEDIANA = 50
+
+
 class Perfil(BaseModel):
     sector: str = ""
     empleados: int | None = None
@@ -35,6 +39,9 @@ class Perfil(BaseModel):
 
     def tiene(self, factor: str) -> bool:
         return bool(self.factores.get(factor))
+
+    def es_mediana(self) -> bool:
+        return bool(self.empleados and self.empleados >= EMPLEADOS_MEDIANA)
 
 
 def _si(texto: str) -> bool | None:

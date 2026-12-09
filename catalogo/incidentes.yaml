@@ -102,6 +102,7 @@
 
 - id: INC-05
   area: incidentes
+  nivel: avanzado
   titulo: Registros de los equipos suficientes para investigar
   descripcion: Los ordenadores y servidores registran los inicios de sesión, los programas que se ejecutan y los cambios de cuentas y grupos, guardan esos registros al menos 90 días (o los envían fuera) y tienen la hora sincronizada.
   severidad_si_falla: media
@@ -124,6 +125,7 @@
 
 - id: INC-06
   area: incidentes
+  nivel: avanzado
   titulo: Registros centralizados y vigilados
   descripcion: Los servidores (y, mejor, todos los equipos) envían sus registros a un sistema central (SIEM o servicio de vigilancia) donde alguien revisa las alertas; así un atacante no puede borrar su rastro y los ataques se ven a tiempo.
   severidad_si_falla: media

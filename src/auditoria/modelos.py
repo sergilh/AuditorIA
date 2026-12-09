@@ -79,6 +79,9 @@ class Control(BaseModel):
     esfuerzo: Literal["bajo", "medio", "alto"] = "medio"
     coste_orientativo: str = "A valorar"
     referencias: Referencias
+    # básico: lo mínimo para cualquier pyme (CIS IG1 y lo esencial de INCIBE); avanzado: lo que se espera de una
+    # empresa mediana (CIS IG2). En las pequeñas, los avanzados se informan como mejoras y no cuentan en la situación.
+    nivel: Literal["basico", "avanzado"] = "basico"
 
 
 class Hallazgo(BaseModel):

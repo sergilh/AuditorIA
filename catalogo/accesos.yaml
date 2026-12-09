@@ -169,6 +169,7 @@
 
 - id: ACC-08
   area: accesos
+  nivel: avanzado
   titulo: Cuentas de servicio protegidas frente al robo de claves
   descripcion: "Las cuentas de servicio (las que usan programas y servidores) tienen contraseñas largas que se cambian, y ninguna cuenta permite pedir credenciales sin autenticarse (Kerberoasting y AS-REP roasting) ni guarda la clave de forma reversible."
   severidad_si_falla: alta
@@ -191,6 +192,7 @@
 
 - id: ACC-09
   area: accesos
+  nivel: avanzado
   titulo: Sin delegación sin restricciones
   descripcion: "Ningún equipo ni cuenta que no sea controlador de dominio tiene «delegación sin restricciones», que permite robar las credenciales de cualquiera que se conecte a él, incluidos los administradores."
   severidad_si_falla: alta
@@ -213,6 +215,7 @@
 
 - id: ACC-10
   area: accesos
+  nivel: avanzado
   titulo: Clave de krbtgt renovada
   descripcion: "La clave de la cuenta krbtgt, con la que se firman todos los tickets del dominio, se ha cambiado en los últimos 180 días. Si un atacante la consiguió alguna vez, puede seguir entrando mientras no se cambie (golden ticket)."
   severidad_si_falla: media
@@ -235,6 +238,7 @@
 
 - id: ACC-11
   area: accesos
+  nivel: avanzado
   titulo: Grupos con privilegios ocultos vacíos
   descripcion: "Los grupos que dan poder sobre el dominio sin llamarse «administradores» (Operadores de cuentas, de servidores, de copia, de impresión, Administradores de esquema, DnsAdmins) están vacíos o solo tienen cuentas justificadas."
   severidad_si_falla: media
@@ -301,6 +305,7 @@
 
 - id: ACC-14
   area: accesos
+  nivel: avanzado
   titulo: Controladores de dominio actualizados
   descripcion: "Los controladores de dominio tienen un Windows Server con soporte y el dominio funciona en un nivel moderno (2016 o superior)."
   severidad_si_falla: alta
@@ -323,6 +328,7 @@
 
 - id: ACC-15
   area: accesos
+  nivel: avanzado
   titulo: Unir equipos y acceso anónimo restringidos
   descripcion: "Los usuarios normales no pueden dar de alta equipos en el dominio (cuota en 0) y el grupo de compatibilidad con Windows anterior a 2000 no incluye a anónimos."
   severidad_si_falla: media

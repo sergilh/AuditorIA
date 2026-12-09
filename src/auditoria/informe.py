@@ -12,7 +12,7 @@ from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
-from auditoria.perfil import Perfil
+from auditoria.perfil import EMPLEADOS_MEDIANA, Perfil
 from auditoria.riesgos import Accion, Riesgo, nivel_texto
 
 
@@ -115,6 +115,11 @@ def generar_informe(d: DatosInforme) -> str:
     controles = sorted(d.catalogo.values(), key=lambda c: (ORDEN_AREAS.index(c.area) if c.area in ORDEN_AREAS
                                                            else len(ORDEN_AREAS), c.id))
     estado = {c.id: (d.hallazgos[c.id].estado if c.id in d.hallazgos else Estado.NO_EVALUADO) for c in controles}
+    mediana = bool(d.perfil and d.perfil.es_mediana())
+    # En las pequeñas, los controles avanzados (CIS IG2) se informan aparte como mejoras y no cuentan en la situación.
+    todos = controles
+    avanzados = [] if mediana else [c for c in controles if c.nivel == "avanzado"]
+    controles = [c for c in controles if c not in avanzados]
     _, evaluados, aplicables = puntuacion(controles, d.hallazgos)
     s: list[str] = []
     w = s.append
@@ -130,6 +135,7 @@ def generar_informe(d: DatosInforme) -> str:
             w(f"**Perfil:** {p.sector or 'sector sin indicar'}"
               f"{f', {p.empleados} personas' if p.empleados else ''}"
               f"{f'; herramientas: {p.herramientas}' if p.herramientas else ''}  ")
+        w(f"**Nivel exigido:** {_texto_nivel(mediana, bool(p.empleados))}  ")
         a = p.autorizacion
         if a.firmada:
             w(f"**Autorización:** firmada por {a.firmante}{f' ({a.cargo})' if a.cargo else ''} el {a.fecha}. "
@@ -157,7 +163,7 @@ def generar_informe(d: DatosInforme) -> str:
         w("*Resumen redactado con IA a partir de los hallazgos y comprobado por un revisor automático; "
           "pendiente de revisión del consultor.*")
         w("")
-    cuenta = {e: sum(1 for x in estado.values() if x == e) for e in Estado}
+    cuenta = {e: sum(1 for c in controles if estado[c.id] == e) for e in Estado}
     w(f"Se han evaluado {evaluados} de {aplicables} controles aplicables: {cuenta[Estado.CUMPLE]} cumplen, "
       f"{cuenta[Estado.PARCIAL]} parcialmente y {cuenta[Estado.NO_CUMPLE]} no cumplen. No se da una nota única, "
       "porque una media esconde los fallos graves; la situación se muestra por función de NIST CSF 2.0.")
@@ -217,6 +223,19 @@ def generar_informe(d: DatosInforme) -> str:
     w("")
     w("*Verificados*: comprobados técnicamente o con una prueba. El resto se basa en lo que declaró la empresa.")
     w("")
+    if avanzados:
+        w("### Medidas avanzadas para cuando la empresa crezca")
+        w("")
+        w("Se esperan en empresas medianas (CIS Controls IG2). Para el tamaño de esta empresa no cuentan en la "
+          "situación, pero conviene conocerlas, sobre todo las que no se cumplen.")
+        w("")
+        w("| Control | Situación | Resultado |")
+        w("|---|---|---|")
+        for c in avanzados:
+            h = d.hallazgos.get(c.id)
+            w(f"| {c.id} · {_celda(c.titulo)} | {_ICONO[estado[c.id]]} {_TEXTO_ESTADO[estado[c.id]]} | "
+              f"{_celda(h.resumen) if h else '—'} |")
+        w("")
 
     # 3. Riesgos
     w("## 3. Análisis de riesgos")
@@ -260,8 +279,13 @@ def generar_informe(d: DatosInforme) -> str:
     # 4. Plan de acción
     w("## 4. Plan de acción")
     w("")
+    personas = d.perfil.empleados if d.perfil and d.perfil.empleados else 10
     w("Dentro de cada plazo, primero las medidas que más riesgo quitan con menos esfuerzo. Los costes son "
-      "orientativos para una pyme de unas 10 personas y no incluyen el tiempo del proveedor informático.")
+      f"orientativos para una empresa de unas {personas} personas y no incluyen el tiempo del proveedor informático.")
+    if avanzados:
+        w("")
+        w("Las medidas avanzadas (CIS IG2) que salen en el plan son recomendables, pero para el tamaño de esta "
+          "empresa pueden esperar a que estén resueltas las básicas.")
     w("")
     if not d.acciones:
         w("No hay acciones pendientes con los datos disponibles.")
@@ -314,6 +338,14 @@ def generar_informe(d: DatosInforme) -> str:
         ids = [c.id for c in controles if any(x.startswith(clave + ".") for x in c.referencias.nist_csf)]
         w(f"| {nombre} ({clave}) | {', '.join(ids) or '—'} | {_situacion(ids, estado, d.catalogo)} |")
     w("")
+    w("### CIS Controls v8.1 por nivel")
+    w("")
+    w("| Nivel | Controles | Situación |")
+    w("|---|---|---|")
+    for nombre, nivel in (("Básico (IG1): cualquier pyme", "basico"), ("Avanzado (IG2): empresa mediana", "avanzado")):
+        ids = [c.id for c in todos if c.nivel == nivel]
+        w(f"| {nombre} | {len(ids)} | {_situacion(ids, estado, d.catalogo)} |")
+    w("")
     w("### Otras normas")
     w("")
     for etiqueta, attr in (("RGPD art. 32", "rgpd"), ("ENS (RD 311/2022)", "ens"),
@@ -326,10 +358,10 @@ def generar_informe(d: DatosInforme) -> str:
     # 6. Anexo técnico
     w("## 6. Anexo técnico")
     w("")
-    for c in controles:
+    for c in todos:
         h = d.hallazgos.get(c.id)
         e = estado[c.id]
-        w(f"### {_ICONO[e]} {c.id} · {c.titulo}")
+        w(f"### {_ICONO[e]} {c.id} · {c.titulo}{' (avanzado, CIS IG2)' if c.nivel == 'avanzado' else ''}")
         w("")
         respaldo = ("verificado" if h and h.respaldo == Respaldo.VERIFICADO else "declarado") if h else "—"
         fuente = (h.evidencia or {}).get("fuente") if h and isinstance(h.evidencia, dict) else None
@@ -355,8 +387,8 @@ def generar_informe(d: DatosInforme) -> str:
     # 7. Metodología
     w("## 7. Metodología y limitaciones")
     w("")
-    w("- Catálogo basado en CIS Controls v8.1 (grupo IG1), estructurado según NIST CSF 2.0, con "
-      "correspondencias a NIS2, RGPD, ENS e ISO/IEC 27001:2022.")
+    w("- Catálogo basado en CIS Controls v8.1, estructurado según NIST CSF 2.0, con correspondencias a NIS2, "
+      f"RGPD, ENS e ISO/IEC 27001:2022. Nivel aplicado: {_texto_nivel(mediana, bool(d.perfil and d.perfil.empleados))}.")
     w("- El análisis externo es pasivo: solo consulta información pública (DNS, web, registros de "
       "certificados). No se han hecho pruebas de intrusión.")
     w("- Lo *declarado* se basa en la entrevista y no se ha comprobado. Un control crítico solo declarado no "
@@ -366,6 +398,14 @@ def generar_informe(d: DatosInforme) -> str:
     w("- El resultado refleja la situación en la fecha indicada.")
     w("")
     return "\n".join(s)
+
+
+def _texto_nivel(mediana: bool, tamano_conocido: bool = True) -> str:
+    if mediana:
+        return "empresa mediana, controles básicos y avanzados (CIS IG1 e IG2)"
+    quien = "pequeña empresa" if tamano_conocido else "tamaño sin indicar"
+    return (f"{quien}, controles básicos (CIS IG1); los avanzados (IG2) se muestran como mejoras "
+            f"(se exigen desde {EMPLEADOS_MEDIANA} personas)")
 
 
 def _situacion(ids: list[str], estado: dict[str, Estado], catalogo: dict[str, Control]) -> str:
