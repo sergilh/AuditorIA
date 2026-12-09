@@ -868,7 +868,14 @@ def _cmd_recolector(args) -> int:
         demo = (destino / ".demo").exists()
         print("Buscando vulnerabilidades conocidas de los dispositivos de la red"
               + (" (datos de ejemplo)..." if demo else " en NVD (NIST) y CISA (puede tardar unos minutos)..."))
-        datos = vulnerabilidades_red.actualizar(inst, destino, vulnerabilidades_red.fuente_para(base, demo))
+        fuente = vulnerabilidades_red.fuente_para(base, demo)
+        datos = vulnerabilidades_red.actualizar(inst, destino, fuente)
+        if datos and datos.get("avisos"):
+            print("  Aviso: " + "; ".join(datos["avisos"][:2]))
+        from auditoria.recolector import vulnerabilidades_software
+
+        print("Buscando vulnerabilidades conocidas de los programas instalados...")
+        datos = vulnerabilidades_software.actualizar(inst, destino, fuente)
         if datos and datos.get("avisos"):
             print("  Aviso: " + "; ".join(datos["avisos"][:2]))
     ruta = inst.guardar(base / f"{args.dominio}.instantanea.json")

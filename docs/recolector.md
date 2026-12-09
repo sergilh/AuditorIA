@@ -130,6 +130,12 @@ El script compara con SHA-256 cada fichero que no ha cambiado desde la fecha de 
 
 Al terminar, borra la carpeta restaurada.
 
+## Vulnerabilidades de los programas instalados (PAR-02)
+
+Al importar, además de los dispositivos de red, se cruzan con NVD y el catálogo KEV de CISA los programas instalados que se reconocen (la lista está en `src/auditoria/recolector/vulnerabilidades_software.py`): 7-Zip, WinRAR, Acrobat y Foxit, VLC, AnyDesk, TeamViewer, Zoom, PuTTY, FileZilla, WinSCP, KeePass, LibreOffice, Thunderbird, Wireshark, OpenVPN, FortiClient, Citrix Workspace, VMware, Veeam, Python, Node.js, Git, Tomcat y Notepad++. Los navegadores y el sistema operativo van aparte (PAR-07, PAR-01 y PAR-03).
+
+PAR-02 no cumple si algún programa tiene una vulnerabilidad explotada (KEV) o crítica (CVSS ≥ 9), y es parcial con vulnerabilidades altas. El resultado se guarda en `vulnerabilidades-software.json` junto a los ficheros del recolector. Usa la misma caché y la misma clave opcional (`AUDITORIA_NVD_CLAVE`) que los dispositivos de red; sin clave, cada programa distinto tarda unos 6 segundos la primera vez.
+
 ## Directorio Activo a fondo (ACC-08 a ACC-15)
 
 Con `-Dominio` (la sonda lo pone siempre), además de usuarios, equipos, administradores y política de contraseñas, el recolector revisa lo que miran PingCastle o Purple Knight, **solo leyendo LDAP y SYSVOL**, con una cuenta normal del dominio:

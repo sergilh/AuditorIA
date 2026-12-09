@@ -340,6 +340,10 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         fuente = vulnerabilidades_red.FuenteDemo() if (carpeta / ".demo").exists() else (
             fuente_vulnerabilidades or vulnerabilidades_red.fuente_para(almacen.carpeta, False))
         vulnerabilidades_red.actualizar(inst, carpeta, fuente)
+        from auditoria.recolector import vulnerabilidades_software
+
+        (carpeta / vulnerabilidades_software.FICHERO).unlink(missing_ok=True)
+        vulnerabilidades_software.actualizar(inst, carpeta, fuente)
         inst.guardar(ruta_instantanea(dominio))
         almacen.guardar_hallazgos(dominio, "recolector", evaluar_recolector(inst, catalogo))
 

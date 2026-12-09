@@ -356,6 +356,39 @@ def snmp_publico(_eqs, inst):
                      [], evidencia)
 
 
+def vulnerabilidades_programas(_eqs, inst):
+    """PAR-02: programas instalados con vulnerabilidades conocidas (NVD) o explotadas (KEV de CISA)."""
+    ev = next(iter(inst.buscar(tipo="vulnerabilidades_software")), None)
+    if ev is None or not ev.datos.get("reconocidos"):
+        return None
+    programas = ev.datos.get("programas") or []
+
+    def peor(p):
+        return max([v.get("cvss") or 0 for v in p.get("cves") or []] or [0])
+
+    explotadas = [p for p in programas if any(v.get("kev") for v in p.get("cves") or [])]
+    criticas = [p for p in programas if peor(p) >= 9 and p not in explotadas]
+    altas = [p for p in programas if 7 <= peor(p) < 9 and p not in explotadas]
+
+    def linea(p):
+        ids = ", ".join(v["id"] + (" (explotada)" if v.get("kev") else "") for v in (p.get("cves") or [])[:3])
+        return f"{p['producto']} {p['version']} en {', '.join(p.get('equipos') or [])}: {ids}"
+
+    detalles = [linea(p) for p in explotadas + criticas + altas][:15]
+    evidencia = {"programas_reconocidos": ev.datos.get("reconocidos"), "con_explotadas": len(explotadas),
+                 "con_criticas": len(criticas), "con_altas": len(altas)}
+    if explotadas or criticas:
+        que = "que se están explotando ya (CISA KEV)" if explotadas else "críticas"
+        n = len(explotadas) or len(criticas)
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(n, 'programa', 'programas')} con vulnerabilidades {que}: "
+                         "hay que actualizarlos ya.", detalles, evidencia)
+    if altas:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(altas), 'programa', 'programas')} con vulnerabilidades "
+                         "graves conocidas.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Ninguno de los {ev.datos.get('reconocidos')} programas reconocidos tiene "
+                     "vulnerabilidades graves conocidas.", detalles, evidencia)
+
+
 # --- Directorio Activo a fondo (ACC-08 a ACC-15), solo lectura de LDAP y SYSVOL ------------------------
 
 DIAS_CLAVE_SERVICIO = 365
@@ -1478,6 +1511,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-14": (salida_internet, ("salida_internet",)),
     "RED-15": (snmp_publico, ("descubrimiento_red",)),
     "ACC-01": (bajas_identificadas, ("fichas_consultor", "directorio_activo", "equipo_cuentas_locales")),
+    "PAR-02": (vulnerabilidades_programas, ("vulnerabilidades_software", "software_instalado")),
     "ACC-08": (_solo_con_dominio(cuentas_servicio), ("directorio_activo",)),
     "ACC-09": (_solo_con_dominio(delegacion_total), ("directorio_activo",)),
     "ACC-10": (_solo_con_dominio(clave_krbtgt), ("directorio_activo",)),

@@ -19,6 +19,7 @@ from auditoria.instantanea import Evidencia, Instantanea, Recogida
 FORMATO = "auditoria-recolector"
 FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
 FORMATO_VULNERABILIDADES = "auditoria-vulnerabilidades-red"  # lo genera vulnerabilidades_red.py
+FORMATO_VULN_SOFTWARE = "auditoria-vulnerabilidades-software"  # lo genera vulnerabilidades_software.py
 FORMATO_RESTAURACION = "auditoria-restauracion"  # recolector/restauracion: prueba de restauración de una copia
 MAX_FICHERO = 30 * 1024 * 1024
 MAX_ZIP = 300 * 1024 * 1024  # descomprimido: una oficina grande con la sonda no llega a esto
@@ -78,6 +79,10 @@ def leer(ruta: Path) -> dict:
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULNERABILIDADES:
         if datos.get("version") != 1 or not isinstance(datos.get("dispositivos"), list):
             raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades no válido.")
+        return datos
+    if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULN_SOFTWARE:
+        if datos.get("version") != 1 or not isinstance(datos.get("programas"), list):
+            raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades de programas no válido.")
         return datos
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_RESTAURACION:
         if datos.get("version") != 1 or not all(isinstance(datos.get(k), int) and datos[k] >= 0
@@ -532,6 +537,10 @@ def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -
             from auditoria.recolector.vulnerabilidades_red import a_evidencia
 
             a_evidencia(inst, datos)
+        elif datos.get("formato") == FORMATO_VULN_SOFTWARE:
+            from auditoria.recolector import vulnerabilidades_software
+
+            vulnerabilidades_software.a_evidencia(inst, datos)
         else:
             equipos.append(a_evidencias(inst, datos, str(ruta)))
     if equipos:
@@ -599,7 +608,7 @@ def extraer_zip(ruta: Path, destino: Path, carpeta_claves: Path | None = None) -
 def es_de_equipo(ruta: Path) -> bool:
     """Los ficheros de la carpeta del recolector que describen un equipo (no el resumen de la sonda ni el
     análisis de vulnerabilidades)."""
-    return not Path(ruta).name.startswith(("sonda", "vulnerabilidades-red", "restauracion"))
+    return not Path(ruta).name.startswith(("sonda", "vulnerabilidades-red", "vulnerabilidades-software", "restauracion"))
 
 
 def ficheros_demo() -> list[Path]:

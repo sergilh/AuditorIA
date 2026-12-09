@@ -27,9 +27,9 @@
 - id: PAR-02
   area: parches
   titulo: Actualización de aplicaciones
-  descripcion: Navegadores, ofimática, lectores de PDF y otras aplicaciones se actualizan de forma automática.
+  descripcion: Navegadores, ofimática, lectores de PDF y otras aplicaciones se actualizan de forma automática, y ningún programa instalado tiene vulnerabilidades graves conocidas.
   severidad_si_falla: alta
-  metodos: [conector, entrevista]
+  metodos: [conector, recolector, entrevista]
   preguntas:
     - ¿Los programas (navegador, Office, lector de PDF, ERP) se actualizan solos?
   criterios:
