@@ -8,7 +8,7 @@ from auditoria.recolector.reglas import evaluar_recolector
 
 def test_area_y_agente(catalogo):
     ia = [c for c in catalogo.values() if c.area == "ia"]
-    assert [c.id for c in ia] == [f"IA-0{i}" for i in range(1, 8)]
+    assert [c.id for c in ia] == [f"IA-{i:02d}" for i in range(1, 13)]
     assert AGENTES["ia"][1] == ["ia"]
     assert "50" in catalogo["IA-06"].referencias.ai_act and "4" in catalogo["IA-04"].referencias.ai_act
     assert not catalogo["IA-02"].critico and catalogo["IA-02"].severidad_si_falla.value == "alta"
@@ -154,3 +154,28 @@ def test_web_normas_ia(tmp_path, catalogo):
     assert "/documento/normas-ia" in cliente.get("/clientes/pyme.es").text
     r = cliente.get("/clientes/pyme.es/documento/normas-ia")
     assert r.status_code == 200 and "Normas de uso de la inteligencia artificial" in r.text
+
+
+def test_copilot_con_microsoft_365(catalogo):
+    from auditoria.conectores import evidencias_m365
+    from auditoria.conectores.demo import ClienteGraphDemo
+    from auditoria.modelos import Estado
+
+    crudo = evidencias_m365.recoger(ClienteGraphDemo("premium"))
+    h = {x.control_id: x for x in evidencias_m365.evaluar_crudo(crudo, catalogo)}["IA-11"]
+    assert h.estado == Estado.PARCIAL and "3 usuarios" in h.resumen
+    assert any("cualquiera" in d for d in h.detalles)  # la demo permite enlaces abiertos
+    crudo["licencias"] = [{"skuPartNumber": "SPB", "consumedUnits": 10},
+                          {"skuPartNumber": "Microsoft_365_Copilot", "consumedUnits": 0}]
+    assert evidencias_m365.copilot(crudo).estado == Estado.NO_APLICA  # comprada pero sin asignar
+    crudo["licencias"] = None
+    assert evidencias_m365.copilot(crudo) is None  # sin permiso: no se inventa nada
+
+
+def test_detecta_navegadores_y_asistentes_de_ia():
+    from auditoria.recolector.ia import detectar
+
+    nombres = {d["herramienta"] for d in detectar([{"nombre": "Comet"}, {"nombre": "Microsoft Copilot"},
+                                                   {"nombre": "Comet Backup"}, {"nombre": "Notion"}])}
+    assert nombres == {"Comet (Perplexity)", "Microsoft Copilot"}
+    assert detectar([{"nombre": "Comet Backup"}]) == []  # otro programa con el mismo nombre

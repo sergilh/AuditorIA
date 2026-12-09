@@ -19,7 +19,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [integridad, autenticidad]
-  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05, RED-13, FOR-03]
+  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05, RED-13, FOR-03, IA-12]
   ajustes:
     pagos_frecuentes: {impacto: 1, probabilidad: 1}
 
@@ -83,7 +83,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad]
-  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06, PRO-07, DAT-03, PRO-10, DAT-04, PRO-12, DAT-05, DAT-11]
+  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06, PRO-07, DAT-03, PRO-10, DAT-04, PRO-12, DAT-05, DAT-11, IA-11]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -160,7 +160,7 @@
   probabilidad_base: 3
   impacto: 3
   dimensiones: [confidencialidad]
-  controles: [DAT-03, COR-06, ACC-03, INV-03, FOR-01, GOB-02, GOB-05, DAT-05]
+  controles: [DAT-03, COR-06, ACC-03, INV-03, FOR-01, GOB-02, GOB-05, DAT-05, IA-11]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -188,7 +188,7 @@
   probabilidad_base: 2
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [DAT-01, DAT-02, DAT-06, DAT-07, DAT-08, DAT-09, DAT-10, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01, LEG-01, LEG-02, LEG-03, LEG-04, LEG-05, LEG-06, LEG-07, LEG-08, DAT-11]
+  controles: [DAT-01, DAT-02, DAT-06, DAT-07, DAT-08, DAT-09, DAT-10, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01, LEG-01, LEG-02, LEG-03, LEG-04, LEG-05, LEG-06, LEG-07, LEG-08, DAT-11, IA-08, IA-09]
   ajustes:
     datos_sensibles: {probabilidad: 1, impacto: 1}
 
@@ -198,6 +198,6 @@
   probabilidad_base: 4
   impacto: 3
   dimensiones: [confidencialidad, integridad]
-  controles: [IA-01, IA-02, IA-03, IA-04, IA-05, IA-06, IA-07, DAT-01, GOB-02]
+  controles: [IA-01, IA-02, IA-03, IA-04, IA-05, IA-06, IA-07, DAT-01, GOB-02, IA-08, IA-09, IA-10, IA-11, IA-12]
   ajustes:
     datos_sensibles: {impacto: 1}

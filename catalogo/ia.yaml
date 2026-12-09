@@ -179,3 +179,132 @@
     iso27001: [A.5.15, A.5.23, A.8.2]
     ai_act: ["26"]
     iso42001: [A.10.3]
+
+- id: IA-08
+  area: ia
+  titulo: Usos de IA clasificados según el Reglamento europeo
+  descripcion: Cada uso de IA de la empresa está apuntado y clasificado según el Reglamento de IA. No hay ninguno prohibido, como el reconocimiento de emociones de la plantilla. Se sabe cuáles serán de alto riesgo (selección y evaluación de personal, solvencia de clientes...), con las obligaciones que tendrán desde el 2 de diciembre de 2027.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Para qué usáis la IA en la empresa? Por ejemplo, redactar, atender clientes, filtrar currículos, evaluar al personal o decidir a quién dar crédito o un precio.
+    - ¿Alguna herramienta analiza las emociones, la voz o la cara de empleados o clientes?
+  pruebas_aceptadas:
+    - Inventario de usos de IA con su clasificación (prohibido, alto riesgo, transparencia, riesgo mínimo)
+  criterios:
+    cumple: Inventario de usos de IA con su clasificación, ningún uso prohibido y, para los de alto riesgo, un plan para cumplir las obligaciones del responsable del despliegue (art. 26).
+    parcial: Se conocen los usos, pero no están clasificados o falta el plan para los de alto riesgo.
+    no_cumple: Hay un uso prohibido (art. 5) o se usa IA en selección de personal o decisiones sobre personas sin saberlo ni prepararlo.
+  recomendacion: Hacer una lista de los usos de IA y clasificarlos con la guía de la AESIA. Retirar ya cualquier uso prohibido, como el reconocimiento de emociones en el trabajo. Para los de alto riesgo, pedir la documentación al proveedor y preparar la supervisión humana, los registros y el aviso a la plantilla antes del 2-12-2027.
+  esfuerzo: medio
+  coste_orientativo: "0 € (trabajo interno) o unas horas de consultoría"
+  referencias:
+    nist_csf: [GV.OC-03, ID.AM-02]
+    nis2: ["21.2.a"]
+    iso27001: [A.5.31]
+    ai_act: ["5", "6", "26", "Anexo III"]
+    iso42001: [A.5.2, A.9.2]
+    leyes: [ia]
+
+- id: IA-09
+  area: ia
+  titulo: Decisiones sobre personas con IA revisadas por una persona
+  descripcion: Si la IA interviene en decisiones que afectan a personas (descartar candidatos, evaluar al personal, aprobar o denegar a un cliente), una persona revisa cada decisión, se informa a los afectados y, si el riesgo es alto, hay una evaluación de impacto.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿La IA descarta currículos, puntúa a empleados o clientes, o propone a quién conceder algo? ¿Alguien revisa cada caso antes de decidir?
+    - ¿Se informa a las personas afectadas de que interviene una IA y de cómo pedir que lo revise una persona?
+  pruebas_aceptadas:
+    - Cláusula informativa que menciona el uso de IA y el derecho a intervención humana
+    - Evaluación de impacto en protección de datos del tratamiento
+  criterios:
+    cumple: No se usa IA en decisiones sobre personas, o se usa con revisión humana real de cada caso, información a los afectados y evaluación de impacto cuando corresponde.
+    parcial: Hay revisión humana, pero no se informa a los afectados o falta la evaluación de impacto.
+    no_cumple: La IA decide sobre personas sin revisión humana.
+  recomendacion: Que una persona revise cada decisión antes de comunicarla, explicar en la cláusula informativa que se usa IA y cómo pedir la revisión, y hacer una evaluación de impacto si se perfila a candidatos, empleados o clientes.
+  esfuerzo: medio
+  coste_orientativo: "0 € (procedimiento) o unas horas de consultoría para la evaluación de impacto"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["13.2.f", "22", "35"]
+    ai_act: ["26", "86"]
+    iso42001: [A.5.4, A.9.3]
+    leyes: [rgpd, ia]
+
+- id: IA-10
+  area: ia
+  titulo: Chatbots y agentes propios protegidos
+  descripcion: Si la empresa tiene un chatbot, un asistente o una automatización con IA conectada a sus datos o a internet, está protegida frente a los ataques propios de la IA (OWASP Top 10 para LLM). No obedece instrucciones escondidas en correos, documentos o webs, no revela datos de otros clientes, sus claves no están en el código y tiene un límite de gasto.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis algún chatbot en la web, un asistente conectado a vuestros documentos o una automatización con IA (n8n, Make, Zapier, Copilot Studio, GPTs)?
+    - ¿Qué datos puede leer y qué puede hacer? ¿Dónde se guardan sus claves de acceso y hay un límite de gasto?
+    - ¿Se ha probado qué pasa si alguien le pide que ignore sus instrucciones o que enseñe datos de otros?
+  pruebas_aceptadas:
+    - Esquema del chatbot o la automatización con los datos y permisos que usa
+    - Resultado de una prueba de inyección de instrucciones (prompt injection)
+  criterios:
+    cumple: No hay ninguno, o tiene acceso solo a los datos necesarios, claves fuera del código, límite de gasto, registros y se ha probado frente a la inyección de instrucciones.
+    parcial: Permisos acotados, pero sin pruebas frente a inyección o sin límite de gasto ni registros.
+    no_cumple: Puede leer datos de todos los clientes o actuar (enviar, pagar, borrar) a partir de lo que escriba cualquiera, o sus claves están expuestas.
+  recomendacion: Darle acceso solo a lo que necesita y tratar como no fiable todo lo que lea (correos, webs, documentos). Pedir confirmación antes de cualquier acción, guardar las claves en un gestor de secretos con límite de gasto, conservar los registros y probarlo una vez con intentos de inyección.
+  esfuerzo: medio
+  coste_orientativo: "0–600 € (revisión técnica del proveedor)"
+  referencias:
+    cis: ["16.1", "16.10"]
+    nist_csf: [PR.PS-06, PR.AA-05]
+    nis2: ["21.2.e"]
+    rgpd: ["25", "32.1.b"]
+    iso27001: [A.8.25, A.8.28]
+    ai_act: ["15", "50"]
+    iso42001: [A.6.2.4, A.6.2.6]
+
+- id: IA-11
+  area: ia
+  titulo: Copilot o Gemini sin acceso a lo que no toca
+  descripcion: Si se usa Microsoft 365 Copilot o Gemini en Google Workspace, antes se ha revisado quién tiene acceso a qué. El asistente encuentra todo lo que cada persona puede abrir, así que una carpeta de nóminas abierta a toda la empresa aparece en sus respuestas.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Tenéis Microsoft 365 Copilot o Gemini con acceso al correo y los documentos de la empresa?
+    - Antes de activarlo, ¿se revisaron las carpetas y sitios abiertos a toda la empresa y se marcaron los documentos confidenciales?
+  pruebas_aceptadas:
+    - Informe de sobrecompartición (SharePoint Advanced Management, informe de acceso a datos o similar) y etiquetas de confidencialidad aplicadas
+  criterios:
+    cumple: Sin Copilot ni Gemini con acceso a los datos, o con revisión de permisos hecha, sitios sensibles restringidos y etiquetas de confidencialidad.
+    parcial: Hay Copilot o Gemini y no consta una revisión de permisos, o hay enlaces para cualquiera activados.
+    no_cumple: Se activó con carpetas sensibles (nóminas, RR. HH., dirección) abiertas a toda la empresa.
+  recomendacion: Antes de dar licencias de Copilot o Gemini, revisar los sitios y carpetas abiertos a toda la empresa, restringir los sensibles, aplicar etiquetas de confidencialidad y empezar con un grupo piloto.
+  esfuerzo: medio
+  coste_orientativo: "0 € con las herramientas incluidas; más si se contrata SharePoint Advanced Management"
+  referencias:
+    cis: ["3.3"]
+    nist_csf: [PR.AA-05, PR.DS-01]
+    rgpd: ["25.2", "32.1.b"]
+    iso27001: [A.5.15, A.8.3]
+    iso42001: [A.9.2]
+
+- id: IA-12
+  area: ia
+  titulo: Protección frente a suplantaciones con voz o vídeo falsos
+  descripcion: Ninguna transferencia, cambio de cuenta bancaria o envío de datos se hace solo porque lo pida una llamada, un audio o una videollamada. La IA ya imita la voz y la cara de un directivo o un proveedor, así que se confirma por otro canal conocido.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si «el gerente» llama o manda un audio pidiendo una transferencia urgente, ¿qué se hace? ¿Hay una forma acordada de comprobarlo?
+  pruebas_aceptadas:
+    - Procedimiento de pagos con la verificación por un segundo canal
+  criterios:
+    cumple: Procedimiento escrito para pagos y cambios de cuenta con verificación por un canal conocido (o palabra clave) y el personal de administración formado en estos fraudes.
+    parcial: Se verifica de palabra, sin procedimiento, o el personal no conoce las suplantaciones con IA.
+    no_cumple: Se paga o se cambia una cuenta con solo una llamada, un audio o un correo.
+  recomendacion: Exigir que toda transferencia nueva o cambio de cuenta se confirme llamando a un número ya conocido (nunca al que viene en el mensaje), acordar una palabra clave para urgencias y explicar al personal de administración cómo son estas estafas.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (procedimiento interno)"
+  referencias:
+    nist_csf: [PR.AT-01, PR.AA-03]
+    nis2: ["21.2.g"]
+    iso27001: [A.5.14, A.6.3]
+    ai_act: ["50"]
