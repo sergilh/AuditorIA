@@ -8,8 +8,13 @@
 
     -Red      Además, descubre los dispositivos de la red local (/24 de este equipo) y prueba si
               responden en una lista corta de puertos. Solo con autorización escrita del cliente.
+    -Rangos   Con -Red, más subredes o rangos de la oficina (otras VLAN o plantas), separados por comas:
+              10.0.2.0/24, 192.168.5.10-192.168.5.60. Como mucho 1024 direcciones por rango.
     -Dominio  Si el equipo está unido a un dominio de Windows, lee la política de contraseñas, las
               cuentas y los equipos del Directorio Activo (solo lectura, sin herramientas adicionales).
+    -Internet Pruebas de salida a internet desde este equipo: si el DNS bloquea dominios de prueba de malware
+              y phishing (de Cloudflare y Cisco, creados para esto) y qué puertos de salida deja abiertos el
+              router (contra portquiz.net). No se descarga ni se envía nada más.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File recolector.ps1
@@ -18,7 +23,9 @@
 [CmdletBinding()]
 param(
     [switch]$Red,
+    [string[]]$Rangos = @(),   # con -Red: más subredes o rangos (10.0.2.0/24, 192.168.5.10-192.168.5.60)
     [switch]$Dominio,
+    [switch]$Internet,         # pruebas de salida a internet: filtrado DNS y puertos de salida
     [string]$Salida = "."
 )
 
@@ -452,6 +459,26 @@ function LeerServicio([string]$ip, [int]$puerto) {
         return $null
     } catch { return $null } finally { $c.Close() }
 }
+# Direcciones de un rango "a.b.c.d/nn" (nn de 22 a 30) o "a.b.c.d-a.b.c.e" (como mucho 1024).
+function ExpandirRango([string]$texto) {
+    $texto = $texto.Trim()
+    function ANumero([string]$ip) { $b = ([Net.IPAddress]::Parse($ip)).GetAddressBytes(); return ([uint32]$b[0] -shl 24) + ([uint32]$b[1] -shl 16) + ([uint32]$b[2] -shl 8) + [uint32]$b[3] }
+    function AIp([uint32]$n) { return "{0}.{1}.{2}.{3}" -f (($n -shr 24) -band 255), (($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255) }
+    if ($texto -match '^(\d+\.\d+\.\d+\.\d+)/(\d+)$') {
+        $bits = [int]$Matches[2]
+        if ($bits -lt 22 -or $bits -gt 30) { throw "Rango $texto fuera de lo permitido (de /22 a /30)." }
+        $tam = [uint32][math]::Pow(2, 32 - $bits)
+        $inicio = (ANumero $Matches[1]) -band (-bnot ($tam - 1))
+        return @(for ($i = 1; $i -lt $tam - 1; $i++) { AIp ($inicio + $i) })
+    }
+    if ($texto -match '^(\d+\.\d+\.\d+\.\d+)\s*-\s*(\d+\.\d+\.\d+\.\d+)$') {
+        $a = ANumero $Matches[1]; $b = ANumero $Matches[2]
+        if ($b -lt $a -or ($b - $a) -ge 1024) { throw "Rango $texto no válido (como mucho 1024 direcciones)." }
+        return @(for ($n = $a; $n -le $b; $n++) { AIp $n })
+    }
+    throw "No entiendo el rango '$texto' (usa 10.0.2.0/24 o 10.0.2.10-10.0.2.60)."
+}
+
 $redLocal = $null
 if ($Red) {
     $redLocal = Intentar "red" {
@@ -476,16 +503,25 @@ if ($Red) {
         $partes = $ip.IPAddress.Split(".")
         $prefijo = "$($partes[0]).$($partes[1]).$($partes[2])"
         $puerta = if ($ruta) { $ruta.NextHop } else { $null }
-        $ping = @{}
-        $tareas = @{}
-        foreach ($i in 1..254) {
-            $destino = "$prefijo.$i"
-            $tareas[$destino] = (New-Object System.Net.NetworkInformation.Ping).SendPingAsync($destino, 600)
+        $direcciones = @(foreach ($i in 1..254) { "$prefijo.$i" })
+        $segmentos = @("$prefijo.0/24")
+        foreach ($r in @($Rangos | ForEach-Object { $_ -split "," } | Where-Object { $_.Trim() })) {
+            $direcciones += ExpandirRango $r
+            $segmentos += $r.Trim()
         }
-        try { [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($tareas.Values)) } catch { }
-        foreach ($d in $tareas.Keys) {
-            $t = $tareas[$d]
-            if ($t.Status -eq "RanToCompletion" -and $t.Result.Status -eq "Success") { $ping[$d] = $true }
+        $direcciones = @($direcciones | Select-Object -Unique)
+        $ping = @{}
+        # Ping en tandas de 256 para no agotar los recursos del equipo con rangos grandes.
+        for ($inicioTanda = 0; $inicioTanda -lt $direcciones.Count; $inicioTanda += 256) {
+            $tareas = @{}
+            foreach ($destino in $direcciones[$inicioTanda..([math]::Min($inicioTanda + 255, $direcciones.Count - 1))]) {
+                $tareas[$destino] = (New-Object System.Net.NetworkInformation.Ping).SendPingAsync($destino, 600)
+            }
+            try { [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($tareas.Values)) } catch { }
+            foreach ($d in $tareas.Keys) {
+                $t = $tareas[$d]
+                if ($t.Status -eq "RanToCompletion" -and $t.Result.Status -eq "Success") { $ping[$d] = $true }
+            }
         }
         $vecinos = @{}
         foreach ($n in Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
@@ -531,12 +567,52 @@ if ($Red) {
         }
         [ordered]@{
             segmento      = "$prefijo.0/24"
+            segmentos     = $segmentos
             tarjeta       = "$($ip.InterfaceAlias)"
             prefijo_real  = $ip.PrefixLength
             puerta_enlace = $puerta
             dns           = @((Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceIndex $ip.InterfaceIndex).ServerAddresses)
             puertos_probados = $PUERTOS
             dispositivos  = $dispositivos
+        }
+    }
+}
+
+# --- Salida a internet (opcional) ---------------------------------------------------------------------
+# Filtrado DNS: se preguntan dominios de prueba que Cloudflare y Cisco Umbrella publican para comprobar filtros
+# (no alojan malware). Se comparan con la respuesta de un DNS público sin filtro (8.8.8.8). Puertos de salida:
+# conexión TCP a portquiz.net, que escucha en todos los puertos. No se envía ningún dato.
+$salidaInternet = $null
+if ($Internet) {
+    $salidaInternet = Intentar "internet" {
+        $SUMIDEROS = '^(0\.0\.0\.0|127\.|::$|162\.159\.36\.12$|162\.159\.46\.12$|146\.112\.61\.)'
+        function Resolver([string]$nombre, [string]$servidor) {
+            try {
+                $p = @{ Name = $nombre; Type = "A"; DnsOnly = $true; QuickTimeout = $true; ErrorAction = "Stop" }
+                if ($servidor) { $p.Server = $servidor }
+                $ips = @(Resolve-DnsName @p | Where-Object { $_.Type -eq "A" } | ForEach-Object { $_.IPAddress })
+                if (-not $ips.Count) { return [ordered]@{ estado = "sin_respuesta"; ips = @() } }
+                $sumidero = @($ips | Where-Object { $_ -match $SUMIDEROS }).Count -gt 0
+                return [ordered]@{ estado = $(if ($sumidero) { "bloqueado" } else { "resuelve" }); ips = $ips }
+            } catch { return [ordered]@{ estado = "error"; ips = @(); motivo = $_.Exception.Message } }
+        }
+        $dominios = "malware.testcategory.com", "phishing.testcategory.com", "examplemalwaredomain.com", "www.internetbadguys.com"
+        $dns = @()
+        foreach ($d in $dominios) {
+            $dns += [ordered]@{ dominio = $d; local = (Resolver $d $null); referencia = (Resolver $d "8.8.8.8") }
+        }
+        $PUERTOS_SALIDA = 21, 22, 23, 25, 445, 1433, 3389, 4444, 6667, 8080
+        $puertosSalida = [ordered]@{}
+        foreach ($p in @(80) + $PUERTOS_SALIDA) {
+            $c = New-Object System.Net.Sockets.TcpClient
+            try { $t = $c.ConnectAsync("portquiz.net", $p); $puertosSalida["$p"] = [bool]($t.Wait(2500) -and $c.Connected) }
+            catch { $puertosSalida["$p"] = $false } finally { $c.Close() }
+        }
+        [ordered]@{
+            control_dns  = (Resolver "example.com" $null).estado
+            dns_publico  = (Resolver "example.com" "8.8.8.8").estado   # si responde, se puede saltar el filtro
+            dns          = $dns
+            puertos      = $puertosSalida
         }
     }
 }
@@ -715,6 +791,7 @@ $resultado = [ordered]@{
     laps              = $laps
     inicios_fallidos  = $iniciosFallidos
     red               = $redLocal
+    internet          = $salidaInternet
     directorio        = $directorio
     errores           = $errores
 }

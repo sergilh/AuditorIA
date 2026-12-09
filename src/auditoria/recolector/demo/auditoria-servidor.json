@@ -313,6 +313,9 @@
         "es_puerta_enlace": false,
         "servicios": {}
       }
+    ],
+    "segmentos": [
+      "192.168.1.0/24"
     ]
   },
   "directorio": {
@@ -612,5 +615,84 @@
         "veces": 61
       }
     ]
+  },
+  "internet": {
+    "control_dns": "resuelve",
+    "dns_publico": "resuelve",
+    "dns": [
+      {
+        "dominio": "malware.testcategory.com",
+        "local": {
+          "estado": "resuelve",
+          "ips": [
+            "104.18.10.20"
+          ]
+        },
+        "referencia": {
+          "estado": "resuelve",
+          "ips": [
+            "104.18.10.20"
+          ]
+        }
+      },
+      {
+        "dominio": "phishing.testcategory.com",
+        "local": {
+          "estado": "resuelve",
+          "ips": [
+            "104.18.10.20"
+          ]
+        },
+        "referencia": {
+          "estado": "resuelve",
+          "ips": [
+            "104.18.10.20"
+          ]
+        }
+      },
+      {
+        "dominio": "examplemalwaredomain.com",
+        "local": {
+          "estado": "resuelve",
+          "ips": [
+            "67.215.92.210"
+          ]
+        },
+        "referencia": {
+          "estado": "resuelve",
+          "ips": [
+            "67.215.92.210"
+          ]
+        }
+      },
+      {
+        "dominio": "www.internetbadguys.com",
+        "local": {
+          "estado": "resuelve",
+          "ips": [
+            "67.215.92.210"
+          ]
+        },
+        "referencia": {
+          "estado": "resuelve",
+          "ips": [
+            "67.215.92.210"
+          ]
+        }
+      }
+    ],
+    "puertos": {
+      "80": true,
+      "21": true,
+      "22": true,
+      "23": true,
+      "25": true,
+      "445": false,
+      "1433": true,
+      "3389": true,
+      "4444": true,
+      "6667": true,
+      "8080": true
+    }
   }
 }

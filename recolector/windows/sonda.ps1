@@ -20,8 +20,13 @@
 
     Solo con la autorización firmada del cliente, que incluya la revisión interna de equipos y red.
 
+    Lo más sencillo es hacer doble clic en IniciarSonda.bat: pide permisos de administrador y pregunta paso a
+    paso (autorización, cuenta, otras subredes, pruebas de salida a internet) antes de empezar.
+
 .EXAMPLE
+    IniciarSonda.bat
     powershell -ExecutionPolicy Bypass -File sonda.ps1
+    powershell -ExecutionPolicy Bypass -File sonda.ps1 -Rangos 10.0.2.0/24 -Simultaneos 4
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -Equipos PC-01,PC-02 -Salida C:\auditoria
 #>
 [CmdletBinding()]
@@ -34,7 +39,11 @@ param(
     [int]$EsperaSegundos = 300,
     [switch]$IncluirEste,     # solo para pruebas: leer también este equipo como si fuera otro
     [string]$ClavePublica,    # por defecto, clave-publica.xml junto a la sonda
-    [switch]$SinCifrar        # dejar el .zip sin cifrar aunque haya clave (no recomendado)
+    [switch]$SinCifrar,       # dejar el .zip sin cifrar aunque haya clave (no recomendado)
+    [string[]]$Rangos = @(),  # más subredes o rangos además de la red de este equipo (10.0.2.0/24, 10.0.3.10-10.0.3.80)
+    [switch]$SinInternet,     # no hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)
+    [int]$Simultaneos = 8,    # equipos que se leen a la vez
+    [switch]$Asistente        # preguntas paso a paso (lo usa IniciarSonda.bat)
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,6 +91,82 @@ function CifrarPaquete([string]$origen, [string]$xmlPublica, [string]$destino) {
     $aes.Dispose(); $hmac.Dispose(); $rsa.Dispose()
 }
 
+
+# --- Asistente --------------------------------------------------------------------------------------------
+function Preguntar([string]$texto, [bool]$porDefecto = $true) {
+    $opciones = if ($porDefecto) { "S/n" } else { "s/N" }
+    $r = Read-Host "$texto ($opciones)"
+    if (-not $r) { return $porDefecto }
+    return $r.Trim().ToLower().StartsWith("s")
+}
+
+function ComprobarCredencial([System.Management.Automation.PSCredential]$cred, [bool]$enDominio) {
+    # Se comprueba la contraseña contra el dominio, o contra este equipo si es una cuenta local con el mismo
+    # nombre en todos los PC. No se guarda en ningún sitio.
+    Add-Type -AssemblyName System.DirectoryServices.AccountManagement
+    $usuario = $cred.UserName
+    $partes = $usuario -split "\\", 2
+    $corto = if ($partes.Count -eq 2) { $partes[1] } else { $usuario }
+    $esLocal = $partes.Count -eq 2 -and ($partes[0] -in ".", $env:COMPUTERNAME)
+    $tipo = if ($enDominio -and -not $esLocal) { "Domain" } else { "Machine" }
+    try {
+        $ctx = New-Object System.DirectoryServices.AccountManagement.PrincipalContext($tipo)
+        $ok = $ctx.ValidateCredentials($corto, $cred.GetNetworkCredential().Password)
+        $ctx.Dispose()
+        if ($ok) { return "ok" }
+        return "mal"
+    } catch {
+        return "no_se_puede"   # p. ej. una cuenta local que no existe en este equipo
+    }
+}
+
+if ($Asistente) {
+    Write-Host ""
+    Write-Host "=== Sonda de AuditorIA ===" -ForegroundColor Cyan
+    Write-Host "Revisa este equipo, la red y, con una cuenta de administrador, los demás ordenadores Windows."
+    Write-Host "Solo lee: no instala nada, no cambia ninguna configuración y no prueba contraseñas."
+    Write-Host ""
+    if (-not (Preguntar "¿Hay autorización firmada del cliente para revisar equipos y red?" $false)) {
+        Write-Host "Sin autorización firmada no se puede ejecutar la sonda."; exit 1
+    }
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $enDominio = [bool]$cs.PartOfDomain
+    if ($enDominio) {
+        Write-Host "Este equipo está en el dominio $($cs.Domain): se leerán los equipos del Directorio Activo."
+        $pista = "Cuenta de administrador del dominio ($($cs.Domain.Split('.')[0])\usuario)"
+    } else {
+        Write-Host "Este equipo no está en un dominio (grupo de trabajo): se buscarán los equipos en la red."
+        Write-Host "Para leerlos hace falta una cuenta de administrador local con el mismo usuario y contraseña en todos."
+        $pista = "Cuenta de administrador local común (.\usuario)"
+    }
+    if (Preguntar "¿Usar una cuenta de administrador para leer los demás ordenadores?") {
+        for ($intento = 1; $intento -le 3 -and -not $Credencial; $intento++) {
+            $c = Get-Credential -Message $pista
+            if (-not $c) { break }
+            switch (ComprobarCredencial $c $enDominio) {
+                "ok" { Write-Host "Cuenta comprobada." -ForegroundColor Green; $Credencial = $c }
+                "mal" { Write-Host "Usuario o contraseña incorrectos." -ForegroundColor Yellow }
+                default { Write-Host "No se puede comprobar aquí (la cuenta no existe en este equipo); se usará igualmente."; $Credencial = $c }
+            }
+        }
+    }
+    $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" } | Select-Object -First 1
+    if ($ip) { Write-Host ("Red de este equipo: {0}/{1}" -f $ip.IPAddress, $ip.PrefixLength) }
+    $extra = Read-Host "¿Otras subredes o VLAN de la oficina? (Enter = ninguna; ej.: 10.0.2.0/24, 192.168.5.10-192.168.5.60)"
+    if ($extra) { $Rangos += @($extra -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    $mas = Read-Host "¿Algún ordenador más por nombre o IP? (Enter = ninguno; separados por comas)"
+    if ($mas) { $Equipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    if (-not (Preguntar "¿Hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)?")) { $SinInternet = $true }
+    Write-Host ""
+    Write-Host "Resumen:"
+    Write-Host ("  Cuenta: {0}" -f $(if ($Credencial) { $Credencial.UserName } else { "ninguna (solo este equipo y la red)" }))
+    Write-Host ("  Redes: la de este equipo{0}" -f $(if ($Rangos.Count) { " + " + ($Rangos -join ", ") } else { "" }))
+    Write-Host ("  Pruebas de salida a internet: {0}" -f $(if ($SinInternet) { "no" } else { "sí" }))
+    Write-Host ("  Resultado: {0}" -f $(if ((-not $SinCifrar) -and (Test-Path -LiteralPath $rutaClave)) { "cifrado con la clave del consultor" } else { "SIN cifrar (falta clave-publica.xml)" }))
+    if (-not (Preguntar "¿Empezar?")) { exit 0 }
+}
+
 $marca = Get-Date -Format "yyyyMMdd-HHmm"
 $base = Join-Path (New-Item -ItemType Directory -Force -Path $Salida).FullName "sonda-$env:COMPUTERNAME-$marca"
 $carpetaEquipos = Join-Path $base "equipos"
@@ -107,6 +192,8 @@ function EsLocal([string]$destino) {
 Write-Host "1/4 Revisando este equipo$(if (-not $SinRed) { ' y la red local (unos minutos)' })..."
 $argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recolector, "-Dominio", "-Salida", $carpetaEquipos)
 if (-not $SinRed) { $argumentos += "-Red" }
+if (-not $SinRed -and $Rangos.Count) { $argumentos += @("-Rangos", ($Rangos -join ",")) }
+if (-not $SinInternet) { $argumentos += "-Internet" }
 & powershell.exe @argumentos | Out-Null
 $local = Get-ChildItem $carpetaEquipos -Filter "auditoria-*.json" | Select-Object -First 1
 if (-not $local) { throw "El recolector no ha generado su fichero en este equipo." }
@@ -154,14 +241,15 @@ if ($objetivos.Count -and -not $SinCredencial -and -not $Credencial) {
 $conCredencial = @{}
 if ($Credencial) { $conCredencial = @{ Credential = $Credencial } }
 
-# --- 3 y 4. Comprobación previa y lectura de cada ordenador ------------------------------------------------
-$n = 0
-foreach ($o in $objetivos.Values) {
-    $n++
+# --- 3 y 4. Comprobación previa y lectura de cada ordenador (varios a la vez) -----------------------------
+# Como el Push Deploy de Network Detective: el recolector se copia por Admin$ a cada equipo, se lanza por WMI y se
+# leen hasta $Simultaneos equipos a la vez. Cada uno tiene $EsperaSegundos para terminar.
+
+function Lanzar($o, [int]$n) {
+    # Comprobación previa, copia y lanzamiento. Devuelve la lectura en curso o $null si el equipo se salta.
     $destino = $o.destino
-    Write-Host ("3/4 [{0}/{1}] {2}: " -f $n, $objetivos.Count, $o.equipo) -NoNewline
     $unidad = "AuditoriaSonda$n"
-    $remota = $null
+    $lectura = [ordered]@{ o = $o; unidad = $unidad; remota = $null; pid = $null; limite = $null }
     try {
         if (-not ((Puerto $destino 445) -or (Puerto $destino 135))) {
             $o.estado = "sin_respuesta"; $o.motivo = "No responde en los puertos de Windows (apagado, fuera de la oficina o cortafuegos)."
@@ -178,11 +266,10 @@ foreach ($o in $objetivos.Values) {
         } catch {
             $o.estado = "wmi_bloqueado"; $o.motivo = "WMI no accesible (cortafuegos de Windows o servicio): $($_.Exception.Message)"; throw "saltar"
         }
-        $windir = $so.WindowsDirectory
         $raiz = "\\$destino\ADMIN$"
         try {
             if ($Credencial) {
-                $null = New-PSDrive -Name $unidad -PSProvider FileSystem -Root $raiz @conCredencial -ErrorAction Stop
+                $null = New-PSDrive -Name $unidad -PSProvider FileSystem -Root $raiz @conCredencial -Scope Script -ErrorAction Stop
                 $raiz = "${unidad}:"
             } elseif (-not (Test-Path -LiteralPath "$raiz\Temp")) { throw "No se puede abrir $raiz" }
         } catch {
@@ -191,32 +278,67 @@ foreach ($o in $objetivos.Values) {
         # Carpeta de nombre aleatorio y nueva: un usuario del equipo no puede haberla preparado de antemano para
         # cambiar el script que se ejecutará con permisos de administrador.
         $carpetaRemota = "auditoria-sonda-" + [guid]::NewGuid().ToString("N")
-        $remota = "$raiz\Temp\$carpetaRemota"
-        $null = New-Item -ItemType Directory -Path $remota -ErrorAction Stop
-        $null = New-Item -ItemType Directory -Path "$remota\salida" -ErrorAction Stop
-        Copy-Item $recolector "$remota\recolector.ps1"
-        if ((Get-FileHash "$remota\recolector.ps1").Hash -ne $hashRecolector) { $o.estado = "error"; $o.motivo = "La copia del recolector no coincide con el original."; throw "saltar" }
-        $local_remota = Join-Path $windir "Temp\$carpetaRemota"
+        $lectura.remota = "$raiz\Temp\$carpetaRemota"
+        $null = New-Item -ItemType Directory -Path $lectura.remota -ErrorAction Stop
+        $null = New-Item -ItemType Directory -Path "$($lectura.remota)\salida" -ErrorAction Stop
+        Copy-Item $recolector "$($lectura.remota)\recolector.ps1"
+        if ((Get-FileHash "$($lectura.remota)\recolector.ps1").Hash -ne $hashRecolector) { $o.estado = "error"; $o.motivo = "La copia del recolector no coincide con el original."; throw "saltar" }
+        $local_remota = Join-Path $so.WindowsDirectory "Temp\$carpetaRemota"
         $orden = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$local_remota\recolector.ps1`" -Salida `"$local_remota\salida`""
         $r = Invoke-WmiMethod -Class Win32_Process -Name Create -ArgumentList $orden -ComputerName $destino @conCredencial
         if ($r.ReturnValue -ne 0) { $o.estado = "error"; $o.motivo = "No se pudo lanzar el recolector (código $($r.ReturnValue))."; throw "saltar" }
-        $limite = (Get-Date).AddSeconds($EsperaSegundos)
-        do {
-            Start-Sleep -Seconds 3
-            $vivo = Get-WmiObject Win32_Process -Filter "ProcessId=$($r.ProcessId)" -ComputerName $destino @conCredencial -ErrorAction SilentlyContinue
-        } while ($vivo -and (Get-Date) -lt $limite)
-        $hecho = Get-ChildItem "$remota\salida" -Filter "auditoria-*.json" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $hecho) { $o.estado = "error"; $o.motivo = "El recolector no terminó en $EsperaSegundos segundos."; throw "saltar" }
-        $nombre = "auditoria-{0}-{1}.json" -f $o.equipo, $marca
-        Copy-Item $hecho.FullName (Join-Path $carpetaEquipos $nombre) -Force
-        $o.estado = "leido"; $o.fichero = $nombre
+        $lectura.pid = $r.ProcessId
+        $lectura.limite = (Get-Date).AddSeconds($EsperaSegundos)
+        return $lectura
     } catch {
         if ($_.Exception.Message -ne "saltar" -and -not $o.estado) { $o.estado = "error"; $o.motivo = $_.Exception.Message }
-    } finally {
-        if ($remota) { Remove-Item -LiteralPath $remota -Recurse -Force -ErrorAction SilentlyContinue; $remota = $null }
-        if (Get-PSDrive -Name $unidad -ErrorAction SilentlyContinue) { Remove-PSDrive -Name $unidad -ErrorAction SilentlyContinue }
+        Limpiar $lectura
+        Write-Host ("    {0}: NO leído ({1})" -f $o.equipo, $o.motivo)
+        return $null
     }
-    Write-Host $(if ($o.estado -eq "leido") { "leído" } else { "NO leído ($($o.motivo))" })
+}
+
+function Limpiar($lectura) {
+    if ($lectura.remota) { Remove-Item -LiteralPath $lectura.remota -Recurse -Force -ErrorAction SilentlyContinue; $lectura.remota = $null }
+    if (Get-PSDrive -Name $lectura.unidad -ErrorAction SilentlyContinue) { Remove-PSDrive -Name $lectura.unidad -Scope Script -ErrorAction SilentlyContinue }
+}
+
+function Terminado($lectura) {
+    $vivo = Get-WmiObject Win32_Process -Filter "ProcessId=$($lectura.pid)" -ComputerName $lectura.o.destino @conCredencial -ErrorAction SilentlyContinue
+    return (-not $vivo) -or ((Get-Date) -gt $lectura.limite)
+}
+
+function Recoger($lectura) {
+    $o = $lectura.o
+    try {
+        $hecho = Get-ChildItem "$($lectura.remota)\salida" -Filter "auditoria-*.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $hecho) { $o.estado = "error"; $o.motivo = "El recolector no terminó en $EsperaSegundos segundos." }
+        else {
+            $nombre = "auditoria-{0}-{1}.json" -f $o.equipo, $marca
+            Copy-Item $hecho.FullName (Join-Path $carpetaEquipos $nombre) -Force
+            $o.estado = "leido"; $o.fichero = $nombre
+        }
+    } catch { $o.estado = "error"; $o.motivo = $_.Exception.Message }
+    finally { Limpiar $lectura }
+    Write-Host ("    {0}: {1}" -f $o.equipo, $(if ($o.estado -eq "leido") { "leído" } else { "NO leído ($($o.motivo))" }))
+}
+
+$cola = New-Object System.Collections.Queue
+foreach ($o in $objetivos.Values) { $cola.Enqueue($o) }
+$enCurso = New-Object System.Collections.ArrayList
+$n = 0
+if ($objetivos.Count) { Write-Host ("3/4 Leyendo {0} ordenadores, hasta {1} a la vez..." -f $objetivos.Count, $Simultaneos) }
+while ($cola.Count -or $enCurso.Count) {
+    while ($cola.Count -and $enCurso.Count -lt [math]::Max(1, $Simultaneos)) {
+        $n++
+        $lectura = Lanzar $cola.Dequeue() $n
+        if ($lectura) { $null = $enCurso.Add($lectura) }
+    }
+    if (-not $enCurso.Count) { continue }
+    Start-Sleep -Seconds 3
+    foreach ($lectura in @($enCurso)) {
+        if (Terminado $lectura) { Recoger $lectura; $enCurso.Remove($lectura) }
+    }
 }
 
 # --- Resultado ----------------------------------------------------------------------------------------
@@ -229,6 +351,9 @@ $manifiesto = [ordered]@{
     fichero_sonda = $local.Name
     credencial   = $credencialTipo
     red_revisada = -not $SinRed
+    rangos       = @($Rangos)
+    internet     = -not $SinInternet
+    en_dominio   = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain
     objetivos    = @($objetivos.Values)
 }
 [IO.File]::WriteAllText((Join-Path $carpetaEquipos "sonda.json"), ($manifiesto | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))

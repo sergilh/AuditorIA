@@ -11,7 +11,7 @@
   probabilidad_base: 4
   impacto: 5
   dimensiones: [disponibilidad, confidencialidad]
-  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02, PRO-06, PRO-07, RED-06, RED-07, PAR-05, PAR-06, CON-04, COP-05, PRO-11, DAT-04, ACC-07, PAR-07]
+  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02, PRO-06, PRO-07, RED-06, RED-07, PAR-05, PAR-06, CON-04, COP-05, PRO-11, DAT-04, ACC-07, PAR-07, RED-13, RED-14]
 
 - id: R02
   nombre: Fraude por suplantación de correo
@@ -19,7 +19,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [integridad, autenticidad]
-  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05]
+  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05, RED-13]
   ajustes:
     pagos_frecuentes: {impacto: 1, probabilidad: 1}
 
@@ -180,7 +180,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PRO-06, PRO-07, PRO-01, PRO-11, PRO-05, PRO-08, COR-05, FOR-01, PRO-09]
+  controles: [PRO-06, PRO-07, PRO-01, PRO-11, PRO-05, PRO-08, COR-05, FOR-01, PRO-09, RED-13]
 
 - id: R20
   nombre: Sanción o reclamación por incumplimiento legal

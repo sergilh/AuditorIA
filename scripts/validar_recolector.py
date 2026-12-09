@@ -37,6 +37,9 @@ for ruta in rutas:
             print(f"  {o.get('equipo')}: {o.get('estado')} {o.get('motivo') or ''}")
         if "--sonda-leida" in sys.argv and not any(o.get("estado") == "leido" for o in datos["objetivos"]):
             sys.exit("La sonda no pudo leer ningún equipo a distancia.")
+        minimo = next((int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--sonda-minimo=")), 0)
+        if sum(o.get("estado") == "leido" for o in datos["objetivos"]) < minimo:
+            sys.exit(f"La sonda leyó menos de {minimo} equipos a la vez.")
         continue
     if datos.get("formato") == FORMATO_RESTAURACION:
         print(f"{ruta.name}: restauración {datos}")
@@ -61,6 +64,13 @@ for ruta in rutas:
         print(f"  compartidos: {[c.get('nombre') for c in datos.get('compartidos') or []]}")
         print(f"  cuentas locales: {len(datos.get('cuentas_locales') or [])}, laps: {datos.get('laps')}")
         print(f"  inicios fallidos: {(datos.get('inicios_fallidos') or {}).get('total')}")
+    if "--internet" in sys.argv:
+        internet = datos.get("internet")
+        if not isinstance(internet, dict) or internet.get("control_dns") != "resuelve" or not internet.get("dns"):
+            sys.exit(f"{ruta.name}: no se hicieron las pruebas de salida (internet = {internet!r}, "
+                     f"errores = {datos.get('errores')})")
+        print(f"  internet: dns {[(x['dominio'], x['local']['estado']) for x in internet['dns']]}, "
+              f"puertos {internet.get('puertos')}")
     if "--red" in sys.argv:
         red = datos.get("red")
         if not isinstance(red, dict) or not red.get("segmento"):

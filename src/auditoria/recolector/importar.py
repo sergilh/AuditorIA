@@ -445,6 +445,8 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         ev("wifi", "red", "equipo_wifi", wifi)
     if d.get("red"):
         ev("red", "red", "descubrimiento_red", d["red"])
+    if d.get("internet"):
+        ev("internet", "red", "salida_internet", d["internet"])
     if d.get("directorio"):
         ev("directorio", "identidad", "directorio_activo", d["directorio"])
     if d.get("compartidos") is not None:
@@ -609,7 +611,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         wifi = inst.obtener(f"{base}/wifi")
         ia = inst.obtener(f"{base}/ia")
         extra = {clave: inst.obtener(f"{base}/{clave}") for clave in
-                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos")}
+                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos", "internet")}
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -627,6 +629,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "cuentas_locales": extra["cuentas_locales"].datos if extra["cuentas_locales"] else None,
             "navegadores": extra["navegadores"].datos["directivas"] if extra["navegadores"] else None,
             "inicios_fallidos": extra["inicios_fallidos"].datos if extra["inicios_fallidos"] else None,
+            "internet": extra["internet"].datos if extra["internet"] else None,
             "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
                   else "windows",
         })
