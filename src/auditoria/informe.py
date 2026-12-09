@@ -153,6 +153,10 @@ def generar_informe(d: DatosInforme) -> str:
     # 1. Resumen ejecutivo
     w("## 1. Resumen ejecutivo")
     w("")
+    w(f"Este documento recoge, de forma clara y priorizada, cómo está protegida {d.empresa} hoy y qué "
+      "conviene hacer a continuación. No es una lista de fallos: es un punto de partida para decidir con datos, "
+      "empezando por lo que más riesgo quita con menos esfuerzo.")
+    w("")
     ag = d.agentes or {}
     if ag.get("resumen"):
         w(ag["resumen"])
@@ -164,6 +168,9 @@ def generar_informe(d: DatosInforme) -> str:
           "pendiente de revisión del consultor.*")
         w("")
     cuenta = {e: sum(1 for c in controles if estado[c.id] == e) for e in Estado}
+    w(f'<!-- cifras evaluados="{evaluados}" aplicables="{aplicables}" cumple="{cuenta[Estado.CUMPLE]}" '
+      f'parcial="{cuenta[Estado.PARCIAL]}" no_cumple="{cuenta[Estado.NO_CUMPLE]}" -->')
+    w("")
     w(f"Se han evaluado {evaluados} de {aplicables} controles aplicables: {cuenta[Estado.CUMPLE]} cumplen, "
       f"{cuenta[Estado.PARCIAL]} parcialmente y {cuenta[Estado.NO_CUMPLE]} no cumplen. No se da una nota única, "
       "porque una media esconde los fallos graves; la situación se muestra por función de NIST CSF 2.0.")
@@ -393,8 +400,9 @@ def generar_informe(d: DatosInforme) -> str:
       "certificados). No se han hecho pruebas de intrusión.")
     w("- Lo *declarado* se basa en la entrevista y no se ha comprobado. Un control crítico solo declarado no "
       "se da por cumplido.")
-    w("- La entrevista la conduce un asistente de inteligencia artificial y este informe lo genera un "
-      "programa; un consultor humano lo revisa antes de entregarlo.")
+    w("- Forma de trabajo *AI-Native, Human-Led*: agentes de inteligencia artificial analizan las evidencias "
+      "área por área y preparan este informe; un consultor humano lo revisa, lo corrige y lo firma antes de "
+      "entregarlo.")
     w("- El resultado refleja la situación en la fecha indicada.")
     w("")
     return "\n".join(s)

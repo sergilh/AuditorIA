@@ -64,3 +64,26 @@
     nis2: ["21.2.e"]
     ens: [mp.com.1]
     iso27001: [A.8.20, A.8.8]
+
+- id: EXT-04
+  area: exposicion
+  titulo: Servidores en la nube sin administración abierta a internet
+  descripcion: Las reglas de red de Azure (o de otra nube) no dejan entrar desde cualquier lugar de internet al escritorio remoto, SSH, SMB ni a las bases de datos de los servidores; la administración se hace por VPN, Bastion o desde direcciones concretas.
+  severidad_si_falla: alta
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Lectura de Azure con el rol Lector
+    - Captura de las reglas de los grupos de seguridad de red
+  criterios:
+    cumple: Ninguna regla abre administración ni bases de datos a todo internet.
+    parcial: Una regla abre SSH o una base de datos a todo internet.
+    no_cumple: El escritorio remoto, SMB o todos los puertos están abiertos a internet, o hay varias reglas así.
+  recomendacion: Quitar las reglas que permiten el origen «*» o «Internet» a puertos de administración; usar Azure Bastion, una VPN o el acceso a máquinas «justo a tiempo» de Defender for Cloud, y limitar el resto a las IP del proveedor.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (Bastion básico desde unos 120 €/mes si se usa)"
+  referencias:
+    cis: ["4.4", "4.5", "12.3 (IG2)"]
+    nist_csf: [PR.IR-01, PR.AA-05]
+    nis2: ["21.2.e"]
+    ens: [mp.com.1, op.acc.6]
+    iso27001: [A.8.20, A.8.22]

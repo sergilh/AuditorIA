@@ -162,3 +162,10 @@ def test_plan_y_acta(web):
     acta = web.get("/clientes/pyme.es/documento/acta").text
     assert "Acta de cierre" in acta and "DEMOSTRACIÓN" in acta and "pendiente de firma" in acta
     assert "Sin evaluar" in acta and "Riesgos principales" in acta and "Cuenta de administrador temporal" in acta
+
+
+def test_demo_azure_y_filtraciones(web):
+    assert web.post("/clientes/pyme.es/demo/azure").status_code == 200
+    assert web.post("/clientes/pyme.es/demo/filtraciones").status_code == 200
+    pagina = web.get("/clientes/pyme.es").text
+    assert "COP-06" in pagina and "CON-07" in pagina

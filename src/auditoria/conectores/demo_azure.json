@@ -1,0 +1,208 @@
+{
+  "/subscriptions": {
+    "value": [
+      {
+        "subscriptionId": "1b2c3d4e-0000-4000-8000-00000000demo",
+        "displayName": "Producción",
+        "state": "Enabled"
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Compute/virtualMachines": {
+    "value": [
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Compute/virtualMachines/vm-erp",
+        "name": "vm-erp",
+        "location": "westeurope",
+        "properties": {
+          "storageProfile": {
+            "osDisk": {
+              "osType": "Windows"
+            }
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-web/providers/Microsoft.Compute/virtualMachines/vm-web",
+        "name": "vm-web",
+        "location": "westeurope",
+        "properties": {
+          "storageProfile": {
+            "osDisk": {
+              "osType": "Linux"
+            }
+          }
+        }
+      },
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-pruebas/providers/Microsoft.Compute/virtualMachines/vm-pruebas",
+        "name": "vm-pruebas",
+        "location": "westeurope",
+        "properties": {
+          "storageProfile": {
+            "osDisk": {
+              "osType": "Windows"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Network/networkSecurityGroups": {
+    "value": [
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-web/providers/Microsoft.Network/networkSecurityGroups/nsg-web",
+        "name": "nsg-web",
+        "properties": {
+          "securityRules": [
+            {
+              "name": "permitir-https",
+              "properties": {
+                "direction": "Inbound",
+                "access": "Allow",
+                "sourceAddressPrefix": "Internet",
+                "destinationPortRange": "443"
+              }
+            },
+            {
+              "name": "ssh-proveedor",
+              "properties": {
+                "direction": "Inbound",
+                "access": "Allow",
+                "sourceAddressPrefix": "81.45.12.7/32",
+                "destinationPortRange": "22"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Network/networkSecurityGroups/nsg-erp",
+        "name": "nsg-erp",
+        "properties": {
+          "securityRules": [
+            {
+              "name": "RDP",
+              "properties": {
+                "direction": "Inbound",
+                "access": "Allow",
+                "sourceAddressPrefix": "*",
+                "destinationPortRange": "3389"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Network/publicIPAddresses": {
+    "value": []
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Storage/storageAccounts": {
+    "value": [
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Storage/storageAccounts/stdocumentosdemo",
+        "name": "stdocumentosdemo",
+        "properties": {
+          "allowBlobPublicAccess": true,
+          "supportsHttpsTrafficOnly": true,
+          "minimumTlsVersion": "TLS1_2"
+        }
+      },
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Storage/storageAccounts/stdiagdemo",
+        "name": "stdiagdemo",
+        "properties": {
+          "allowBlobPublicAccess": false,
+          "supportsHttpsTrafficOnly": true,
+          "minimumTlsVersion": "TLS1_2"
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Sql/servers": {
+    "value": [
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Sql/servers/sql-erp-demo",
+        "name": "sql-erp-demo",
+        "properties": {
+          "publicNetworkAccess": "Enabled",
+          "minimalTlsVersion": "1.2"
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.RecoveryServices/vaults": {
+    "value": [
+      {
+        "id": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-copias/providers/Microsoft.RecoveryServices/vaults/rsv-copias",
+        "name": "rsv-copias",
+        "properties": {
+          "securitySettings": {
+            "softDeleteSettings": {
+              "softDeleteState": "Enabled"
+            },
+            "immutabilitySettings": {
+              "state": "Disabled"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-copias/providers/Microsoft.RecoveryServices/vaults/rsv-copias/backupProtectedItems": {
+    "value": [
+      {
+        "properties": {
+          "sourceResourceId": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-erp/providers/Microsoft.Compute/virtualMachines/vm-erp",
+          "lastBackupStatus": "Completed",
+          "lastBackupTime": "{hace:0}"
+        }
+      },
+      {
+        "properties": {
+          "sourceResourceId": "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/resourceGroups/rg-web/providers/Microsoft.Compute/virtualMachines/vm-web",
+          "lastBackupStatus": "Failed",
+          "lastBackupTime": "{hace:23}"
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Security/pricings": {
+    "value": [
+      {
+        "name": "VirtualMachines",
+        "properties": {
+          "pricingTier": "Free"
+        }
+      },
+      {
+        "name": "SqlServers",
+        "properties": {
+          "pricingTier": "Free"
+        }
+      },
+      {
+        "name": "StorageAccounts",
+        "properties": {
+          "pricingTier": "Free"
+        }
+      },
+      {
+        "name": "KeyVaults",
+        "properties": {
+          "pricingTier": "Free"
+        }
+      }
+    ]
+  },
+  "/subscriptions/1b2c3d4e-0000-4000-8000-00000000demo/providers/Microsoft.Security/secureScores/ascScore": {
+    "properties": {
+      "score": {
+        "current": 20.5,
+        "max": 50,
+        "percentage": 0.41
+      }
+    }
+  }
+}

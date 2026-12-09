@@ -130,3 +130,27 @@
     rgpd: ["32.1.c"]
     ens: [mp.info.6]
     iso27001: [A.8.13]
+
+- id: COP-06
+  area: copias
+  titulo: Copias de los servidores en la nube
+  descripcion: Las máquinas de Azure tienen copia con Azure Backup (u otra herramienta), la última copia terminó bien en los dos últimos días y el almacén de copias tiene borrado temporal o inmutabilidad para que un atacante no pueda borrarlas.
+  severidad_si_falla: alta
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Lectura de Azure con el rol Lector
+    - Captura del panel de Azure Backup
+  criterios:
+    cumple: Todas las máquinas con copia correcta de los dos últimos días en un almacén protegido contra borrado.
+    parcial: Almacén sin borrado temporal ni inmutabilidad, aunque las copias estén al día.
+    no_cumple: Alguna máquina sin copia o con la última copia fallida o atrasada.
+  recomendacion: Incluir todas las máquinas en una directiva de Azure Backup diaria, revisar las alertas de copias fallidas, activar el borrado temporal y, si es posible, la inmutabilidad del almacén, y probar una restauración al menos una vez al año.
+  esfuerzo: bajo
+  coste_orientativo: "Desde unos 10 €/máquina/mes más el almacenamiento"
+  referencias:
+    cis: ["11.2", "11.3", "11.4"]
+    nist_csf: [PR.DS-11, RC.RP-03]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.c"]
+    ens: [mp.info.6, op.cont.2]
+    iso27001: [A.8.13]

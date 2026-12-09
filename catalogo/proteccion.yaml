@@ -335,3 +335,26 @@
     nis2: ["21.2.b", "21.2.e"]
     ens: [op.exp.6, op.mon.1]
     iso27001: [A.8.7, A.8.16]
+
+- id: PRO-15
+  area: proteccion
+  titulo: Nube vigilada por Defender for Cloud
+  descripcion: Las suscripciones de Azure tienen activados los planes de Defender for Cloud para servidores, bases de datos y almacenamiento, y la puntuación de seguridad de Defender for Cloud es buena.
+  severidad_si_falla: media
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Lectura de Azure con el rol Lector
+    - Captura de la puntuación de seguridad de Defender for Cloud
+  criterios:
+    cumple: Planes de servidores, SQL y almacenamiento activos y puntuación del 70 % o más.
+    parcial: Solo algunos planes activos o puntuación entre el 40 % y el 70 %.
+    no_cumple: Ningún plan activo y puntuación por debajo del 40 %.
+  recomendacion: Activar Defender for Servers (al menos el plan 1), Defender for SQL y Defender for Storage, y resolver primero las recomendaciones de mayor impacto de la puntuación de seguridad.
+  esfuerzo: medio
+  coste_orientativo: "Defender for Servers P1 unos 5 €/servidor/mes"
+  referencias:
+    cis: ["10.1", "7.5 (IG2)", "13.1 (IG2)"]
+    nist_csf: [DE.CM-09, ID.RA-01]
+    nis2: ["21.2.e", "21.2.f"]
+    ens: [op.mon.1, op.exp.6]
+    iso27001: [A.8.7, A.8.8, A.8.16]

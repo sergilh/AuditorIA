@@ -127,3 +127,29 @@ class ClienteDefenderDemo:
 
     def listar(self, ruta: str) -> list[dict]:
         return self.obtener(ruta).get("value", [])
+
+
+class ClienteAzureDemo:
+    """Suscripción de Azure simulada con respuestas con el formato de Azure Resource Manager (demo_azure.json)."""
+
+    def __init__(self, ahora: datetime | None = None):
+        ahora = ahora or datetime.now(timezone.utc)
+        texto = Path(__file__).with_name("demo_azure.json").read_text(encoding="utf-8")
+        texto = re.sub(r"\{hace:(\d+)\}", lambda m: (ahora - timedelta(days=int(m.group(1)), hours=2)).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"), texto)
+        self.datos = json.loads(texto)
+        self.peticiones: list[str] = []
+
+    def obtener(self, ruta: str) -> dict:
+        from auditoria.conectores.azure import ARM
+
+        camino = urllib.parse.urlsplit(ruta).path if ruta.startswith("https://") else ruta.split("?", 1)[0]
+        self.peticiones.append(camino)
+        if ruta.startswith("https://") and not ruta.startswith(ARM + "/"):
+            raise ErrorGraph(f"URL fuera de Azure Resource Manager: {ruta}")
+        if camino not in self.datos:
+            raise ErrorGraph("HTTP 404: The resource was not found.", 404)
+        return self.datos[camino]
+
+    def listar(self, ruta: str) -> list[dict]:
+        return list(self.obtener(ruta).get("value", []))
