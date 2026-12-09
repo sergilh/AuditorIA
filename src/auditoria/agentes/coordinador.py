@@ -36,13 +36,13 @@ class Auditoria:
 
     def guardar(self, ruta: Path) -> Path:
         ruta = Path(ruta)
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(json.dumps({
+        from auditoria import cifrado
+
+        return cifrado.escribir_texto(ruta, json.dumps({
             "dominio": self.dominio, "fecha": self.fecha, "huella_instantanea": self.huella,
             "coste_dolares": round(self.coste, 4), "presupuesto_dolares": self.presupuesto,
             "agentes": [i.a_dict() for i in self.informes],
-            "cierre": self.cierre.a_dict() if self.cierre is not None else None}, ensure_ascii=False, indent=2), encoding="utf-8")
-        return ruta
+            "cierre": self.cierre.a_dict() if self.cierre is not None else None}, ensure_ascii=False, indent=2))
 
 
 def auditar(inst: Instantanea, catalogo: dict[str, Control], config: Config,

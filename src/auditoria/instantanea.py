@@ -178,12 +178,15 @@ class Instantanea(BaseModel):
     def guardar(self, ruta: Path) -> Path:
         ruta = Path(ruta)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(self.model_dump_json(indent=2), encoding="utf-8")
-        return ruta
+        from auditoria import cifrado
+
+        return cifrado.escribir_texto(ruta, self.model_dump_json(indent=2))
 
     @classmethod
     def cargar(cls, ruta: Path) -> Instantanea:
-        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+        from auditoria import cifrado
+
+        datos = json.loads(cifrado.leer_texto(Path(ruta)))
         if datos.get("version") != VERSION:
             raise ErrorInstantanea(f"Versión de instantánea no soportada: {datos.get('version')}")
         return cls.model_validate(datos)

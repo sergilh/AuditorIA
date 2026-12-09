@@ -134,7 +134,7 @@ scripts/probar_esquema.sh          # aplica la migración en un PostgreSQL tempo
 
 ## Avisos
 
-- **Seguridad de la propia herramienta**: guarda datos sensibles de los clientes. Lee [docs/seguridad.md](docs/seguridad.md): cifrar el disco del consultor, panel solo local y `auditoria borrar DOMINIO --confirmar` al acabar el plazo de conservación.
+- **Seguridad de la propia herramienta**: guarda datos sensibles de los clientes. Lee [docs/seguridad.md](docs/seguridad.md): definir `AUDITORIA_CLAVE_DATOS` para guardarlo todo cifrado (`auditoria cifrar` para lo que ya había, `auditoria descifrar` para sacar una copia legible), cifrar el disco del consultor, panel solo local y `auditoria borrar DOMINIO --confirmar` al acabar el plazo de conservación.
 - Las correspondencias normativas del catálogo son una primera propuesta y debe validarlas un consultor.
 - El escaneo es pasivo. Cualquier comprobación activa (escaneo de puertos, pruebas de intrusión) queda fuera y exigiría autorización escrita del cliente.
 - El uso comercial de CIS Controls requiere membresía CIS SecureSuite o licencia Supporter.

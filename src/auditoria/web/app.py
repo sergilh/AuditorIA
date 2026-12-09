@@ -13,12 +13,14 @@ import json
 import os
 import re
 import shutil
+from html import escape as html_escape
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from auditoria import cifrado
 from auditoria.catalogo import AREAS, ORDEN_AREAS, cargar_catalogo
 from auditoria.entrevista.entrevistador import Entrevistador, controles_de_entrevista
 from auditoria.entrevista.sin_ia import ModeloSinIA, _preguntas
@@ -90,6 +92,10 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
               fuente_vulnerabilidades=None) -> FastAPI:
     app = FastAPI(title="AuditorIA", docs_url=None, redoc_url=None, openapi_url=None)
     proteger(app)
+
+    @app.exception_handler(cifrado.ErrorCifrado)
+    async def error_cifrado(_request: Request, exc: cifrado.ErrorCifrado):
+        return HTMLResponse(f"<p>{html_escape(str(exc))}</p>", status_code=503)
     plantillas = Jinja2Templates(directory=str(PLANTILLAS))
     plantillas.env.globals.update(TEXTO_ESTADO=TEXTO_ESTADO, AREAS=AREAS)
     almacen = AlmacenLocal(carpeta)
@@ -251,10 +257,11 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         # no pueda ejecutar código con los permisos del panel.
         tipo = TIPOS_EN_LINEA.get(ruta.suffix.lower())
         cabeceras = {"Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"}
-        if tipo:
-            return FileResponse(ruta, media_type=tipo, headers=cabeceras, filename=ruta.name,
-                                content_disposition_type="inline")
-        return FileResponse(ruta, media_type="application/octet-stream", filename=ruta.name, headers=cabeceras)
+        contenido = cifrado.leer_bytes(ruta)  # se descifra en memoria; en disco sigue cifrado
+        nombre = re.sub(r"[^\w.-]", "_", ruta.name)
+        disposicion = "inline" if tipo else "attachment"
+        return Response(contenido, media_type=tipo or "application/octet-stream",
+                        headers={**cabeceras, "Content-Disposition": f'{disposicion}; filename="{nombre}"'})
 
     @app.post("/clientes/{dominio}/firmar")
     def firmar_cliente(dominio: str, consultor: str = Form(...)):
@@ -280,7 +287,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         salida = almacen.ruta(dominio, "md")
         _generar_informe(catalogo, [*fuentes, sesion.hallazgos()], sesion.empresa, dominio, salida, perfil,
                          sesion.revision)
-        html = salida.with_suffix(".html").read_text(encoding="utf-8")
+        html = cifrado.leer_texto(salida.with_suffix(".html"))
         boton = ('<p class="no-imprimir" style="text-align:right"><button onclick="window.print()">Guardar como PDF'
                  '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
         return html.replace("<body>", "<body>\n" + boton, 1)
@@ -293,7 +300,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         if tipo not in documentos.TIPOS:
             raise HTTPException(404)
         md = documentos.desde_almacen(almacen, catalogo, dominio, tipo, FUENTES)
-        almacen.ruta(dominio, f"{tipo}.md").write_text(md, encoding="utf-8")
+        cifrado.escribir_texto(almacen.ruta(dominio, f"{tipo}.md"), md)
         html = documentos.a_html(md, f"{documentos.TIPOS[tipo].capitalize()} · {dominio}")
         boton = ('<p class="no-imprimir" style="text-align:right"><button onclick="window.print()">Guardar como PDF'
                  '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
@@ -345,7 +352,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         equipos = sorted(p.name for p in carpeta.glob("*.json") if es_de_equipo(p)) if carpeta.exists() else []
         inst = instantanea(dominio)
         ruta = almacen.ruta(dominio, "agentes.json")
-        datos = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
+        datos = json.loads(cifrado.leer_texto(ruta)) if ruta.exists() else None
         agentes, riesgos, peticiones, cierre = [], [], [], None
         if datos:
             resumen = inst.resumen() if inst else {}
@@ -370,7 +377,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     @app.post("/clientes/{dominio}/recolector")
     async def subir_recolector(dominio: str, ficheros: list[UploadFile] = File(...)):
         """Ficheros JSON del recolector (uno por equipo). Se validan todos antes de guardar ninguno."""
-        from auditoria.recolector.importar import ErrorRecolector, extraer_zip, leer
+        from auditoria.recolector.importar import ErrorRecolector, es_resultado_sonda, extraer_zip, leer
 
         exigir(dominio)
         if len(ficheros) > MAX_FICHEROS:
@@ -386,10 +393,10 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                 if len(datos) > MAX_SUBIDA:
                     raise HTTPException(400, f"{nombre}: pasa de 30 MB")
                 try:
-                    if nombre.lower().endswith(".zip"):  # resultado de la sonda
+                    if es_resultado_sonda(Path(nombre)):  # resultado de la sonda (cifrado o no)
                         zip_ = temporal / f".{nombre}"
                         zip_.write_bytes(datos)
-                        extraer_zip(zip_, temporal)
+                        extraer_zip(zip_, temporal, almacen.carpeta)
                         zip_.unlink()
                         continue
                     ruta = temporal / (nombre if nombre.endswith(".json") else nombre + ".json")
@@ -400,7 +407,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
             carpeta.mkdir(parents=True, exist_ok=True)
             (carpeta / ".demo").unlink(missing_ok=True)
             for ruta in temporal.iterdir():
-                shutil.move(str(ruta), carpeta / ruta.name)
+                cifrado.escribir_bytes(carpeta / ruta.name, ruta.read_bytes())
         finally:
             shutil.rmtree(temporal, ignore_errors=True)
         evaluar_equipos(dominio)

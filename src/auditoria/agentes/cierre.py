@@ -205,7 +205,9 @@ def cargar_para_informe(ruta) -> dict | None:
     ruta = Path(ruta)
     if not ruta.exists():
         return None
-    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    from auditoria import cifrado
+
+    datos = json.loads(cifrado.leer_texto(ruta))
     cierre = datos.get("cierre") or {}
     return {
         "resumen": cierre.get("resumen") if cierre.get("estado") == "ok" else "",

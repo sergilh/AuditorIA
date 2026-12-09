@@ -102,7 +102,9 @@ class Sesion:
     @classmethod
     def abrir(cls, ruta: Path, empresa: str) -> Sesion:
         if ruta.exists():
-            datos = json.loads(ruta.read_text(encoding="utf-8"))
+            from auditoria import cifrado
+
+            datos = json.loads(cifrado.leer_texto(ruta))
             return cls(empresa=datos["empresa"], ruta=ruta, creada=datos["creada"], controles=datos["controles"],
                        perfil=datos.get("perfil"), revision=datos.get("revision"))
         return cls(empresa=empresa, ruta=ruta)
@@ -112,10 +114,9 @@ class Sesion:
             return
         datos = {"version": __version__, "empresa": self.empresa, "creada": self.creada, "perfil": self.perfil,
                  "controles": self.controles, "revision": self.revision}
-        self.ruta.parent.mkdir(parents=True, exist_ok=True)
-        temporal = self.ruta.with_suffix(self.ruta.suffix + ".tmp")
-        temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporal.replace(self.ruta)
+        from auditoria import cifrado
+
+        cifrado.escribir_texto(self.ruta, json.dumps(datos, ensure_ascii=False, indent=2))
 
     def hallazgos(self) -> list[Hallazgo]:
         return [Hallazgo.model_validate(c["hallazgo"]) for c in self.controles.values() if "hallazgo" in c]

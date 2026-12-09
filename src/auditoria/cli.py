@@ -7,6 +7,7 @@ import argparse
 import json
 import sys
 
+from auditoria import cifrado
 from auditoria.catalogo import cargar_catalogo
 from auditoria.escaneo.contexto import Contexto
 from auditoria.escaneo.fuentes import ClienteWebReal, FuenteCrtSh, FuenteInternetDB, FuenteRDAP
@@ -54,7 +55,7 @@ def _cmd_escanear(args) -> int:
 
         ruta = Path(args.salida)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text(datos, encoding="utf-8")
+        cifrado.escribir_texto(ruta, datos)
         print(f"Resultado guardado en {ruta}")
     if args.json:
         print(datos)
@@ -101,7 +102,7 @@ def _cmd_entrevistar(args) -> int:
 
 def _leer_json(ruta) -> object:
     """Lee JSON en UTF-8 o UTF-16 (PowerShell guarda en UTF-16 al redirigir con >)."""
-    crudo = ruta.read_bytes()
+    crudo = cifrado.leer_bytes(ruta)
     if crudo[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return json.loads(crudo.decode("utf-16"))
     return json.loads(crudo.decode("utf-8-sig"))
@@ -136,12 +137,14 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, r
                                          firma=firma, evolucion=evolucion, agentes=agentes))
     salida = Path(salida).with_suffix(".md")
     salida.parent.mkdir(parents=True, exist_ok=True)
-    salida.write_text(texto, encoding="utf-8")
+    cifrado.escribir_texto(salida, texto)
     pagina = salida.with_suffix(".html")
-    pagina.write_text(markdown_a_html(texto, f"Diagnóstico de ciberseguridad: {nombre}"), encoding="utf-8")
-    salida.with_suffix(".hallazgos.json").write_text(json.dumps(instantanea(hallazgos), ensure_ascii=False, indent=2),
-                                                     encoding="utf-8")
-    print(f"Informe guardado en {pagina} (ábrelo con doble clic) y en {salida}"
+    cifrado.escribir_texto(pagina, markdown_a_html(texto, f"Diagnóstico de ciberseguridad: {nombre}"))
+    cifrado.escribir_texto(salida.with_suffix(".hallazgos.json"),
+                           json.dumps(instantanea(hallazgos), ensure_ascii=False, indent=2))
+    abrir = ("cifrado: ábrelo en el panel o sácalo con `auditoria descifrar`" if cifrado.activo()
+             else "ábrelo con doble clic")
+    print(f"Informe guardado en {pagina} ({abrir}) y en {salida}"
           f"{' · FIRMADO' if firma else ' · borrador'}")
     for r in riesgos[:3]:
         print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
@@ -349,8 +352,8 @@ def _guardar_hallazgos(ruta, hallazgos) -> None:
 
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2),
-                    encoding="utf-8")
+    cifrado.escribir_texto(ruta, json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False,
+                                            indent=2))
 
 
 def _cmd_google(args) -> int:
@@ -506,12 +509,24 @@ def _cmd_politica(args) -> int:
     return 0
 
 
+def _avisar_cifrado() -> None:
+    try:
+        activo = cifrado.activo()
+    except cifrado.ErrorCifrado as exc:
+        print(f"AVISO: {exc}", file=sys.stderr)
+        return
+    if not activo:
+        print(f"AVISO: los datos de clientes se guardan SIN CIFRAR. Define {cifrado.VARIABLE} con una contraseña "
+              "larga (ver docs/seguridad.md).", file=sys.stderr)
+
+
 def _cmd_web(args) -> int:
     try:
         from auditoria.web.app import arrancar
     except ImportError:
         print('Falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
         return 2
+    _avisar_cifrado()
     arrancar(args.carpeta, args.puerto, args.ia)
     return 0
 
@@ -568,8 +583,8 @@ def _cmd_diagnosticar(args) -> int:
     escaneo = escanear_dominio(dominio, ctx, catalogo)
     ruta_escaneo = base / f"{dominio}.escaneo.json"
     ruta_escaneo.parent.mkdir(parents=True, exist_ok=True)
-    ruta_escaneo.write_text(json.dumps([h.model_dump(mode="json") for h in escaneo], ensure_ascii=False, indent=2),
-                            encoding="utf-8")
+    cifrado.escribir_texto(ruta_escaneo, json.dumps([h.model_dump(mode="json") for h in escaneo],
+                                                    ensure_ascii=False, indent=2))
     n = {e: sum(1 for h in escaneo if h.estado == e) for e in Estado}
     print(f"    {n[Estado.CUMPLE]} cumplen, {n[Estado.PARCIAL]} parciales, {n[Estado.NO_CUMPLE]} no cumplen, "
           f"{n[Estado.NO_EVALUADO]} sin evaluar. Guardado en {ruta_escaneo}")
@@ -698,6 +713,7 @@ def _cmd_recolector(args) -> int:
 
     base = Path(args.carpeta)
     destino = base / "recolector" / args.dominio
+    temporal = None
     if args.demo:
         print("(DEMOSTRACIÓN: gestoría ficticia con 4 equipos Windows, 1 Mac, red y dominio; no son equipos reales)")
         if destino.exists():
@@ -706,20 +722,21 @@ def _cmd_recolector(args) -> int:
     else:
         import tempfile
 
-        from auditoria.recolector.importar import extraer_zip
+        from auditoria.recolector.importar import es_resultado_sonda, extraer_zip
 
         rutas = []
         temporal = Path(tempfile.mkdtemp(prefix="auditoria-sonda-"))
         for r in args.ficheros:
             r = Path(r)
             if r.is_dir():
-                rutas += sorted(r.glob("*.json")) + sorted(r.glob("*.zip"))
+                rutas += sorted(r.glob("*.json")) + sorted(r.glob("*.zip")) + sorted(r.glob("*.zip.cifrado"))
             else:
                 rutas.append(r)
         try:
-            rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.stem) if r.suffix.lower() == ".zip"
+            rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.name, base) if es_resultado_sonda(r)
                                                  else [r])]
         except (OSError, ErrorRecolector) as exc:
+            shutil.rmtree(temporal, ignore_errors=True)
             print(exc, file=sys.stderr)
             return 2
         if not rutas and not destino.exists():
@@ -728,13 +745,17 @@ def _cmd_recolector(args) -> int:
     try:
         for r in rutas:
             leer(r)  # se valida antes de copiar nada
-    except (OSError, ErrorRecolector) as exc:
+    except (OSError, ErrorRecolector, cifrado.ErrorCifrado) as exc:
+        if temporal is not None:
+            shutil.rmtree(temporal, ignore_errors=True)
         print(exc, file=sys.stderr)
         return 2
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "vulnerabilidades-red.json").unlink(missing_ok=True)  # se rehace con los datos nuevos
     for r in rutas:
-        shutil.copy2(r, destino / r.name)
+        cifrado.escribir_bytes(destino / r.name, cifrado.leer_bytes(r))
+    if temporal is not None:
+        shutil.rmtree(temporal, ignore_errors=True)  # lo extraído del .zip ya está en su sitio (cifrado si toca)
     if args.demo:
         (destino / ".demo").write_text("Ficheros de demostración", encoding="utf-8")
     elif (destino / ".demo").exists() and rutas:
@@ -788,9 +809,9 @@ def _cmd_documento(args) -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
-    ruta.write_text(md, encoding="utf-8")
-    ruta.with_suffix(".html").write_text(
-        documentos.a_html(md, f"{documentos.TIPOS[args.tipo].capitalize()} · {args.dominio}"), encoding="utf-8")
+    cifrado.escribir_texto(ruta, md)
+    cifrado.escribir_texto(ruta.with_suffix(".html"),
+                           documentos.a_html(md, f"{documentos.TIPOS[args.tipo].capitalize()} · {args.dominio}"))
     print(f"Documento guardado en {ruta} y {ruta.with_suffix('.html').name}"
           " (ábrelo en el navegador y guárdalo como PDF).")
     return 0
@@ -819,6 +840,60 @@ def _cmd_borrar(args) -> int:
     almacen.borrar(args.dominio)
     print(f"Borrados {len(rutas)} elementos de {args.dominio}. Recuerda vaciar la papelera y las copias de este "
           "equipo si las hay.")
+    return 0
+
+
+def _cmd_cifrar(args) -> int:
+    """Cifra lo que ya estaba guardado sin cifrar (los ficheros nuevos se cifran solos con la contraseña)."""
+    from pathlib import Path
+
+    carpeta = Path(args.carpeta)
+    if not carpeta.is_dir():
+        print(f"No existe la carpeta {carpeta}.", file=sys.stderr)
+        return 2
+    try:
+        hechos = cifrado.cifrar_carpeta(carpeta)
+    except cifrado.ErrorCifrado as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"Cifrados {len(hechos)} ficheros en {carpeta}." if hechos else f"Todo estaba ya cifrado en {carpeta}.")
+    print("Guarda la contraseña en un gestor de contraseñas: sin ella no se pueden recuperar los datos.")
+    return 0
+
+
+def _cmd_claves(args) -> int:
+    """Par de claves para que la sonda entregue su resultado cifrado."""
+    from pathlib import Path
+
+    from auditoria.recolector import paquete
+
+    try:
+        privada, publica = paquete.generar(Path(args.carpeta), args.reemplazar)
+    except (paquete.ErrorPaquete, cifrado.ErrorCifrado) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"Clave privada (protegida con tu contraseña de datos): {privada}")
+    print(f"Clave pública: {publica}")
+    print("Copia la clave pública junto a sonda.ps1 (recolector\\windows\\clave-publica.xml). La sonda la usará "
+          "sola y dejará un .zip.cifrado que solo se abre en este equipo. La clave pública no es secreta.")
+    return 0
+
+
+def _cmd_descifrar(args) -> int:
+    """Copia legible de un fichero cifrado (por ejemplo, el informe para entregarlo al cliente)."""
+    from pathlib import Path
+
+    origen = Path(args.fichero)
+    destino = Path(args.salida) if args.salida else origen.with_name(origen.stem + "-legible" + origen.suffix)
+    if destino.resolve() == origen.resolve():
+        print("La salida no puede ser el mismo fichero.", file=sys.stderr)
+        return 2
+    try:
+        cifrado.descifrar_a(origen, destino)
+    except (OSError, cifrado.ErrorCifrado) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"Copia legible en {destino}. Bórrala cuando ya no la necesites.")
     return 0
 
 
@@ -1070,6 +1145,17 @@ def main(argv: list[str] | None = None) -> int:
     bo.add_argument("--carpeta", default="informes")
     bo.add_argument("--confirmar", action="store_true", help="Sin esto solo enseña lo que se borraría")
     bo.set_defaults(func=_cmd_borrar)
+    ci = sub.add_parser("cifrar", help="Cifra los datos de clientes ya guardados (necesita AUDITORIA_CLAVE_DATOS)")
+    ci.add_argument("--carpeta", default="informes")
+    ci.set_defaults(func=_cmd_cifrar)
+    cl = sub.add_parser("claves", help="Crea las claves para que la sonda entregue su resultado cifrado")
+    cl.add_argument("--carpeta", default="informes")
+    cl.add_argument("--reemplazar", action="store_true", help="Cambiar las claves (los .cifrado antiguos no se abrirán)")
+    cl.set_defaults(func=_cmd_claves)
+    de = sub.add_parser("descifrar", help="Saca una copia legible de un fichero cifrado (p. ej. el informe)")
+    de.add_argument("fichero")
+    de.add_argument("--salida", help="Dónde guardar la copia (por defecto, NOMBRE-legible junto al original)")
+    de.set_defaults(func=_cmd_descifrar)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
@@ -1090,6 +1176,9 @@ def main(argv: list[str] | None = None) -> int:
     except AltaCancelada:
         print("Alta cancelada; no se ha guardado nada.")
         return 1
+    except cifrado.ErrorCifrado as exc:
+        print(exc, file=sys.stderr)
+        return 2
     except KeyboardInterrupt:
         print("\nInterrumpido. Lo ya respondido en la entrevista está guardado y se retoma al relanzar.")
         return 130

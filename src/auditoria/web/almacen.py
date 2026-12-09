@@ -8,6 +8,7 @@ import re
 import secrets
 from pathlib import Path
 
+from auditoria import cifrado
 from auditoria.entrevista.entrevistador import Sesion
 from auditoria.modelos import Hallazgo
 
@@ -40,11 +41,11 @@ class AlmacenLocal:
         ruta = self.ruta(dominio, f"{sufijo}.json")
         if not ruta.exists():
             return []
-        return [Hallazgo.model_validate(h) for h in json.loads(ruta.read_text(encoding="utf-8"))]
+        return [Hallazgo.model_validate(h) for h in json.loads(cifrado.leer_texto(ruta))]
 
     def guardar_hallazgos(self, dominio: str, sufijo: str, hallazgos: list[Hallazgo]) -> None:
-        self.ruta(dominio, f"{sufijo}.json").write_text(
-            json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2), encoding="utf-8")
+        cifrado.escribir_texto(self.ruta(dominio, f"{sufijo}.json"),
+                               json.dumps([h.model_dump(mode="json") for h in hallazgos], ensure_ascii=False, indent=2))
 
     def ficheros_de(self, dominio: str) -> list[Path]:
         """Todo lo guardado de un cliente: diagnóstico, evidencias, equipos, pruebas e informes."""
@@ -64,13 +65,13 @@ class AlmacenLocal:
             shutil.rmtree(r) if r.is_dir() else r.unlink()
         indice = {t: d for t, d in self._leer_indice().items() if d != dominio}
         if self._indice.exists():
-            self._indice.write_text(json.dumps(indice, indent=2), encoding="utf-8")
+            cifrado.escribir_texto(self._indice, json.dumps(indice, indent=2))
         return rutas
 
     # ---------- acceso del cliente al portal
 
     def _leer_indice(self) -> dict[str, str]:
-        return json.loads(self._indice.read_text(encoding="utf-8")) if self._indice.exists() else {}
+        return json.loads(cifrado.leer_texto(self._indice)) if self._indice.exists() else {}
 
     def token(self, dominio: str) -> str:
         indice = self._leer_indice()
@@ -79,7 +80,7 @@ class AlmacenLocal:
                 return token
         token = secrets.token_urlsafe(24)
         indice[token] = dominio
-        self._indice.write_text(json.dumps(indice, indent=2), encoding="utf-8")
+        cifrado.escribir_texto(self._indice, json.dumps(indice, indent=2))
         return token
 
     def dominio_de(self, token: str) -> str | None:
@@ -92,8 +93,7 @@ class AlmacenLocal:
         carpeta.mkdir(parents=True, exist_ok=True)
         limpio = re.sub(r"[^\w.-]", "_", Path(nombre).name)[-80:] or "fichero"
         ruta = carpeta / f"{secrets.token_hex(4)}-{limpio}"
-        ruta.write_bytes(datos)
-        return ruta
+        return cifrado.escribir_bytes(ruta, datos)
 
     def fichero(self, dominio: str, nombre: str) -> Path | None:
         ruta = (self.carpeta / "pruebas" / dominio / Path(nombre).name)

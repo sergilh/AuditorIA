@@ -15,6 +15,8 @@
        resultado y borra lo copiado. El recolector solo lee.
     5. Deja todo en un .zip para subirlo al panel, con la lista de equipos que no se han podido leer
        (en esos hay que pasar el recolector a mano en la misma sesión).
+    6. Si junto a la sonda está clave-publica.xml (la crea `auditoria claves` en el equipo del consultor),
+       cifra el .zip con ella (.zip.cifrado) y borra todo lo que no va cifrado. Solo el consultor lo abre.
 
     Solo con la autorización firmada del cliente, que incluya la revisión interna de equipos y red.
 
@@ -30,7 +32,9 @@ param(
     [System.Management.Automation.PSCredential]$Credencial,
     [string]$Salida = ".",
     [int]$EsperaSegundos = 300,
-    [switch]$IncluirEste      # solo para pruebas: leer también este equipo como si fuera otro
+    [switch]$IncluirEste,     # solo para pruebas: leer también este equipo como si fuera otro
+    [string]$ClavePublica,    # por defecto, clave-publica.xml junto a la sonda
+    [switch]$SinCifrar        # dejar el .zip sin cifrar aunque haya clave (no recomendado)
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,6 +43,44 @@ $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
 if (-not (Test-Path $recolector)) { throw "Falta recolector.ps1 junto a la sonda." }
 $hashRecolector = (Get-FileHash $recolector).Hash
+$rutaClave = if ($ClavePublica) { $ClavePublica } else { Join-Path $aqui "clave-publica.xml" }
+$xmlClave = $null
+if (-not $SinCifrar -and (Test-Path -LiteralPath $rutaClave)) {
+    $xmlClave = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $rutaClave).Path)
+} elseif ($ClavePublica -and -not $SinCifrar) {
+    throw "No existe la clave pública $ClavePublica."
+}
+
+# Cifrado híbrido: clave aleatoria de 64 bytes (AES-256-CBC + HMAC-SHA256) envuelta con la clave pública RSA
+# del consultor (OAEP). Mismo formato que src/auditoria/recolector/paquete.py.
+function CifrarPaquete([string]$origen, [string]$xmlPublica, [string]$destino) {
+    $datos = [IO.File]::ReadAllBytes($origen)
+    $secreto = New-Object byte[] 64
+    $vector = New-Object byte[] 16
+    $azar = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+    $azar.GetBytes($secreto); $azar.GetBytes($vector)
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+    $rsa.FromXmlString($xmlPublica)
+    if ($rsa.KeySize -lt 2048) { throw "La clave pública es demasiado corta." }
+    $envuelta = $rsa.Encrypt($secreto, $true)
+    $aes = New-Object System.Security.Cryptography.AesCryptoServiceProvider
+    $aes.KeySize = 256
+    $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
+    $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7
+    $aes.Key = [byte[]]$secreto[0..31]
+    $aes.IV = $vector
+    $cuerpo = $aes.CreateEncryptor().TransformFinalBlock($datos, 0, $datos.Length)
+    $magia = [Text.Encoding]::ASCII.GetBytes("AUDITORIA-SONDA-1`n")
+    $largo = [byte[]]@([byte](($envuelta.Length -shr 8) -band 0xFF), [byte]($envuelta.Length -band 0xFF))
+    $flujo = New-Object IO.MemoryStream
+    foreach ($trozo in @($magia, $largo, $envuelta, $vector, $cuerpo)) { $flujo.Write($trozo, 0, $trozo.Length) }
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (, [byte[]]$secreto[32..63])
+    $mac = $hmac.ComputeHash($flujo.ToArray())
+    $flujo.Write($mac, 0, $mac.Length)
+    [IO.File]::WriteAllBytes($destino, $flujo.ToArray())
+    [Array]::Clear($secreto, 0, $secreto.Length)
+    $aes.Dispose(); $hmac.Dispose(); $rsa.Dispose()
+}
 
 $marca = Get-Date -Format "yyyyMMdd-HHmm"
 $base = Join-Path (New-Item -ItemType Directory -Force -Path $Salida).FullName "sonda-$env:COMPUTERNAME-$marca"
@@ -192,6 +234,14 @@ $manifiesto = [ordered]@{
 [IO.File]::WriteAllText((Join-Path $carpetaEquipos "sonda.json"), ($manifiesto | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
 $zip = "$base.zip"
 Compress-Archive -Path (Join-Path $carpetaEquipos "*") -DestinationPath $zip -Force
+Remove-Item -LiteralPath $base -Recurse -Force   # los JSON sueltos ya están en el .zip
+if ($xmlClave) {
+    CifrarPaquete $zip $xmlClave "$zip.cifrado"
+    Remove-Item -LiteralPath $zip -Force
+    $zip = "$zip.cifrado"
+} else {
+    Write-Warning "Resultado SIN cifrar: falta clave-publica.xml junto a la sonda (créala con 'auditoria claves'). Bórralo de este equipo al terminar."
+}
 
 $leidos = @($objetivos.Values | Where-Object { $_.estado -eq "leido" })
 $faltan = @($objetivos.Values | Where-Object { $_.estado -ne "leido" })

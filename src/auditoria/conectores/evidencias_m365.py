@@ -73,13 +73,15 @@ def recoger(graph: ClienteGraph, defender: ClienteGraph | None = None,
 
 def guardar(crudo: dict, ruta: Path) -> Path:
     ruta = Path(ruta)
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(crudo, ensure_ascii=False, indent=2), encoding="utf-8")
-    return ruta
+    from auditoria import cifrado
+
+    return cifrado.escribir_texto(ruta, json.dumps(crudo, ensure_ascii=False, indent=2))
 
 
 def leer(ruta: Path) -> dict:
-    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    from auditoria import cifrado
+
+    datos = json.loads(cifrado.leer_texto(Path(ruta)))
     if datos.get("formato") != FORMATO:
         raise ValueError(f"{Path(ruta).name}: no son datos de Microsoft 365 recogidos por AuditorIA.")
     return datos

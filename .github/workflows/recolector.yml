@@ -7,6 +7,7 @@ on:
       - "src/auditoria/recolector/**"
       - "scripts/validar_recolector.py"
       - "scripts/probar_pistas_web.ps1"
+      - "src/auditoria/cifrado.py"
       - ".github/workflows/recolector.yml"
   workflow_dispatch:
 
@@ -44,6 +45,22 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos localhost -IncluirEste -SinRed -SinCredencial -Salida salida-sonda
       - run: python scripts/validar_recolector.py salida-sonda --sonda-leida
+      # Resultado cifrado con la clave pública del consultor: no debe quedar nada legible en el equipo.
+      - name: Claves del consultor
+        env:
+          AUDITORIA_CLAVE_DATOS: contrasena-de-prueba-ci
+        run: |
+          python -m auditoria.cli claves --carpeta ci-informes
+          copy ci-informes\claves\clave-publica.xml recolector\windows\clave-publica.xml
+      - name: Sonda con resultado cifrado
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -SinRed -Salida salida-sonda-cifrada
+      - name: Abrir el resultado cifrado
+        env:
+          AUDITORIA_CLAVE_DATOS: contrasena-de-prueba-ci
+        run: |
+          python scripts/validar_recolector.py salida-sonda-cifrada --cifrado --claves=ci-informes
+          python -m auditoria.cli recolector ci-ejemplo.es salida-sonda-cifrada --carpeta ci-informes --sin-vulnerabilidades
       - uses: actions/upload-artifact@v4
         with:
           name: recolector-windows
