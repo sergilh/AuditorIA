@@ -106,10 +106,16 @@ El consultor tiene la última palabra sobre cada control. No se puede firmar mie
 
 ### Riesgos e informe
 
+Cada cliente tiene **un solo informe**, `informes/DOMINIO.html` (y `.md`), que se rehace solo cada vez que se añade algo de ese cliente: escaneo, Microsoft 365 o Google (con `--dominio`), recolector o sonda, auditoría con agentes, entrevista, alta, pruebas, políticas y ajustes del consultor. Lo que aún no se ha revisado sale como «sin evaluar».
+
 ```bash
-auditoria escanear empresa.es --salida informes/empresa.escaneo.json
-auditoria informe --escaneo informes/empresa.escaneo.json --sesion sesiones/pyme-x.sesion.json --salida informes/pyme-x.md
+auditoria escanear empresa.es                         # guarda en informes/ y actualiza el informe
+auditoria m365 --m365-tenant empresa.es --dominio empresa.es
+auditoria recolector empresa.es sonda-PC-01.zip.cifrado
+auditoria informe empresa.es                          # rehacerlo a mano con todo lo guardado
 ```
+
+Lanzar siempre las órdenes desde la carpeta del proyecto (o con la misma `--carpeta`), para que todo vaya al mismo `informes/`. Con ficheros sueltos también se puede: `auditoria informe --escaneo ... --sesion ... --salida ...`.
 
 Une escaneo y entrevista (si un control sale en los dos, gana el verificado), calcula los 21 escenarios de riesgo de `riesgos/escenarios.yaml` (MAGERIT simplificado: probabilidad × impacto, de 1 a 25, ajustado por el perfil del cliente), propone el plan a 30, 90 y 180 días con esfuerzo y coste orientativo (primero lo que más riesgo quita con menos esfuerzo) y genera el informe en Markdown: resumen ejecutivo, estado por área, riesgos, plan, mapa de cumplimiento (NIS2 art. 21.2, NIST CSF 2.0, RGPD, ENS, ISO 27001) y anexo técnico, en Markdown y en HTML. No usa IA ni créditos. Es un borrador que revisa un consultor. La carpeta `informes/` está excluida de git.
 
