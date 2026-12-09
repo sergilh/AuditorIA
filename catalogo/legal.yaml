@@ -1,0 +1,223 @@
+# Área: obligaciones legales que una pyme tiene que cumplir y que tienen que ver con la seguridad y los datos.
+# Orientativo: no sustituye el análisis de un abogado. Estado de las normas revisado en diciembre de 2026.
+- id: LEG-01
+  area: legal
+  titulo: Aviso legal en la web
+  descripcion: La web identifica a la empresa (denominación, NIF, domicilio, contacto y datos registrales), como exige la LSSI a quien tiene una web con actividad económica.
+  severidad_si_falla: baja
+  metodos: [escaneo, prueba]
+  comprobacion: aviso_legal
+  pruebas_aceptadas:
+    - Enlace a la página de aviso legal
+  criterios:
+    cumple: Hay un aviso legal enlazado desde la portada y en él aparece el NIF.
+    parcial: Hay aviso legal pero no se ve el NIF o los datos de identificación.
+    no_cumple: No hay aviso legal enlazado en la portada.
+  recomendacion: Publicar una página «Aviso legal» enlazada en el pie de todas las páginas con denominación social, NIF, domicilio, correo de contacto y datos del Registro Mercantil.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (texto en la web)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    leyes: [lssi]
+
+- id: LEG-02
+  area: legal
+  titulo: Política de privacidad en la web
+  descripcion: La web tiene una política de privacidad accesible que explica quién trata los datos, para qué, con qué base legal y cómo ejercer los derechos.
+  severidad_si_falla: media
+  metodos: [escaneo, prueba]
+  comprobacion: privacidad
+  pruebas_aceptadas:
+    - Enlace a la política de privacidad
+  criterios:
+    cumple: Política de privacidad enlazada desde la portada que identifica al responsable y explica los derechos.
+    parcial: Hay política de privacidad pero incompleta (sin responsable o sin derechos).
+    no_cumple: No hay política de privacidad enlazada.
+  recomendacion: Publicar una política de privacidad con responsable, finalidades, base legal, plazos, destinatarios y cómo ejercer los derechos, y enlazarla en el pie y junto a cada formulario.
+  esfuerzo: bajo
+  coste_orientativo: "0-300 € (asesoría o plantilla de la AEPD)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["12", "13"]
+    leyes: [rgpd, lssi]
+
+- id: LEG-03
+  area: legal
+  titulo: Cookies solo con consentimiento
+  descripcion: La web no instala cookies de analítica ni de publicidad antes de que el visitante las acepte, y ofrece aceptar y rechazar con la misma facilidad, como exigen la LSSI y la guía de cookies de la AEPD.
+  severidad_si_falla: media
+  metodos: [escaneo, prueba]
+  comprobacion: cookies
+  pruebas_aceptadas:
+    - Captura del banner de cookies en la primera visita
+  criterios:
+    cumple: No hay rastreadores, o se cargan a través de una herramienta de consentimiento que los bloquea hasta aceptar.
+    parcial: Hay herramienta de consentimiento, pero hay que comprobar que bloquea antes de aceptar.
+    no_cumple: Hay rastreadores de analítica o publicidad sin herramienta de consentimiento, o la web ya instala cookies de seguimiento en la primera respuesta.
+  recomendacion: Instalar una herramienta de consentimiento (Cookiebot, CookieYes, Complianz...) que bloquee la analítica y la publicidad hasta aceptar, con botones de aceptar y rechazar en la primera capa.
+  esfuerzo: bajo
+  coste_orientativo: "0-15 €/mes (herramienta de consentimiento)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["6", "7"]
+    leyes: [lssi]
+
+- id: LEG-04
+  area: legal
+  titulo: Normas sobre el uso de los dispositivos y desconexión digital
+  descripcion: Hay criterios escritos sobre el uso de ordenadores, móviles, correo e IA de la empresa, sobre cómo se controla ese uso y sobre la desconexión digital, y la plantilla ha sido informada. Sin ellos, la empresa no puede revisar los equipos con garantías.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis por escrito cómo se pueden usar los equipos, el correo y la IA de la empresa, si la empresa puede revisarlos y la política de desconexión digital? ¿Se ha informado a la plantilla?
+  pruebas_aceptadas:
+    - Política de uso de dispositivos digitales y de desconexión digital
+  criterios:
+    cumple: Política escrita con uso permitido, control de la empresa y desconexión, informada a toda la plantilla.
+    parcial: Hay normas de uso, pero no dicen cómo se controla o no hay política de desconexión.
+    no_cumple: No hay nada escrito.
+  recomendacion: Redactar la política de uso de dispositivos digitales (incluida la IA) y de desconexión digital, consultarla con la representación de los trabajadores si la hay e informar a toda la plantilla.
+  esfuerzo: medio
+  coste_orientativo: "0-400 € (plantilla o asesoría laboral)"
+  referencias:
+    nist_csf: [GV.PO-01]
+    ens: [org.2]
+    iso27001: [A.5.10, A.6.2]
+    leyes: [lopdgdd_laboral]
+
+- id: LEG-05
+  area: legal
+  titulo: Canal interno de información (denuncias)
+  descripcion: Las empresas de 50 personas o más deben tener un canal seguro y confidencial para comunicar infracciones, que permita comunicaciones anónimas, con un responsable designado y un registro.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  aplica_si: [mediana]
+  preguntas:
+    - ¿Tenéis canal de denuncias? ¿Quién lo gestiona, permite comunicaciones anónimas y dónde se guardan?
+  pruebas_aceptadas:
+    - Política del sistema interno de información y nombramiento del responsable
+  criterios:
+    cumple: Canal implantado, seguro, con anonimato posible, responsable comunicado a la Autoridad y registro de comunicaciones.
+    parcial: Hay un buzón, pero sin garantías de confidencialidad, sin anonimato o sin responsable.
+    no_cumple: No hay canal.
+  recomendacion: Implantar un canal de denuncias con un proveedor especializado o una herramienta segura, nombrar al responsable, aprobar la política y publicarla en la web.
+  esfuerzo: medio
+  coste_orientativo: "300-1.500 €/año (herramienta de canal de denuncias)"
+  referencias:
+    nist_csf: [GV.PO-01]
+    iso27001: [A.6.8]
+    leyes: [canal]
+
+- id: LEG-06
+  area: legal
+  titulo: Situación ante NIS2 aclarada
+  descripcion: La empresa sabe si NIS2 le afecta directamente (por sector y tamaño) o como proveedora de quien sí está obligado, y está preparada para notificar incidentes en 24 y 72 horas y para que la dirección apruebe las medidas.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  aplica_si: [mediana, proveedor_nis2]
+  preguntas:
+    - ¿Sabéis si NIS2 os afecta directamente o si vuestros clientes os pedirán cumplirla como proveedores? ¿Alguno os lo ha pedido ya?
+  pruebas_aceptadas:
+    - Análisis de aplicabilidad de NIS2 o cuestionarios de clientes respondidos
+  criterios:
+    cumple: Aplicabilidad analizada y documentada, con plan de medidas aprobado por la dirección.
+    parcial: Se sabe que afecta, pero no hay plan ni procedimiento de notificación.
+    no_cumple: No se ha analizado.
+  recomendacion: Analizar si el sector y el tamaño entran en NIS2, preparar el procedimiento de notificación (24 h aviso, 72 h notificación, informe final en un mes) y presentar este diagnóstico a la dirección como base del plan.
+  esfuerzo: medio
+  coste_orientativo: "Incluido en este diagnóstico"
+  referencias:
+    nist_csf: [GV.OC-03, GV.RR-01]
+    nis2: ["20.1", "21.1", "23"]
+    leyes: [nis2]
+
+- id: LEG-07
+  area: legal
+  titulo: Conformidad con el ENS si se trabaja para la Administración
+  descripcion: Las empresas que dan servicios tecnológicos o tratan información para una Administración pública deben cumplir el Esquema Nacional de Seguridad y acreditarlo.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  aplica_si: [proveedor_nis2]
+  preguntas:
+    - ¿Dais servicios o tratáis información para alguna Administración? ¿Os han pedido la certificación o declaración de conformidad con el ENS?
+  pruebas_aceptadas:
+    - Certificado o declaración de conformidad con el ENS
+  criterios:
+    cumple: Certificación o declaración de conformidad vigente para los servicios prestados.
+    parcial: En proceso de adecuación.
+    no_cumple: Se trabaja para la Administración sin adecuación al ENS.
+  recomendacion: Hacer la adecuación al ENS de los servicios que se prestan a la Administración (categoría básica con declaración de conformidad; media o alta con certificación por entidad acreditada).
+  esfuerzo: alto
+  coste_orientativo: "3.000-15.000 € (adecuación y certificación)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    ens: [org.1]
+    leyes: [ens]
+
+- id: LEG-08
+  area: legal
+  titulo: Pagos con tarjeta sin guardar datos de tarjetas
+  descripcion: Si la empresa cobra con tarjeta por internet o por teléfono, lo hace con una pasarela o TPV certificado y no guarda números de tarjeta en sus sistemas, como exige PCI DSS por contrato con el banco.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  aplica_si: [venta_online]
+  preguntas:
+    - ¿Cómo cobráis con tarjeta (pasarela, TPV virtual, por teléfono)? ¿Se apunta o se guarda algún número de tarjeta en hojas, correos o programas?
+  pruebas_aceptadas:
+    - Cuestionario de autoevaluación PCI (SAQ) o contrato de la pasarela de pago
+  criterios:
+    cumple: Pasarela o TPV certificado con redirección, sin guardar datos de tarjeta y con el cuestionario PCI respondido.
+    parcial: Pasarela certificada, pero sin cuestionario PCI o con algún dato de tarjeta guardado a mano.
+    no_cumple: Se guardan o se envían por correo números de tarjeta.
+  recomendacion: Cobrar solo con pasarela o TPV certificado (redirección o formulario del banco), no guardar nunca números de tarjeta y responder el cuestionario PCI que pida el banco.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (lo incluye la pasarela del banco)"
+  referencias:
+    cis: ["3.12"]
+    nist_csf: [PR.DS-01]
+    leyes: [pci]
+
+- id: LEG-09
+  area: legal
+  titulo: Programa de facturación preparado para Verifactu
+  descripcion: El programa con el que se emiten las facturas garantiza la integridad, trazabilidad e inalterabilidad de los registros, como exige el reglamento de facturación (Verifactu).
+  severidad_si_falla: baja
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Con qué programa hacéis las facturas? ¿El proveedor os ha dado la declaración responsable de que cumple Verifactu?
+  pruebas_aceptadas:
+    - Declaración responsable del fabricante del programa de facturación
+  criterios:
+    cumple: Programa con declaración responsable de cumplimiento.
+    parcial: El proveedor ha anunciado la adaptación, pero aún no la ha entregado.
+    no_cumple: Facturas en hojas de cálculo o procesador de textos, o programa sin plan de adaptación.
+  recomendacion: Pedir al proveedor del programa de facturación su declaración responsable o cambiar a uno adaptado. Hacienda anunció el aplazamiento a octubre de 2028, pendiente de publicarse en el BOE.
+  esfuerzo: bajo
+  coste_orientativo: "0-30 €/mes (programa de facturación adaptado)"
+  referencias:
+    nist_csf: [PR.DS-01]
+    leyes: [verifactu]
+
+- id: LEG-10
+  area: legal
+  titulo: Confidencialidad firmada con plantilla y terceros
+  descripcion: La plantilla, los colaboradores y los proveedores con acceso a información de la empresa han firmado compromisos de confidencialidad. Es una de las medidas razonables que exige la ley para proteger los secretos empresariales.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Los contratos de trabajo y con colaboradores incluyen confidencialidad? ¿Y con los proveedores que ven información vuestra?
+  pruebas_aceptadas:
+    - Cláusula o acuerdo de confidencialidad firmado
+  criterios:
+    cumple: Compromiso de confidencialidad firmado por toda la plantilla y los terceros con acceso.
+    parcial: Solo en algunos contratos.
+    no_cumple: No hay compromisos de confidencialidad.
+  recomendacion: Añadir una cláusula de confidencialidad a los contratos de trabajo y firmar acuerdos de confidencialidad con colaboradores y proveedores con acceso a información de la empresa.
+  esfuerzo: bajo
+  coste_orientativo: "0-200 € (modelo de cláusula)"
+  referencias:
+    cis: ["14.1"]
+    nist_csf: [GV.PO-01]
+    ens: [mp.per.2]
+    iso27001: [A.6.6]
+    leyes: [secretos]

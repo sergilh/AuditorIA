@@ -31,7 +31,8 @@ AGENTES: dict[str, tuple[str, list[str]]] = {
     "exposicion": ("Exposición externa y web", ["web", "exposicion"]),
     "copias": ("Copias de seguridad", ["copias"]),
     "datos": ("Datos y nube", ["datos"]),
-    "gobierno": ("Gobierno y personas", ["gobierno", "formacion", "incidentes", "proveedores"]),
+    "gobierno": ("Gobierno, personas y obligaciones legales", ["gobierno", "formacion", "incidentes", "proveedores",
+                                                                 "legal"]),
     "ia": ("Uso de IA", ["ia"]),
 }
 

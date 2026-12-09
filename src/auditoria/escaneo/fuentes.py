@@ -16,6 +16,7 @@ from auditoria import __version__
 from auditoria.escaneo.contexto import Certificado, ErrorFuente, RespuestaHTTP
 
 AGENTE = f"AuditorIA/{__version__} (diagnostico pasivo)"
+MAX_CUERPO = 600_000  # bytes de cada página que se leen como mucho
 
 
 class ClienteWebReal:
@@ -35,8 +36,20 @@ class ClienteWebReal:
             conexion.request("GET", partes.path or "/", headers={"User-Agent": AGENTE})
             resp = conexion.getresponse()
             cabeceras = {k.lower(): v for k, v in resp.getheaders()}
-            resp.read(65536)
-            return RespuestaHTTP(resp.status, cabeceras)
+            datos = resp.read(MAX_CUERPO)
+            tipo = cabeceras.get("content-type", "")
+            cuerpo = ""
+            if "html" in tipo or "text" in tipo:
+                juego = tipo.split("charset=")[-1].split(";")[0].strip() if "charset=" in tipo else "utf-8"
+                try:
+                    cuerpo = datos.decode(juego, errors="replace")
+                except LookupError:
+                    cuerpo = datos.decode("utf-8", errors="replace")
+            # Las cookies pueden venir en varias cabeceras Set-Cookie: se juntan para poder revisarlas todas.
+            galletas = resp.headers.get_all("Set-Cookie") or []
+            if galletas:
+                cabeceras["set-cookie"] = "\n".join(galletas)
+            return RespuestaHTTP(resp.status, cabeceras, cuerpo)
         except (OSError, http.client.HTTPException) as exc:
             raise ErrorFuente(f"{url}: {exc}") from exc
         finally:

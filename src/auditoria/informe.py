@@ -11,6 +11,7 @@ from datetime import date
 from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
+from auditoria.legal import LEYES, aplica_ley, controles_de_ley
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
 from auditoria.perfil import EMPLEADOS_MEDIANA, Perfil
 from auditoria.riesgos import Accion, Riesgo, nivel_texto
@@ -324,6 +325,21 @@ def generar_informe(d: DatosInforme) -> str:
     w("")
     w("Correspondencia orientativa entre los controles evaluados y las normas. No sustituye una auditoría de "
       "certificación ni un análisis jurídico.")
+    w("")
+    w("### Obligaciones legales de la empresa")
+    w("")
+    w("Lo que la ley pide a una empresa como esta en materia de seguridad y datos, y cómo está hoy.")
+    w("")
+    w("| Norma | Qué exige | ¿Le aplica? | Controles | Situación |")
+    w("|---|---|---|---|---|")
+    for ley in LEYES:
+        aplica = aplica_ley(ley, d.perfil)
+        ids = controles_de_ley(ley, todos)
+        situacion = "—" if aplica == "No" else _situacion(ids, estado, d.catalogo)
+        exige = ley.exige + "." + (f" {ley.nota}" if ley.nota else "")
+        lista = ", ".join(ids) if len(ids) <= 8 else f"{len(ids)} controles (ver el anexo)"
+        w(f"| {ley.nombre} | {_celda(exige)} | {aplica} | {lista or '—'} | "
+          f"{situacion} |")
     w("")
     w("### NIS2, artículo 21.2")
     w("")

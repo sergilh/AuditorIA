@@ -26,6 +26,7 @@ from auditoria.entrevista.entrevistador import Entrevistador, controles_de_entre
 from auditoria.entrevista.sin_ia import ModeloSinIA, _preguntas
 from auditoria.evidencias.evaluador import Veredicto, aplicar_veredicto
 from auditoria.evidencias.lector import ErrorPrueba, leer_prueba
+from auditoria.legal import no_aplican
 from auditoria.informe import combinar_hallazgos
 from auditoria.modelos import Estado
 from auditoria.perfil import FACTORES, Autorizacion, Perfil
@@ -112,7 +113,9 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     def estado_cliente(dominio: str):
         sesion = almacen.sesion(dominio)
         fuentes = [almacen.hallazgos(dominio, s) for s in FUENTES]
-        hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes, sesion.hallazgos()),
+        hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes, sesion.hallazgos(),
+                                                                  no_aplican(catalogo, Perfil.model_validate(sesion.perfil)
+                                                                             if sesion.perfil else None)),
                                      sesion.revision)
         return sesion, fuentes, hallazgos
 

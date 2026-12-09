@@ -9,7 +9,8 @@ import json
 from datetime import date
 
 from auditoria.catalogo import AREAS, ORDEN_AREAS
-from auditoria.informe import DatosInforme, puntuacion
+from auditoria.informe import DatosInforme, _situacion, puntuacion
+from auditoria.legal import LEYES, aplica_ley, controles_de_ley
 from auditoria.modelos import Estado
 
 _CLASE_NIVEL = {"crítico": "mal", "alto": "alto", "medio": "medio", "bajo": "ok"}
@@ -88,7 +89,7 @@ def generar_resumen(d: DatosInforme) -> str:
         w(_grafico([[r.escenario.nombre, r.nivel, _CLASE_NIVEL[r.nivel_texto], f"{r.nivel_texto} ({r.nivel}/25)"]
                     for r in principales], 25))
         w("")
-        for r in principales[:3]:
+        for r in principales[:2]:
             w(f"- **{r.escenario.nombre}.** {r.escenario.descripcion.strip()}")
         w("")
 
@@ -107,8 +108,21 @@ def generar_resumen(d: DatosInforme) -> str:
         w(f"El plan completo tiene {len(d.acciones)} acciones: "
           f"{sum(a.plazo_dias == 30 for a in d.acciones)} para los próximos 30 días, "
           f"{sum(a.plazo_dias == 90 for a in d.acciones)} a 90 días y "
-          f"{sum(a.plazo_dias == 180 for a in d.acciones)} a 180 días.")
+          f"{sum(a.plazo_dias == 180 for a in d.acciones)} a 180 días. El detalle técnico de cada punto, con sus "
+          "evidencias, está en el informe completo.")
         w("")
-    w("El detalle técnico de cada punto, con sus evidencias, está en el informe completo.")
+    w("## 5. ¿Cumple con la ley?")
+    w("")
+    w("| Norma | ¿Le aplica? | Situación |")
+    w("|---|---|---|")
+    estado_todos = {c.id: (d.hallazgos[c.id].estado if c.id in d.hallazgos else Estado.NO_EVALUADO)
+                    for c in d.catalogo.values()}
+    for ley in LEYES:
+        aplica = aplica_ley(ley, d.perfil)
+        if aplica == "No":
+            continue
+        situacion = _situacion(controles_de_ley(ley, list(d.catalogo.values())), estado_todos, d.catalogo)
+        w(f"| {ley.nombre} | {'Sí' if aplica.startswith('Sí') else 'Depende'} | {situacion} |")
+    w("")
     w("")
     return "\n".join(s)

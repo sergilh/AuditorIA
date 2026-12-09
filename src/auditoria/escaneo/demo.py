@@ -2,12 +2,14 @@
 
 Sirve para enseñar la herramienta (`auditoria demo`) con una pyme típica: correo con SPF blando y DMARC
 sin aplicar, web con cabeceras incompletas y versión antigua a la vista, un subdominio huérfano en Azure,
-acceso remoto expuesto y el dominio a punto de caducar.
+acceso remoto expuesto, el dominio a punto de caducar y una web con Google Analytics sin consentimiento
+de cookies y un aviso legal sin NIF.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 from auditoria.escaneo.contexto import Certificado, Contexto, RespuestaHTTP
 
@@ -39,12 +41,36 @@ class ResolutorDemo:
         return list(self.zona.get((nombre.rstrip("."), tipo), []))
 
 
+# Web de la empresa ficticia: tiene aviso legal (sin NIF) y privacidad, pero carga Google Analytics sin
+# herramienta de consentimiento y deja la cookie _ga antes de aceptar.
+_PORTADA_DEMO = """<!doctype html><html lang="es"><head><title>Gestoría</title>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-DEMO0000"></script></head><body>
+<nav><a href="/">Inicio</a> <a href="/servicios">Servicios</a> <a href="/contacto">Contacto</a></nav>
+<h1>Asesoría fiscal, laboral y contable</h1>
+<footer><a href="/aviso-legal">Aviso legal</a> · <a href="/politica-de-privacidad">Política de privacidad</a>
+</footer></body></html>"""
+_PAGINAS_DEMO = {
+    "/aviso-legal": "<html><body><h1>Aviso legal</h1><p>Este sitio web pertenece a Gestoría Demo, con domicilio "
+                    "en Calle Mayor 1, Madrid. Contacto: info@ejemplo.es.</p></body></html>",
+    "/politica-de-privacidad": "<html><body><h1>Política de privacidad</h1><p>Responsable del tratamiento: "
+                               "Gestoría Demo. Finalidad: atender consultas. Derechos: acceso, rectificación, "
+                               "supresión, oposición y portabilidad. Puede reclamar ante la AEPD.</p></body></html>",
+}
+
+
 class WebDemo:
     def obtener(self, url: str) -> RespuestaHTTP:
         if url.startswith("http://"):
             return RespuestaHTTP(301, {"location": url.replace("http://", "https://", 1)})
-        return RespuestaHTTP(200, {"server": "Apache/2.4.29 (Ubuntu)", "x-powered-by": "PHP/7.2.24",
-                                   "x-content-type-options": "nosniff"})
+        cabeceras = {"server": "Apache/2.4.29 (Ubuntu)", "x-powered-by": "PHP/7.2.24",
+                     "x-content-type-options": "nosniff", "content-type": "text/html; charset=utf-8"}
+        ruta = urlsplit(url).path.rstrip("/") or "/"
+        if ruta == "/":
+            return RespuestaHTTP(200, {**cabeceras, "set-cookie": "_ga=GA1.1.000.000; Path=/; Max-Age=63072000"},
+                                 _PORTADA_DEMO)
+        if ruta in _PAGINAS_DEMO:
+            return RespuestaHTTP(200, cabeceras, _PAGINAS_DEMO[ruta])
+        return RespuestaHTTP(404, cabeceras, "<html><body>No encontrado</body></html>")
 
     def certificado(self, host: str) -> Certificado:
         return Certificado(valido=True, dias_restantes=41, emisor="R11 (Let's Encrypt)")

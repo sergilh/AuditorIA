@@ -17,6 +17,7 @@ class ErrorFuente(RuntimeError):
 class RespuestaHTTP:
     estado: int
     cabeceras: dict[str, str]  # nombres en minúsculas
+    cuerpo: str = ""  # HTML de la página (recortado), para las comprobaciones legales de la web
 
     def cabecera(self, nombre: str) -> str | None:
         return self.cabeceras.get(nombre.lower())

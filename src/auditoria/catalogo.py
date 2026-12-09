@@ -29,6 +29,7 @@ AREAS = {
     "incidentes": "Gestión de incidentes",
     "proveedores": "Proveedores",
     "datos": "Protección de datos personales",
+    "legal": "Obligaciones legales",
     "ia": "Uso de inteligencia artificial",
 }
 ORDEN_AREAS = list(AREAS)
