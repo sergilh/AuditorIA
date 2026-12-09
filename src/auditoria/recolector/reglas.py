@@ -378,6 +378,44 @@ def segmentacion(_eqs, inst):
                      detalles, evidencia)
 
 
+def linux_bastionado(eqs, _inst):
+    """PRO-13: SSH, cortafuegos, parches de seguridad y antivirus en los servidores Linux."""
+    linux = [e for e in eqs if e["so"] == "linux"]
+    if not linux:
+        return None
+    graves, faltas, detalles, mas_de_una = [], [], [], False
+    for e in linux:
+        problemas = []
+        if "SSH permite entrar como root con contraseña" in e["servicios_riesgo"]:
+            problemas.append("SSH deja entrar como root con contraseña")
+            graves.append(e["nombre"])
+        ssh = (e["servicios"] or {}).get("ssh_config") or {}
+        if (e["servicios"] or {}).get("ssh") and ssh.get("passwordauthentication") == "yes":
+            problemas.append("SSH acepta contraseñas")
+        if e["cortafuegos_ok"] is False:
+            problemas.append("sin cortafuegos")
+        if e["actualizaciones_auto"] is False:
+            problemas.append("actualizaciones de seguridad pendientes")
+        if e["antivirus_ok"] is False:
+            problemas.append("sin antivirus ni EDR")
+        if e["soportado"] is False:
+            problemas.append(f"{e['sistema']} sin soporte")
+        if problemas:
+            mas_de_una = mas_de_una or len(problemas) > 1
+            faltas.append(e["nombre"])
+            detalles.append(f"{e['nombre']}: {', '.join(problemas)}")
+    evidencia = {"servidores_linux": len(linux), "con_problemas": len(faltas), "root_por_ssh": len(graves)}
+    if not faltas:
+        return Resultado(Estado.CUMPLE, f"{_los(len(linux), 'equipo Linux', 'equipos Linux').capitalize()} "
+                         f"{'cumple' if len(linux) == 1 else 'cumplen'} lo básico: SSH sin root, cortafuegos, parches y antivirus.",
+                         detalles, evidencia)
+    estado = Estado.NO_CUMPLE if graves or mas_de_una else Estado.PARCIAL
+    todos = len(faltas) == len(linux)
+    return Resultado(estado, f"{_cuantos(len(faltas), 'equipo Linux', 'equipos Linux', todos)}"
+                     f"{'' if todos else f' de {len(linux)}'} con medidas básicas sin aplicar"
+                     + (" (root por SSH con contraseña)." if graves else "."), detalles, evidencia)
+
+
 def snmp_publico(_eqs, inst):
     """RED-15: aparatos que responden a SNMP con la comunidad de fábrica «public»."""
     probado = any(ev.datos.get("snmp_publico_probado") for ev in inst.buscar(tipo="descubrimiento_red"))
@@ -1536,6 +1574,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
     "RED-11": (vulnerabilidades_dispositivos, ("vulnerabilidades_red", "descubrimiento_red")),
     "RED-16": (segmentacion, ("descubrimiento_red",)),
+    "PRO-13": (linux_bastionado, ("equipo_proteccion",)),
     "RED-01": (wifi_protegida, ("equipo_wifi",)),
     "RED-12": (wifi_abiertas_guardadas, ("equipo_wifi",)),
     "PRO-08": (uac, ("equipo_proteccion",)),

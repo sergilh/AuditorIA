@@ -1,0 +1,98 @@
+{
+  "formato": "auditoria-recolector",
+  "version": 1,
+  "sistema_operativo": "linux",
+  "recogido": "2026-12-02T09:40:00Z",
+  "equipo": {
+    "nombre": "erp-linux",
+    "tipo": "servidor",
+    "fabricante": "QEMU",
+    "modelo": "Standard PC (Q35 + ICH9, 2009)",
+    "virtualizacion": "kvm",
+    "unido_a_dominio": null,
+    "dominio": null,
+    "ejecutado_como_administrador": true
+  },
+  "sistema": {
+    "nombre": "Ubuntu 20.04.6 LTS",
+    "id": "ubuntu",
+    "id_parecida": "debian",
+    "version": "20.04",
+    "nucleo": "5.4.0-216-generic",
+    "ultimo_arranque_epoch": 1780000000
+  },
+  "parches": {
+    "gestor": "apt",
+    "pendientes": 63,
+    "pendientes_seguridad": 41,
+    "ultima_instalacion_epoch": 1777593600,
+    "automaticas": false
+  },
+  "protecciones": {
+    "disco_cifrado": false
+  },
+  "cortafuegos": {
+    "activado": false,
+    "herramienta": null
+  },
+  "antivirus": {
+    "productos": []
+  },
+  "administradores": [
+    "soporte",
+    "jgarcia"
+  ],
+  "cuentas": {
+    "con_acceso": [
+      "soporte",
+      "jgarcia"
+    ],
+    "root_con_clave": true
+  },
+  "bloqueo": null,
+  "servicios": {
+    "ssh": true,
+    "ssh_config": {
+      "origen": "sshd -T",
+      "permitrootlogin": "yes",
+      "passwordauthentication": "yes",
+      "puerto": 22
+    },
+    "samba": true,
+    "nfs": false,
+    "puertos_escucha": [
+      22,
+      139,
+      445,
+      3306,
+      8069
+    ]
+  },
+  "copias": {
+    "software": [
+      "rsnapshot"
+    ],
+    "tareas_programadas": 1
+  },
+  "software": [
+    {
+      "nombre": "mariadb-server",
+      "version": "1:10.3.39-0ubuntu0.20.04.2",
+      "editor": "ubuntu"
+    },
+    {
+      "nombre": "openssh-server",
+      "version": "1:8.2p1-4ubuntu0.11",
+      "editor": "ubuntu"
+    },
+    {
+      "nombre": "samba",
+      "version": "2:4.15.13+dfsg-0ubuntu0.20.04.8",
+      "editor": "ubuntu"
+    }
+  ],
+  "red": null,
+  "directorio": null,
+  "wifi": null,
+  "errores": {}
+}

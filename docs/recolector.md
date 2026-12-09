@@ -76,6 +76,24 @@ Sin `sudo` también funciona, pero no se lee Time Machine. Con `-u` consulta ade
 
 Lo que lee: versión de macOS, FileVault, Gatekeeper, SIP, XProtect, cortafuegos, administradores, bloqueo de pantalla, actualizaciones automáticas e historial, SSH, compartir pantalla y archivos, wifi conectada y su seguridad (sin la clave), Time Machine y aplicaciones.
 
+## Linux y Mac por SSH desde la sonda
+
+En empresas medianas suele haber servidores Linux (ERP, web, base de datos, copias) y algún Mac. La sonda los lee por SSH, como Network Detective, sin copiar ni instalar nada en ellos:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File sonda.ps1 -Ssh 10.0.2.15,erp-linux -UsuarioSsh auditoria
+```
+
+(o el asistente de `IniciarSonda.bat`, que lo pregunta). Para cada servidor, la sonda abre una conexión con el cliente `ssh` de Windows (viene con Windows 10 y 11), le manda por ella el recolector de Linux o de macOS según lo que responda `uname`, y recibe el resultado por la misma conexión. `ssh` pide la contraseña de cada servidor en la ventana; no se guarda. La primera vez acepta la huella del servidor (`StrictHostKeyChecking=accept-new`). Junto a la sonda tienen que estar `recolector-linux.sh` y `recolector-macos.sh`, o la carpeta del repositorio entera.
+
+Conviene una cuenta con `sudo` (si es sin contraseña, mejor: si no, partes como el cortafuegos quedan sin leer). Los servidores que no responden o rechazan la cuenta salen en la lista de «sin leer» de la sonda.
+
+También se puede pasar a mano en el propio servidor: `sudo bash recolector/linux/recolector.sh`.
+
+Lo que lee en Linux (solo lectura): distribución y versión (con su fecha de fin de soporte), actualizaciones pendientes y de seguridad (con la caché del gestor, sin descargar nada), actualizaciones automáticas (unattended-upgrades, dnf-automatic), cortafuegos (ufw, firewalld, nftables, iptables), antivirus o EDR conocidos (por sus procesos), disco cifrado, miembros de sudo/wheel, cuentas con acceso, tres ajustes de SSH (`PermitRootLogin`, `PasswordAuthentication` y el puerto), Samba y NFS, puertos abiertos, programas de copias y tareas programadas de copia, y la versión de los programas de servidor más comunes. Nunca lee claves, `/etc/shadow` (salvo si root tiene contraseña) ni datos.
+
+Controles: PRO-13 (servidores Linux bastionados) y los generales de equipos (PAR-01, PAR-03, PRO-01, PRO-02, PRO-10, COP-05). No se buscan CVE por versión de paquete: las distribuciones corrigen fallos sin cambiar la versión, por eso se usan las actualizaciones de seguridad pendientes.
+
 ## Wifi
 
 La wifi se lee en cada equipo, sin la clave: Windows exporta los perfiles con `netsh wlan export profile` (sin `key=clear`) a una carpeta temporal que se borra al momento; el Mac usa `system_profiler`. Los nombres de red llegan a la IA con seudónimo.

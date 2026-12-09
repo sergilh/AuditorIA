@@ -8,6 +8,7 @@ on:
       - "scripts/validar_recolector.py"
       - "scripts/probar_pistas_web.ps1"
       - "scripts/probar_sonda.ps1"
+      - "scripts/script_ssh.ps1"
       - "scripts/snmp_falso.py"
       - "src/auditoria/cifrado.py"
       - ".github/workflows/recolector.yml"
@@ -48,8 +49,15 @@ jobs:
         run: net share; Test-Path "\\localhost\ADMIN$"
       - name: Sonda (lectura remota por WMI)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos localhost,127.0.0.1 -IncluirEste -SinRed -SinInternet -SinCredencial -Simultaneos 2 -Salida salida-sonda
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/sonda.ps1 -Equipos localhost,127.0.0.1 -IncluirEste -SinRed -SinInternet -SinCredencial -Simultaneos 2 -Ssh 192.0.2.1 -UsuarioSsh ci -Salida salida-sonda
       - run: python scripts/validar_recolector.py salida-sonda --sonda-leida --sonda-minimo=2
+      # Lo que la sonda manda por SSH a un servidor, pasado al bash de Git (sin SSH): saltos de línea y codificación.
+      - name: Script para SSH en bash
+        shell: bash
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/script_ssh.ps1 > ssh.sh
+          bash -s < ssh.sh > ssh.json
+          python -c "import json; d = json.load(open('ssh.json', encoding='utf-8')); assert d['sistema_operativo'] == 'linux', d; print(d['equipo'])"
       # Resultado cifrado con la clave pública del consultor: no debe quedar nada legible en el equipo.
       - name: Claves del consultor
         env:
@@ -73,6 +81,30 @@ jobs:
             salida/
             salida-sonda/
 
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Recolector sin sudo
+        run: bash recolector/linux/recolector.sh -s salida-usuario
+      - name: Recolector con sudo
+        run: sudo bash recolector/linux/recolector.sh -s salida-root
+      - run: python scripts/validar_recolector.py salida-root
+      - name: Como lo lanza la sonda por SSH (bash -s)
+        run: |
+          mkdir salida-ssh
+          pwsh -NoProfile -File scripts/script_ssh.ps1 > ssh.sh
+          sudo bash -s < ssh.sh > salida-ssh/auditoria-ssh.json
+          python scripts/validar_recolector.py salida-ssh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recolector-linux
+          path: salida-*/
+
   macos:
     runs-on: macos-latest
     steps:
@@ -86,6 +118,12 @@ jobs:
       - name: Recolector con sudo
         run: sudo bash recolector/macos/recolector.sh -s salida-root
       - run: python scripts/validar_recolector.py salida-usuario salida-root
+      - name: Como lo lanza la sonda por SSH (bash 3.2 de macOS)
+        run: |
+          mkdir salida-ssh
+          pwsh -NoProfile -File scripts/script_ssh.ps1 > ssh.sh
+          bash -s < ssh.sh > salida-ssh/auditoria-ssh.json
+          python scripts/validar_recolector.py salida-ssh
       - uses: actions/upload-artifact@v4
         with:
           name: recolector-macos
