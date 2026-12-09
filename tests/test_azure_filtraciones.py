@@ -2,6 +2,7 @@
 
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 
 from auditoria.conectores.azure import _abierta_a_internet, _puertos_regla, evaluar_azure
@@ -68,3 +69,25 @@ def test_cli_real_pide_clave(tmp_path, monkeypatch):
     assert main(["filtraciones", "demo.es", "--carpeta", str(tmp_path)]) == 2
     monkeypatch.delenv("AUDITORIA_M365_SECRETO", raising=False)
     assert main(["azure", "--tenant", "x.onmicrosoft.com", "--carpeta", str(tmp_path)]) == 2
+
+
+def test_cli_real_exige_autorizacion_firmada(tmp_path, monkeypatch, capsys, alta_firmada):
+    monkeypatch.setenv("AUDITORIA_HIBP_CLAVE", "x")
+    monkeypatch.setenv("AUDITORIA_M365_SECRETO", "x")
+    monkeypatch.setenv("AUDITORIA_M365_APP", "app")
+    usados = []
+    monkeypatch.setattr("auditoria.escaneo.filtraciones.ClienteHibpReal", lambda *a: usados.append("hibp"))
+    monkeypatch.setattr("auditoria.conectores.azure.ClienteAzureReal", lambda *a: usados.append("azure"))
+    assert main(["filtraciones", "pyme.es", "--carpeta", str(tmp_path)]) == 2
+    assert main(["azure", "--tenant", "x.onmicrosoft.com", "--dominio", "pyme.es", "--carpeta", str(tmp_path)]) == 2
+    assert main(["azure", "--tenant", "x.onmicrosoft.com", "--carpeta", str(tmp_path)]) == 2
+    assert "autorización" in capsys.readouterr().err and not usados
+    # El dominio se valida: nada de rutas fuera de la carpeta del cliente.
+    with pytest.raises(SystemExit):
+        main(["filtraciones", "../../fuera", "--demo", "--carpeta", str(tmp_path)])
+    alta_firmada(tmp_path)
+    try:
+        main(["filtraciones", "pyme.es", "--carpeta", str(tmp_path)])
+    except Exception:  # el cliente falso no sabe responder; basta con que se haya intentado
+        pass
+    assert usados == ["hibp"]

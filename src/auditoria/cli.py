@@ -442,6 +442,45 @@ def _guardar_hallazgos(ruta, hallazgos) -> None:
                                             indent=2))
 
 
+def _autorizado(carpeta, dominio, que: str) -> bool:
+    """Sin autorización firmada registrada en el alta no se accede a ningún sistema real del cliente."""
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.perfil import Perfil
+
+    if not dominio:
+        print(f"Para leer {que} real hace falta --dominio, para comprobar que el cliente firmó la autorización.",
+              file=sys.stderr)
+        return False
+    ruta = Path(carpeta) / f"{dominio}.sesion.json"
+    perfil = None
+    if ruta.exists():
+        sesion = Sesion.abrir(ruta, dominio)
+        perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
+    if perfil and perfil.autorizacion.firmada:
+        if not cifrado.activo():
+            print("AVISO: son datos reales de un cliente y AUDITORIA_CLAVE_DATOS no está definida, así que se "
+                  "guardarán sin cifrar. Ver docs/seguridad.md.", file=sys.stderr)
+        return True
+    print(f"No consta autorización firmada de {dominio}: no se accede a {que}. Regístrala antes con "
+          f"`auditoria alta --sesion {ruta} --dominio {dominio}`.", file=sys.stderr)
+    return False
+
+
+def _dominio_cliente(texto):
+    """Dominio validado (también evita rutas raras al guardar en la carpeta del cliente)."""
+    from auditoria.escaneo.correo_dns import normalizar_dominio
+
+    if not texto:
+        return None
+    try:
+        return normalizar_dominio(texto)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(2) from exc
+
+
 def _cmd_google(args) -> int:
     import os
     from pathlib import Path
@@ -462,6 +501,10 @@ def _cmd_google(args) -> int:
         return 0
     if not args.google_admin and not args.google_demo:
         print("Indica --google-admin (cuenta de administrador del cliente) o --demo.", file=sys.stderr)
+        return 2
+    args.dominio = _dominio_cliente(args.dominio)
+    if args.google_admin and not args.google_demo and not _autorizado(args.carpeta, args.dominio,
+                                                                       "Google Workspace"):
         return 2
     catalogo = cargar_catalogo()
     print(f"Leyendo Google Workspace de {args.google_admin or 'la empresa de demostración'}...")
@@ -492,6 +535,9 @@ def _cmd_m365(args) -> int:
         print("Envía este enlace al administrador de Microsoft 365 del cliente para que conceda acceso de solo lectura:")
         print(url_consentimiento(args.m365_tenant, client_id))
         return 0
+    args.dominio = _dominio_cliente(args.dominio)
+    if not args.m365_demo and not _autorizado(args.carpeta, args.dominio, "Microsoft 365"):
+        return 2
     catalogo = cargar_catalogo()
     print(f"Leyendo Microsoft 365 de {args.m365_tenant or 'la empresa de demostración'}...")
     from pathlib import Path
@@ -514,6 +560,7 @@ def _cmd_azure(args) -> int:
 
     from auditoria.conectores.azure import ClienteAzureReal, evaluar_azure
 
+    args.dominio = _dominio_cliente(args.dominio)
     catalogo = cargar_catalogo()
     if args.demo:
         from auditoria.conectores.demo import ClienteAzureDemo
@@ -523,6 +570,8 @@ def _cmd_azure(args) -> int:
     else:
         if not args.tenant:
             print("Indica --tenant (empresa.onmicrosoft.com o id) o --demo.", file=sys.stderr)
+            return 2
+        if not _autorizado(args.carpeta, args.dominio, "Azure"):
             return 2
         client_id = args.app or os.environ.get("AUDITORIA_M365_APP")
         secreto = os.environ.get("AUDITORIA_M365_SECRETO")
@@ -549,11 +598,15 @@ def _cmd_filtraciones(args) -> int:
 
     from auditoria.escaneo.filtraciones import ClienteHibpDemo, ClienteHibpReal, ErrorFiltraciones, hallazgo
 
+    args.dominio = _dominio_cliente(args.dominio)
     catalogo = cargar_catalogo()
     if args.demo:
         print("    (DEMOSTRACIÓN: filtraciones ficticias, no son datos reales del dominio)")
         cliente = ClienteHibpDemo()
     else:
+        # Son datos personales de la plantilla (qué direcciones se filtraron): solo con el encargo firmado.
+        if not _autorizado(args.carpeta, args.dominio, "las filtraciones de sus cuentas"):
+            return 2
         clave = os.environ.get("AUDITORIA_HIBP_CLAVE")
         if not clave:
             print("Falta la variable AUDITORIA_HIBP_CLAVE (clave de Have I Been Pwned con el dominio verificado). "

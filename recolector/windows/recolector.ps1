@@ -465,8 +465,28 @@ function LeerServicio([string]$ip, [int]$puerto) {
         return $null
     } catch { return $null } finally { $c.Close() }
 }
-# Direcciones de un rango "a.b.c.d/nn" (nn de 20 a 30) o "a.b.c.d-a.b.c.e" (como mucho 4096).
+# Solo redes privadas (RFC 1918): nunca se escanean direcciones de internet, aunque se escriban por error.
+function BloquePrivado([string]$ip) {
+    $b = ([Net.IPAddress]::Parse($ip)).GetAddressBytes()
+    if ($b[0] -eq 10) { return "10" }
+    if ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) { return "172" }
+    if ($b[0] -eq 192 -and $b[1] -eq 168) { return "192" }
+    return $null
+}
+function ExigirPrivadas([string[]]$lista, [string]$origen) {
+    if (-not $lista.Count) { return }
+    $primero = BloquePrivado $lista[0]
+    if (-not $primero -or $primero -ne (BloquePrivado $lista[-1])) {
+        throw "$origen no es una red privada (10.x, 172.16-31.x o 192.168.x): solo se revisan redes internas del cliente."
+    }
+}
+# Direcciones de un rango "a.b.c.d/nn" (nn de 20 a 30) o "a.b.c.d-a.b.c.e" (como mucho 4096), solo privadas.
 function ExpandirRango([string]$texto) {
+    $lista = @(ExpandirRangoSinComprobar $texto)
+    ExigirPrivadas $lista "El rango $texto"
+    return $lista
+}
+function ExpandirRangoSinComprobar([string]$texto) {
     $texto = $texto.Trim()
     function ANumero([string]$ip) { $b = ([Net.IPAddress]::Parse($ip)).GetAddressBytes(); return ([uint32]$b[0] -shl 24) + ([uint32]$b[1] -shl 16) + ([uint32]$b[2] -shl 8) + [uint32]$b[3] }
     function AIp([uint32]$n) { return "{0}.{1}.{2}.{3}" -f (($n -shr 24) -band 255), (($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255) }
@@ -567,6 +587,7 @@ if ($Red) {
                 Sort-Object InterfaceMetric | Select-Object -First 1
         }
         if (-not $ip) { throw "No hay dirección IPv4 de red local." }
+        if (-not (BloquePrivado $ip.IPAddress)) { throw "La dirección de este equipo ($($ip.IPAddress)) no es de una red privada: no se escanea, para no tocar direcciones de internet." }
         $partes = $ip.IPAddress.Split(".")
         $prefijo = "$($partes[0]).$($partes[1]).$($partes[2])"
         $puerta = if ($ruta) { $ruta.NextHop } else { $null }

@@ -64,6 +64,7 @@ Antes de publicar el panel en internet hacen falta usuarios con MFA, HTTPS, cifr
 
 ## Sonda y recolector en los equipos del cliente
 
+- Solo redes privadas: la sonda y el recolector rechazan cualquier rango que no sea 10.x, 172.16–31.x o 192.168.x (y no escanean si el propio equipo tiene una dirección de internet), para no tocar nunca direcciones de terceros aunque se escriban por error.
 - Solo leen: no cambian configuración, no prueban contraseñas de cuentas y no explotan nada. La única clave de fábrica que se prueba es la comunidad SNMP «public», de solo lectura y para avisar de que sigue activa (consta en la autorización; se puede quitar con `-SinSnmpPublico`). La comunidad que dé el cliente no se guarda en el resultado.
 - Las claves de la wifi no se leen (`netsh wlan export profile` sin `key=clear`). La carpeta temporal se borra al momento.
 - La sonda copia el recolector a una carpeta **de nombre aleatorio y nueva** en `C:\Windows\Temp`. Antes de ejecutarlo comprueba que la copia es idéntica al original (SHA-256) y al terminar lo borra todo. Así un usuario del equipo no puede preparar la carpeta para cambiar el script que se ejecuta como administrador.
@@ -82,7 +83,7 @@ Antes de publicar el panel en internet hacen falta usuarios con MFA, HTTPS, cifr
 
 - Las claves (Microsoft 365, Google, NVD y Anthropic) van solo en variables de entorno, nunca en ficheros del repositorio ni en la línea de órdenes.
 - La clave de NVD se envía en una cabecera, no en la URL.
-- Sin autorización firmada en el alta no se accede a Microsoft 365 ni a Google reales.
+- Sin autorización firmada en el alta no se accede a Microsoft 365, Google Workspace, Azure ni a las filtraciones (Have I Been Pwned) reales: las órdenes `m365`, `google`, `azure` y `filtraciones` piden `--dominio` y lo comprueban. Las demostraciones no lo necesitan.
 
 ## Dependencias
 
@@ -93,3 +94,15 @@ Versiones mínimas sin fallos conocidos relevantes para la web: `starlette>=0.47
 - Al modelo solo le llegan códigos (U1, E2, C3), nunca los nombres de las personas, equipos o carpetas; los nombres que escriba el cliente se cambian por su código antes de enviarlos.
 - El asistente solo propone: lo que cuenta en el informe es lo que guarda el consultor en sus hojas.
 - Lo que escribe el cliente se trata como datos, no como instrucciones; límite de 2000 caracteres por mensaje y 60 mensajes por conversación.
+
+## Antes del primer cliente real (legal)
+
+La herramienta no hace nada ilegal **si se usa con el encargo firmado**. Lo que falta no es código, son papeles:
+
+- **Contrato de encargo del tratamiento** (RGPD, art. 28) con cada cliente, con la lista de subencargados: Anthropic (IA) y, si se usa, Have I Been Pwned. Firmar el acuerdo de tratamiento de datos (DPA) de Anthropic, que incluye las transferencias a EE. UU.
+- **Autorización por escrito** revisada por un abogado: alcance (dominios, redes, nube), SNMP «public», pruebas de salida a internet, cuenta de administrador temporal y plazo de conservación. Sin ella, revisar sistemas ajenos puede ser delito (Código Penal, art. 197 bis).
+- **El cliente informa a su plantilla** (RGPD, art. 13; LOPDGDD, art. 87): se leen datos de cuentas y equipos de personas concretas.
+- **Aparatos de terceros** (router del operador, impresoras en alquiler, hosting): el cliente debe poder autorizarlos o se excluyen.
+- **Registro de actividades de tratamiento** de Almaia con este servicio y conservación limitada (`auditoria borrar`).
+- **Licencias de fuentes de datos para uso comercial:** Shodan InternetDB es gratis solo para uso no comercial (usar `--sin-exposicion` o un plan de pago); los textos y la numeración de CIS Controls requieren licencia (SecureSuite o Supporter) para un servicio de pago; Have I Been Pwned requiere suscripción y verificar el dominio.
+- **Definir `AUDITORIA_CLAVE_DATOS`** para que todo se guarde cifrado (RGPD, art. 32). Con un cliente real, la herramienta avisa si no está.
