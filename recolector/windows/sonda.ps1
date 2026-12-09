@@ -49,8 +49,8 @@ param(
 $ErrorActionPreference = "Stop"
 $VERSION_FORMATO = 1
 # Con "powershell -File", una lista separada por comas llega como un solo texto: se separa aquí.
-$Equipos = @($Equipos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-$Rangos = @($Rangos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$listaEquipos = @($Equipos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$listaRangos = @($Rangos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
 if (-not (Test-Path $recolector)) { throw "Falta recolector.ps1 junto a la sonda." }
@@ -157,14 +157,14 @@ if ($Asistente) {
         Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" } | Select-Object -First 1
     if ($ip) { Write-Host ("Red de este equipo: {0}/{1}" -f $ip.IPAddress, $ip.PrefixLength) }
     $extra = Read-Host "¿Otras subredes o VLAN de la oficina? (Enter = ninguna; ej.: 10.0.2.0/24, 192.168.5.10-192.168.5.60)"
-    if ($extra) { $Rangos += @($extra -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    if ($extra) { $listaRangos += @($extra -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     $mas = Read-Host "¿Algún ordenador más por nombre o IP? (Enter = ninguno; separados por comas)"
-    if ($mas) { $Equipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+    if ($mas) { $listaEquipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     if (-not (Preguntar "¿Hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)?")) { $SinInternet = $true }
     Write-Host ""
     Write-Host "Resumen:"
     Write-Host ("  Cuenta: {0}" -f $(if ($Credencial) { $Credencial.UserName } else { "ninguna (solo este equipo y la red)" }))
-    Write-Host ("  Redes: la de este equipo{0}" -f $(if ($Rangos.Count) { " + " + ($Rangos -join ", ") } else { "" }))
+    Write-Host ("  Redes: la de este equipo{0}" -f $(if ($listaRangos.Count) { " + " + ($listaRangos -join ", ") } else { "" }))
     Write-Host ("  Pruebas de salida a internet: {0}" -f $(if ($SinInternet) { "no" } else { "sí" }))
     Write-Host ("  Resultado: {0}" -f $(if ((-not $SinCifrar) -and (Test-Path -LiteralPath $rutaClave)) { "cifrado con la clave del consultor" } else { "SIN cifrar (falta clave-publica.xml)" }))
     if (-not (Preguntar "¿Empezar?")) { exit 0 }
@@ -195,7 +195,7 @@ function EsLocal([string]$destino) {
 Write-Host "1/4 Revisando este equipo$(if (-not $SinRed) { ' y la red local (unos minutos)' })..."
 $argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recolector, "-Dominio", "-Salida", $carpetaEquipos)
 if (-not $SinRed) { $argumentos += "-Red" }
-if (-not $SinRed -and $Rangos.Count) { $argumentos += @("-Rangos", ($Rangos -join ",")) }
+if (-not $SinRed -and $listaRangos.Count) { $argumentos += @("-Rangos", ($listaRangos -join ",")) }
 if (-not $SinInternet) { $argumentos += "-Internet" }
 & powershell.exe @argumentos | Out-Null
 $local = Get-ChildItem $carpetaEquipos -Filter "auditoria-*.json" | Select-Object -First 1
@@ -220,7 +220,7 @@ function Anadir([string]$nombre, [string]$ip, [string]$origen) {
     if ($ip -and -not $objetivos[$clave].ip) { $objetivos[$clave].ip = $ip }
     if ($origen -notin $objetivos[$clave].origen) { $objetivos[$clave].origen += $origen }
 }
-foreach ($e in $Equipos) { Anadir $e $null "manual" }
+foreach ($e in $listaEquipos) { Anadir $e $null "manual" }
 if ($datosLocal.directorio) {
     foreach ($e in @($datosLocal.directorio.equipos)) {
         if ($e.activo -and $e.sistema -match "Windows") { Anadir $e.nombre $null "directorio" }
@@ -354,7 +354,7 @@ $manifiesto = [ordered]@{
     fichero_sonda = $local.Name
     credencial   = $credencialTipo
     red_revisada = -not $SinRed
-    rangos       = @($Rangos)
+    rangos       = @($listaRangos)
     internet     = -not $SinInternet
     en_dominio   = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain
     objetivos    = @($objetivos.Values)
