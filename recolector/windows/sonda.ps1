@@ -28,6 +28,7 @@
     powershell -ExecutionPolicy Bypass -File sonda.ps1
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -Rangos 10.0.2.0/24 -Simultaneos 4
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -Equipos PC-01,PC-02 -Salida C:\auditoria
+    powershell -ExecutionPolicy Bypass -File sonda.ps1 -ComunidadSnmp comunidad-del-cliente
 #>
 [CmdletBinding()]
 param(
@@ -42,12 +43,15 @@ param(
     [switch]$SinCifrar,       # dejar el .zip sin cifrar aunque haya clave (no recomendado)
     [string[]]$Rangos = @(),  # más subredes o rangos además de la red de este equipo (10.0.2.0/24, 10.0.3.10-10.0.3.80)
     [switch]$SinInternet,     # no hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)
+    [string]$ComunidadSnmp,   # comunidad SNMP de solo lectura que dé el cliente, para leer modelo y firmware (no se guarda)
+    [switch]$SinSnmpPublico,  # no comprobar si los aparatos responden a la comunidad de fábrica "public"
     [int]$Simultaneos = 8,    # equipos que se leen a la vez
     [switch]$Asistente        # preguntas paso a paso (lo usa IniciarSonda.bat)
 )
 
 $ErrorActionPreference = "Stop"
 $VERSION_FORMATO = 1
+$comunidadCliente = $ComunidadSnmp
 # Con "powershell -File", una lista separada por comas llega como un solo texto: se separa aquí.
 $listaEquipos = @($Equipos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $listaRangos = @($Rangos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -127,7 +131,7 @@ if ($Asistente) {
     Write-Host ""
     Write-Host "=== Sonda de AuditorIA ===" -ForegroundColor Cyan
     Write-Host "Revisa este equipo, la red y, con una cuenta de administrador, los demás ordenadores Windows."
-    Write-Host "Solo lee: no instala nada, no cambia ninguna configuración y no prueba contraseñas."
+    Write-Host "Solo lee: no instala nada, no cambia ninguna configuración y no prueba contraseñas de cuentas."
     Write-Host ""
     if (-not (Preguntar "¿Hay autorización firmada del cliente para revisar equipos y red?" $false)) {
         Write-Host "Sin autorización firmada no se puede ejecutar la sonda."; exit 1
@@ -161,11 +165,15 @@ if ($Asistente) {
     $mas = Read-Host "¿Algún ordenador más por nombre o IP? (Enter = ninguno; separados por comas)"
     if ($mas) { $listaEquipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     if (-not (Preguntar "¿Hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)?")) { $SinInternet = $true }
+    Write-Host "Impresoras, routers y NAS: se comprueba si responden a SNMP con la comunidad de fábrica «public» (solo lectura)."
+    $leida = Read-Host "¿Comunidad SNMP de solo lectura del cliente para leer modelo y firmware? (Enter = ninguna; no se guarda)"
+    if ($leida) { $comunidadCliente = $leida.Trim() }
     Write-Host ""
     Write-Host "Resumen:"
     Write-Host ("  Cuenta: {0}" -f $(if ($Credencial) { $Credencial.UserName } else { "ninguna (solo este equipo y la red)" }))
     Write-Host ("  Redes: la de este equipo{0}" -f $(if ($listaRangos.Count) { " + " + ($listaRangos -join ", ") } else { "" }))
     Write-Host ("  Pruebas de salida a internet: {0}" -f $(if ($SinInternet) { "no" } else { "sí" }))
+    Write-Host ("  SNMP: {0}{1}" -f $(if ($SinSnmpPublico) { "sin comprobar «public»" } else { "comprobar «public»" }), $(if ($comunidadCliente) { " + comunidad del cliente" } else { "" }))
     Write-Host ("  Resultado: {0}" -f $(if ((-not $SinCifrar) -and (Test-Path -LiteralPath $rutaClave)) { "cifrado con la clave del consultor" } else { "SIN cifrar (falta clave-publica.xml)" }))
     if (-not (Preguntar "¿Empezar?")) { exit 0 }
 }
@@ -197,6 +205,8 @@ $argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recolector
 if (-not $SinRed) { $argumentos += "-Red" }
 if (-not $SinRed -and $listaRangos.Count) { $argumentos += @("-Rangos", ($listaRangos -join ",")) }
 if (-not $SinInternet) { $argumentos += "-Internet" }
+if (-not $SinRed -and $comunidadCliente) { $argumentos += @("-ComunidadSnmp", $comunidadCliente) }
+if ($SinSnmpPublico) { $argumentos += "-SinSnmpPublico" }
 & powershell.exe @argumentos | Out-Null
 $local = Get-ChildItem $carpetaEquipos -Filter "auditoria-*.json" | Select-Object -First 1
 if (-not $local) { throw "El recolector no ha generado su fichero en este equipo." }
@@ -356,6 +366,7 @@ $manifiesto = [ordered]@{
     red_revisada = -not $SinRed
     rangos       = @($listaRangos)
     internet     = -not $SinInternet
+    snmp_publico = (-not $SinRed) -and (-not $SinSnmpPublico)
     en_dominio   = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain
     objetivos    = @($objetivos.Values)
 }

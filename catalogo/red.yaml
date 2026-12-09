@@ -323,3 +323,25 @@
     nis2: ["21.2.e"]
     ens: [mp.com.1]
     iso27001: [A.8.20, A.8.22]
+
+- id: RED-15
+  area: red
+  titulo: SNMP sin la comunidad de fábrica
+  descripcion: Las impresoras, routers, NAS y switches no responden a SNMP con la comunidad de fábrica «public», que funciona como una contraseña conocida por todos y deja leer su modelo, versión y a veces su configuración.
+  severidad_si_falla: media
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero de la sonda con la comprobación de SNMP
+  criterios:
+    cumple: Ningún aparato responde a «public» (SNMP apagado o con comunidad propia, mejor SNMPv3).
+    parcial: Responde con una comunidad propia pero con SNMP v1/v2c, que viaja sin cifrar.
+    no_cumple: Algún aparato responde a la comunidad «public».
+  recomendacion: En el panel de cada aparato, apagar SNMP si no se usa o cambiar la comunidad por una larga y propia; si el aparato lo permite, usar SNMPv3 con usuario y contraseña y quitar el permiso de escritura.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.2", "4.6"]
+    nist_csf: [PR.PS-01]
+    nis2: ["21.2.e"]
+    ens: [op.exp.2]
+    iso27001: [A.8.9]

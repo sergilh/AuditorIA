@@ -64,7 +64,7 @@ Antes de publicar el panel en internet hacen falta usuarios con MFA, HTTPS, cifr
 
 ## Sonda y recolector en los equipos del cliente
 
-- Solo leen: no cambian configuración, no prueban contraseñas y no explotan nada.
+- Solo leen: no cambian configuración, no prueban contraseñas de cuentas y no explotan nada. La única clave de fábrica que se prueba es la comunidad SNMP «public», de solo lectura y para avisar de que sigue activa (consta en la autorización; se puede quitar con `-SinSnmpPublico`). La comunidad que dé el cliente no se guarda en el resultado.
 - Las claves de la wifi no se leen (`netsh wlan export profile` sin `key=clear`). La carpeta temporal se borra al momento.
 - La sonda copia el recolector a una carpeta **de nombre aleatorio y nueva** en `C:\Windows\Temp`. Antes de ejecutarlo comprueba que la copia es idéntica al original (SHA-256) y al terminar lo borra todo. Así un usuario del equipo no puede preparar la carpeta para cambiar el script que se ejecuta como administrador.
 - La contraseña de la cuenta de administrador se pide con `Get-Credential`: no se escribe en ningún fichero ni en la línea de órdenes.

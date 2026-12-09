@@ -140,6 +140,10 @@ def plan_auditoria(catalogo: dict[str, Control], dominio: str, empresa: str = ""
     s += ["## 5. Reglas de actuación", "",
           "- **Solo lectura y no intrusivo:** no se cambia ninguna configuración, no se prueban contraseñas y no se "
           "explota ninguna vulnerabilidad.",
+          "- **Comprobaciones de red incluidas:** se pregunta por SNMP a impresoras, routers y NAS con la comunidad de "
+          "fábrica «public» (y con la de la empresa, si la da), solo para leer modelo y versión y avisar si la de "
+          "fábrica sigue activa; y se prueba la salida a internet resolviendo dominios de prueba de filtrado y "
+          "conectando a un servicio público de prueba de puertos. Nada de esto cambia la configuración.",
           "- **Confidencialidad:** las evidencias se guardan con acceso restringido al equipo auditor y no se comparten con terceros.",
           "- **Inteligencia artificial:** parte del análisis lo hacen agentes de IA. Los nombres de usuario se "
           "sustituyen por seudónimos antes de enviarse, y todo lo revisa y firma una persona (Reglamento de IA, "
@@ -177,8 +181,9 @@ def plan_auditoria(catalogo: dict[str, Control], dominio: str, empresa: str = ""
               f"{_fecha(aut.fecha)}.", "", f"Alcance autorizado: {aut.alcance or '—'}", ""]
     else:
         s += ["> Falta la autorización firmada. Hasta tenerla solo se hace el escaneo externo pasivo. Debe "
-              "cubrir la lectura de la nube, la revisión de la red interna y la ejecución temporal del recolector "
-              "en los equipos.", ""]
+              "cubrir la lectura de la nube, la revisión de la red interna (incluida la consulta SNMP con la "
+              "comunidad de fábrica «public» y las pruebas de salida a internet) y la ejecución temporal del "
+              "recolector en los equipos.", ""]
     s += ["## Conformidad", "", "Ambas partes aceptan este plan.", ""] + _firmas(["Por la empresa", "Auditor"])
     return "\n".join(s) + "\n"
 

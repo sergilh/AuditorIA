@@ -29,19 +29,21 @@ El asistente pide permisos de administrador y pregunta paso a paso:
 3. **Otras subredes o VLAN** de la oficina (`10.0.2.0/24`, `192.168.5.10-192.168.5.60`; de /22 a /30, como mucho 1024 direcciones cada una).
 4. Algún ordenador más por nombre o IP.
 5. Si hacer las **pruebas de salida a internet**.
-6. Enseña un resumen (cuenta, redes, pruebas, si el resultado irá cifrado) y pide confirmación.
+6. La **comunidad SNMP** de solo lectura del cliente, si la tiene (Enter = ninguna; no se guarda).
+7. Enseña un resumen (cuenta, redes, pruebas, si el resultado irá cifrado) y pide confirmación.
 
 Después, sin más intervención:
 
 1. Revisa ese equipo, la red (la suya y los rangos indicados), el Directorio Activo si lo hay y las pruebas de salida a internet:
     - **Filtrado DNS (RED-13):** pregunta al DNS de la oficina por dominios de prueba de malware y phishing que publican [Cloudflare](https://developers.cloudflare.com/cloudflare-one/traffic-controls/dns-policies/test-dns-filtering/) y [Cisco Umbrella](https://www.cisco.com/c/en/us/support/docs/security/umbrella/224911-understand-umbrella-test-destinations.html) (no alojan nada) y compara con un DNS público sin filtro (8.8.8.8). Si los equipos pueden usar ese DNS público, el filtro se puede saltar.
     - **Puertos de salida (RED-14):** intenta conectar con portquiz.net, que escucha en todos los puertos, por 21, 22, 23, 25, 445, 1433, 3389, 4444, 6667 y 8080. No envía datos.
+    - **SNMP (RED-15 y RED-11):** a cada aparato encontrado le pide por SNMP v2c, solo lectura, tres datos: descripción (modelo y firmware), identificador del fabricante y nombre. Primero con la comunidad de fábrica «public» (salvo `-SinSnmpPublico`) y, si no contesta, con la del cliente (`-ComunidadSnmp`). Si un aparato responde a «public», RED-15 no cumple; el modelo y firmware leídos se cruzan con NVD y CISA KEV en RED-11. Nunca escribe nada por SNMP. Probar «public» es probar una clave de fábrica conocida: debe constar en la autorización (el plan de auditoría ya lo incluye).
 2. Reúne los ordenadores: los del Directorio Activo, los vistos en la red con puertos de Windows (135 o 3389) y los indicados.
 3. **Comprobación previa** de cada uno: responde, puertos 135/445, WMI y recurso `Admin$`.
 4. En los accesibles copia el recolector a una carpeta de nombre aleatorio en `C:\Windows\Temp`, comprueba su SHA-256, lo ejecuta por WMI, se trae el resultado y **borra lo copiado**. Lee **hasta 8 equipos a la vez** (`-Simultaneos`), con 5 minutos como mucho cada uno (`-EsperaSegundos`).
 5. Deja un **`.zip`** (o `.zip.cifrado`) para subir al panel (o `auditoria recolector empresa.es fichero`) y **lista los equipos que no ha podido leer y por qué**. En esos, pasa el recolector a mano en la misma sesión; si no, cuentan como «sin revisar» en el control RED-09.
 
-Sin asistente, en PowerShell como administrador: `powershell -ExecutionPolicy Bypass -File .\sonda.ps1 [-Rangos 10.0.2.0/24] [-Equipos PC-01,PC-02] [-SinInternet] [-SinRed] [-SinCredencial] [-Simultaneos 8] [-EsperaSegundos 300]`.
+Sin asistente, en PowerShell como administrador: `powershell -ExecutionPolicy Bypass -File .\sonda.ps1 [-Rangos 10.0.2.0/24] [-Equipos PC-01,PC-02] [-SinInternet] [-ComunidadSnmp comunidad] [-SinSnmpPublico] [-SinRed] [-SinCredencial] [-Simultaneos 8] [-EsperaSegundos 300]`.
 
 Requisitos en los demás equipos (los mismos que piden Network Detective, Nessus o Lansweeper): encendidos, en la misma red, con «Instrumental de administración de Windows (WMI)» y «Compartir archivos e impresoras» permitidos en el cortafuegos (puertos 135 y 445), `Admin$` activo y la cuenta como administradora. Con cuentas locales (sin dominio), Windows bloquea el acceso remoto de administrador salvo que `LocalAccountTokenFilterPolicy` valga 1 en `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`; conviene volver a ponerlo a 0 al terminar.
 

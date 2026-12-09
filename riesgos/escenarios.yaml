@@ -134,7 +134,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [RED-11, RED-10, RED-05, RED-04, PAR-04, CON-02, RED-03, EXT-03, RED-09, INV-01]
+  controles: [RED-11, RED-10, RED-15, RED-05, RED-04, PAR-04, CON-02, RED-03, EXT-03, RED-09, INV-01]
 
 - id: R15
   nombre: Propagación de un intruso por la red interna

@@ -12,6 +12,10 @@
               10.0.2.0/24, 192.168.5.10-192.168.5.60. Como mucho 1024 direcciones por rango.
     -Dominio  Si el equipo está unido a un dominio de Windows, lee la política de contraseñas, las
               cuentas y los equipos del Directorio Activo (solo lectura, sin herramientas adicionales).
+    -ComunidadSnmp / -SinSnmpPublico
+              Con -Red, a cada aparato se le pregunta por SNMP (solo lectura: descripción, modelo y nombre) con la
+              comunidad del cliente, si la da, y con la de fábrica "public" salvo -SinSnmpPublico. Nunca se cambia
+              nada ni se prueban otras comunidades. La comunidad del cliente no se guarda en el resultado.
     -Internet Pruebas de salida a internet desde este equipo: si el DNS bloquea dominios de prueba de malware
               y phishing (de Cloudflare y Cisco, creados para esto) y qué puertos de salida deja abiertos el
               router (contra portquiz.net). No se descarga ni se envía nada más.
@@ -26,6 +30,8 @@ param(
     [string[]]$Rangos = @(),   # con -Red: más subredes o rangos (10.0.2.0/24, 192.168.5.10-192.168.5.60)
     [switch]$Dominio,
     [switch]$Internet,         # pruebas de salida a internet: filtrado DNS y puertos de salida
+    [string]$ComunidadSnmp,    # con -Red: comunidad SNMP de solo lectura que dé el cliente (no se guarda)
+    [switch]$SinSnmpPublico,   # con -Red: no comprobar si los aparatos responden a la comunidad de fábrica "public"
     [string]$Salida = "."
 )
 
@@ -479,6 +485,67 @@ function ExpandirRango([string]$texto) {
     throw "No entiendo el rango '$texto' (usa 10.0.2.0/24 o 10.0.2.10-10.0.2.60)."
 }
 
+# SNMP v2c de solo lectura (GetRequest) de sysDescr, sysObjectID y sysName, sin herramientas externas.
+function ConsultaSnmp([string]$ip, [string]$comunidad, [int]$ms = 800) {
+    function Tlv([int]$tipo, [byte[]]$valor) {
+        $l = New-Object System.Collections.Generic.List[byte]
+        $l.Add([byte]$tipo); $l.Add([byte]$valor.Length); $l.AddRange($valor)
+        return ,$l.ToArray()
+    }
+    function Unir([object[]]$partes) {
+        $l = New-Object System.Collections.Generic.List[byte]
+        foreach ($x in $partes) { $l.AddRange([byte[]]$x) }
+        return ,$l.ToArray()
+    }
+    if ($comunidad.Length -gt 40) { return $null }
+    $oids = @([byte[]](0x2B, 6, 1, 2, 1, 1, 1, 0), [byte[]](0x2B, 6, 1, 2, 1, 1, 2, 0), [byte[]](0x2B, 6, 1, 2, 1, 1, 5, 0))
+    $pares = Unir @(foreach ($o in $oids) { , (Tlv 0x30 (Unir @((Tlv 0x06 $o), [byte[]](0x05, 0x00)))) })
+    $id = Get-Random -Minimum 1 -Maximum 120
+    $pdu = Tlv 0xA0 (Unir @((Tlv 0x02 ([byte[]]@($id))), (Tlv 0x02 ([byte[]]@(0))), (Tlv 0x02 ([byte[]]@(0))), (Tlv 0x30 $pares)))
+    $mensaje = Tlv 0x30 (Unir @((Tlv 0x02 ([byte[]]@(1))), (Tlv 0x04 ([Text.Encoding]::ASCII.GetBytes($comunidad))), $pdu))
+    $udp = New-Object System.Net.Sockets.UdpClient
+    try {
+        $udp.Client.ReceiveTimeout = $ms
+        $udp.Connect($ip, 161)
+        $null = $udp.Send($mensaje, $mensaje.Length)
+        $origen = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+        $b = $udp.Receive([ref]$origen)
+    } catch { return $null } finally { $udp.Close() }
+    # Hojas de la respuesta en orden (versión, comunidad, id, error, índice y pares OID-valor).
+    $hojas = New-Object System.Collections.ArrayList
+    function Recorrer([byte[]]$b, [int]$i, [int]$fin) {
+        while ($i -lt $fin) {
+            $tipo = $b[$i]; $largo = [int]$b[$i + 1]; $i += 2
+            if ($largo -band 0x80) {
+                $n = $largo -band 0x7F; $largo = 0
+                for ($k = 0; $k -lt $n; $k++) { $largo = ($largo -shl 8) + $b[$i + $k] }
+                $i += $n
+            }
+            if ($tipo -in 0x30, 0xA2) { Recorrer $b $i ($i + $largo) }
+            elseif ($largo -gt 0) { $null = $hojas.Add(@($tipo, [byte[]]$b[$i..($i + $largo - 1)])) }
+            else { $null = $hojas.Add(@($tipo, [byte[]]@())) }
+            $i += $largo
+        }
+    }
+    try { Recorrer $b 0 $b.Length } catch { return $null }
+    if ($hojas.Count -lt 5) { return $null }
+    $r = [ordered]@{ responde = $true; banner = $null; objeto = $null; nombre = $null }
+    for ($k = 5; $k + 1 -lt $hojas.Count; $k += 2) {
+        $oid = $hojas[$k][1]; $tipo = $hojas[$k + 1][0]; $valor = $hojas[$k + 1][1]
+        if ($oid.Length -lt 8) { continue }
+        $campo = switch ($oid[6]) { 1 { "banner" } 2 { "objeto" } 5 { "nombre" } default { $null } }
+        if (-not $campo) { continue }
+        if ($tipo -eq 0x04) { $r[$campo] = ([Text.Encoding]::UTF8.GetString($valor) -replace "[\x00-\x1F]+", " ").Trim() }
+        elseif ($tipo -eq 0x06 -and $valor.Count -gt 1) {
+            $partes = @([math]::Floor($valor[0] / 40), ($valor[0] % 40)); $acc = 0
+            foreach ($x in $valor[1..($valor.Count - 1)]) { $acc = ($acc -shl 7) + ($x -band 0x7F); if (-not ($x -band 0x80)) { $partes += $acc; $acc = 0 } }
+            $r[$campo] = ($partes -join ".")
+        }
+    }
+    if ($r.banner -and $r.banner.Length -gt 300) { $r.banner = $r.banner.Substring(0, 300) }
+    return $r
+}
+
 $redLocal = $null
 if ($Red) {
     $redLocal = Intentar "red" {
@@ -551,6 +618,16 @@ if ($Red) {
                     if ($svc) { $serviciosRed["$p"] = $svc }
                 }
             }
+            $snmp = $null
+            if (-not $SinSnmpPublico) {
+                $resp = ConsultaSnmp $d "public"
+                if ($resp) { $resp["comunidad"] = "public"; $snmp = $resp }
+            }
+            if (-not $snmp -and $ComunidadSnmp) {
+                $resp = ConsultaSnmp $d $ComunidadSnmp
+                if ($resp) { $resp["comunidad"] = "del_cliente"; $snmp = $resp }
+            }
+            if ($snmp) { $serviciosRed["snmp"] = $snmp }
             $nombre = $null
             try { $nombre = [System.Net.Dns]::GetHostEntry($d).HostName } catch { }
             $mac = $vecinos[$d]
@@ -573,6 +650,8 @@ if ($Red) {
             puerta_enlace = $puerta
             dns           = @((Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceIndex $ip.InterfaceIndex).ServerAddresses)
             puertos_probados = $PUERTOS
+            snmp_publico_probado = -not $SinSnmpPublico
+            snmp_cliente_probado = [bool]$ComunidadSnmp
             dispositivos  = $dispositivos
         }
     }

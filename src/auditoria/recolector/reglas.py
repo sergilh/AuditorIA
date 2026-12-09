@@ -316,6 +316,32 @@ def panel_sin_cifrar(eqs, inst):
                      detalles, evidencia)
 
 
+def snmp_publico(_eqs, inst):
+    """RED-15: aparatos que responden a SNMP con la comunidad de fábrica «public»."""
+    probado = any(ev.datos.get("snmp_publico_probado") for ev in inst.buscar(tipo="descubrimiento_red"))
+    disp = _dispositivos(inst)
+    con_snmp = [d for d in disp if (d.get("servicios") or {}).get("snmp")]
+    publicos = [d for d in con_snmp if d["servicios"]["snmp"].get("comunidad") == "public"]
+    if not probado and not publicos:
+        return None
+    evidencia = {"dispositivos": len(disp), "con_snmp": len(con_snmp), "con_public": len(publicos)}
+    if publicos:
+        detalles = [f"Responden a «public»: {', '.join(_nombre_disp(d) for d in publicos)}"]
+        modelos = [str(d["servicios"]["snmp"].get("banner") or "")[:80] for d in publicos if d["servicios"]["snmp"].get("banner")]
+        if modelos:
+            detalles.append(f"Modelos que dan sin contraseña: {'; '.join(modelos)}")
+        return Resultado(Estado.NO_CUMPLE,
+                         f"{_cuantos(len(publicos), 'aparato responde', 'aparatos responden')} a SNMP con la comunidad de "
+                         "fábrica «public»: cualquiera en la red puede leer su modelo, versión y configuración.",
+                         detalles, evidencia)
+    if con_snmp:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(con_snmp), 'aparato usa', 'aparatos usan')} SNMP v2c con una comunidad "
+                         "propia: no es «public», pero viaja sin cifrar por la red.",
+                         [f"Con SNMP v2c: {', '.join(_nombre_disp(d) for d in con_snmp)}"], evidencia)
+    return Resultado(Estado.CUMPLE, "Ningún aparato de la red responde a SNMP con la comunidad de fábrica «public».",
+                     [], evidencia)
+
+
 ESTADOS_SONDA = {"sin_respuesta": "no responde", "sin_credencial": "sin cuenta de administrador",
                  "sin_permiso": "la cuenta no es administradora", "wmi_bloqueado": "WMI bloqueado",
                  "sin_admin_share": "Admin$ no accesible", "error": "error"}
@@ -1156,6 +1182,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "INC-04": (inicios_fallidos, ("equipo_inicios_fallidos",)),
     "RED-13": (filtrado_dns, ("salida_internet",)),
     "RED-14": (salida_internet, ("salida_internet",)),
+    "RED-15": (snmp_publico, ("descubrimiento_red",)),
 }
 
 
