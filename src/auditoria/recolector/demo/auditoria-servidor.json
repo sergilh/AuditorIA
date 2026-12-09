@@ -186,7 +186,8 @@
             "titulo": "TP-LINK Archer C6",
             "certificado": "CN=tplinkwifi.net"
           }
-        }
+        },
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.5",
@@ -200,7 +201,8 @@
         ],
         "es_este_equipo": true,
         "es_puerta_enlace": false,
-        "servicios": {}
+        "servicios": {},
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.10",
@@ -227,7 +229,8 @@
             "titulo": "Synology DiskStation - NAS-OFICINA",
             "certificado": "CN=synology"
           }
-        }
+        },
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.20",
@@ -257,7 +260,8 @@
             "nombre": "IMPRESORA-OFICINA",
             "comunidad": "public"
           }
-        }
+        },
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.30",
@@ -280,7 +284,8 @@
           "554": {
             "server": "Hikvision-Webs"
           }
-        }
+        },
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.41",
@@ -295,7 +300,8 @@
         ],
         "es_este_equipo": false,
         "es_puerta_enlace": false,
-        "servicios": {}
+        "servicios": {},
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.42",
@@ -308,7 +314,8 @@
         ],
         "es_este_equipo": false,
         "es_puerta_enlace": false,
-        "servicios": {}
+        "servicios": {},
+        "segmento": "192.168.1.0/24"
       },
       {
         "ip": "192.168.1.60",
@@ -318,11 +325,27 @@
         "puertos": [],
         "es_este_equipo": false,
         "es_puerta_enlace": false,
-        "servicios": {}
+        "servicios": {},
+        "segmento": "192.168.1.0/24"
+      },
+      {
+        "ip": "192.168.10.5",
+        "nombre": "SW-CORE.gestoria.local",
+        "fabricante_mac": null,
+        "responde_ping": true,
+        "puertos": [
+          22,
+          443
+        ],
+        "es_este_equipo": false,
+        "es_puerta_enlace": false,
+        "servicios": {},
+        "segmento": "192.168.10.0/24"
       }
     ],
     "segmentos": [
-      "192.168.1.0/24"
+      "192.168.1.0/24",
+      "192.168.10.0/24"
     ],
     "snmp_publico_probado": true,
     "snmp_cliente_probado": false

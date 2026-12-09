@@ -330,6 +330,54 @@ def panel_sin_cifrar(eqs, inst):
                      detalles, evidencia)
 
 
+ADMINISTRACION = {22: "SSH", 23: "Telnet", 3389: "escritorio remoto", 5900: "VNC"}
+
+
+def segmentacion(_eqs, inst):
+    """RED-16: desde la red de la sonda, qué se alcanza de las otras redes (sedes, VLAN de servidores...)."""
+    redes = list(inst.buscar(tipo="descubrimiento_red"))
+    propias = {ev.datos.get("segmento") for ev in redes if ev.datos.get("segmento")}
+    segmentos = []
+    for ev in redes:
+        for seg in ev.datos.get("segmentos") or []:
+            if seg not in segmentos:
+                segmentos.append(seg)
+    otras = [seg for seg in segmentos if seg not in propias]
+    if not otras:
+        return None
+    disp = _dispositivos(inst)
+    por_segmento = {seg: [] for seg in segmentos}
+    for d in disp:
+        por_segmento.setdefault(d.get("segmento") or next(iter(propias), "?"), []).append(d)
+    detalles = [f"{seg}{' (red de la sonda)' if seg in propias else ''}: "
+                f"{_cuantos(len(por_segmento.get(seg, [])), 'dispositivo', 'dispositivos')}" for seg in segmentos]
+    detalles += [ev.datos["aviso"] for ev in redes if ev.datos.get("aviso")]
+    alcanzables = [d for seg in otras for d in por_segmento.get(seg, [])]
+    administrables = []
+    for d in alcanzables:
+        puertos = [ADMINISTRACION[p] for p in d.get("puertos") or [] if p in ADMINISTRACION]
+        if puertos:
+            administrables.append((d, puertos))
+    if administrables:
+        detalles.append("Se administran desde la red de la sonda: "
+                        + "; ".join(f"{_nombre_disp(d)} [{d.get('segmento')}]: {', '.join(p)}" for d, p in administrables[:20]))
+    evidencia = {"segmentos": len(segmentos), "otras_redes": len(otras), "alcanzables": len(alcanzables),
+                 "con_administracion": len(administrables)}
+    if not alcanzables:
+        return Resultado(Estado.CUMPLE, f"Desde la red de la sonda no responde ningún dispositivo de "
+                         f"{'la otra red probada' if len(otras) == 1 else f'las {len(otras)} otras redes probadas'}.",
+                         detalles, evidencia)
+    if not administrables:
+        return Resultado(Estado.CUMPLE, f"Desde la red de la sonda se ven {_cuantos(len(alcanzables), 'dispositivo', 'dispositivos')} "
+                         "de otras redes, pero ninguno se puede administrar (SSH, Telnet, escritorio remoto o VNC).",
+                         detalles, evidencia)
+    telnet = any("Telnet" in p for _d, p in administrables)
+    estado = Estado.NO_CUMPLE if telnet or len(administrables) > 2 else Estado.PARCIAL
+    return Resultado(estado, f"Desde la red de la sonda se puede administrar "
+                     f"{_cuantos(len(administrables), 'dispositivo', 'dispositivos')} de otras redes: la red no está separada.",
+                     detalles, evidencia)
+
+
 def snmp_publico(_eqs, inst):
     """RED-15: aparatos que responden a SNMP con la comunidad de fábrica «public»."""
     probado = any(ev.datos.get("snmp_publico_probado") for ev in inst.buscar(tipo="descubrimiento_red"))
@@ -1487,6 +1535,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-09": (equipos_sin_revisar, ("descubrimiento_red", "equipo_servicios", "cobertura_sonda")),
     "RED-10": (panel_sin_cifrar, ("descubrimiento_red",)),
     "RED-11": (vulnerabilidades_dispositivos, ("vulnerabilidades_red", "descubrimiento_red")),
+    "RED-16": (segmentacion, ("descubrimiento_red",)),
     "RED-01": (wifi_protegida, ("equipo_wifi",)),
     "RED-12": (wifi_abiertas_guardadas, ("equipo_wifi",)),
     "PRO-08": (uac, ("equipo_proteccion",)),

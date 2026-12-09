@@ -15,9 +15,11 @@ $r = @(ExpandirRango "10.0.2.0/24")
 if ($r.Count -ne 254 -or $r[0] -ne "10.0.2.1" -or $r[-1] -ne "10.0.2.254") { throw "/24: $($r.Count) $($r[0]) $($r[-1])" }
 $r = @(ExpandirRango "10.0.2.77/22")
 if ($r.Count -ne 1022 -or $r[0] -ne "10.0.0.1" -or $r[-1] -ne "10.0.3.254") { throw "/22: $($r.Count) $($r[0]) $($r[-1])" }
+$r = @(ExpandirRango "172.16.5.9/20")
+if ($r.Count -ne 4094 -or $r[0] -ne "172.16.0.1" -or $r[-1] -ne "172.16.15.254") { throw "/20: $($r.Count) $($r[0]) $($r[-1])" }
 $r = @(ExpandirRango " 192.168.5.250 - 192.168.6.2 ")
 if ($r.Count -ne 9 -or $r[0] -ne "192.168.5.250" -or $r[-1] -ne "192.168.6.2") { throw "rango: $($r -join ',')" }
-foreach ($malo in "10.0.0.0/16", "10.0.0.9-10.0.0.1", "10.0.0.1-10.0.9.1", "mi-red") {
+foreach ($malo in "10.0.0.0/16", "10.0.0.9-10.0.0.1", "10.0.0.1-10.0.20.1", "10.0.0.0/19", "mi-red") {
     $fallo = $false
     try { $null = ExpandirRango $malo } catch { $fallo = $true }
     if (-not $fallo) { throw "Debería rechazar $malo" }

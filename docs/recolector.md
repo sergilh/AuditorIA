@@ -26,7 +26,7 @@ El asistente pide permisos de administrador y pregunta paso a paso:
 
 1. Si hay **autorización firmada** del cliente (sin ella no sigue).
 2. Detecta si el equipo está en un **dominio** o en un **grupo de trabajo** y pide la cuenta de administrador que toca: la del dominio, o una local con el mismo usuario y contraseña en todos los PC. **Comprueba la contraseña antes de empezar** (contra el dominio o contra este equipo) y no la guarda.
-3. **Otras subredes o VLAN** de la oficina (`10.0.2.0/24`, `192.168.5.10-192.168.5.60`; de /22 a /30, como mucho 1024 direcciones cada una).
+3. **Otras subredes o VLAN** de la oficina (`10.0.2.0/24`, `192.168.5.10-192.168.5.60`; de /20 a /30, como mucho 4096 direcciones cada una; en total hasta 16384).
 4. Algún ordenador más por nombre o IP.
 5. Si hacer las **pruebas de salida a internet**.
 6. La **comunidad SNMP** de solo lectura del cliente, si la tiene (Enter = ninguna; no se guarda).
@@ -38,6 +38,7 @@ Después, sin más intervención:
     - **Filtrado DNS (RED-13):** pregunta al DNS de la oficina por dominios de prueba de malware y phishing que publican [Cloudflare](https://developers.cloudflare.com/cloudflare-one/traffic-controls/dns-policies/test-dns-filtering/) y [Cisco Umbrella](https://www.cisco.com/c/en/us/support/docs/security/umbrella/224911-understand-umbrella-test-destinations.html) (no alojan nada) y compara con un DNS público sin filtro (8.8.8.8). Si los equipos pueden usar ese DNS público, el filtro se puede saltar.
     - **Puertos de salida (RED-14):** intenta conectar con portquiz.net, que escucha en todos los puertos, por 21, 22, 23, 25, 445, 1433, 3389, 4444, 6667 y 8080. No envía datos.
     - **SNMP (RED-15 y RED-11):** a cada aparato encontrado le pide por SNMP v2c, solo lectura, tres datos: descripción (modelo y firmware), identificador del fabricante y nombre. Primero con la comunidad de fábrica «public» (salvo `-SinSnmpPublico`) y, si no contesta, con la del cliente (`-ComunidadSnmp`). Si un aparato responde a «public», RED-15 no cumple; el modelo y firmware leídos se cruzan con NVD y CISA KEV en RED-11. Nunca escribe nada por SNMP. Probar «public» es probar una clave de fábrica conocida: debe constar en la autorización (el plan de auditoría ya lo incluye).
+    - **Redes medianas y segmentación (RED-16):** si la red del equipo es de /20 a /23 se revisa entera; si es más grande, solo su /24 y el informe lo avisa. Cada dispositivo queda anotado con su subred o VLAN, y el informe cuenta cuántos hay en cada una. Si se indican otras redes (servidores, otra sede, invitados), RED-16 comprueba si desde la red de la sonda se pueden administrar sus equipos por SSH, Telnet, escritorio remoto o VNC: si se puede, las redes no están separadas. Solo se mira si el puerto está abierto; nunca se intenta entrar.
 2. Reúne los ordenadores: los del Directorio Activo, los vistos en la red con puertos de Windows (135 o 3389) y los indicados.
 3. **Comprobación previa** de cada uno: responde, puertos 135/445, WMI y recurso `Admin$`.
 4. En los accesibles copia el recolector a una carpeta de nombre aleatorio en `C:\Windows\Temp`, comprueba su SHA-256, lo ejecuta por WMI, se trae el resultado y **borra lo copiado**. Lee **hasta 8 equipos a la vez** (`-Simultaneos`), con 5 minutos como mucho cada uno (`-EsperaSegundos`).

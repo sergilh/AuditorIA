@@ -160,7 +160,7 @@ if ($Asistente) {
     $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
         Where-Object { $_.IPAddress -notmatch "^(127\.|169\.254\.)" -and $_.PrefixOrigin -ne "WellKnown" } | Select-Object -First 1
     if ($ip) { Write-Host ("Red de este equipo: {0}/{1}" -f $ip.IPAddress, $ip.PrefixLength) }
-    $extra = Read-Host "¿Otras subredes o VLAN de la oficina? (Enter = ninguna; ej.: 10.0.2.0/24, 192.168.5.10-192.168.5.60)"
+    $extra = Read-Host "¿Otras subredes, VLAN o sedes (servidores, otra oficina, invitados)? Sirve para ver si están separadas (Enter = ninguna; ej.: 10.0.2.0/24, 192.168.5.10-192.168.5.60)"
     if ($extra) { $listaRangos += @($extra -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     $mas = Read-Host "¿Algún ordenador más por nombre o IP? (Enter = ninguno; separados por comas)"
     if ($mas) { $listaEquipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
