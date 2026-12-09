@@ -76,9 +76,20 @@ def correo() -> None:
 
 
 def sslyze(hosts: list[str]) -> dict:
+    """Un host por llamada, con tiempo límite: si uno se cuelga no se pierden los demás."""
+    resultado = {}
+    for host in hosts:
+        try:
+            resultado.update(_sslyze_uno(host))
+        except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+            print(f"sslyze no terminó con {host}: {type(exc).__name__}")
+    return resultado
+
+
+def _sslyze_uno(host: str) -> dict:
     salida = Path(tempfile.mkdtemp()) / "sslyze.json"
-    subprocess.run(["sslyze", f"--json_out={salida}", "--certinfo", "--tlsv1", "--tlsv1_1", *hosts],
-                   capture_output=True, text=True, timeout=600)
+    subprocess.run(["sslyze", f"--json_out={salida}", "--certinfo", "--tlsv1", "--tlsv1_1", host],
+                   capture_output=True, text=True, timeout=180)
     datos = json.loads(salida.read_text(encoding="utf-8"))
     resultado = {}
     for s in datos.get("server_scan_results", []):

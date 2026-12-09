@@ -14,6 +14,9 @@ on:
     - cron: "17 6 * * 1"  # cada lunes, para notar si algo cambia fuera (Windows, registros DNS, webs de prueba)
   workflow_dispatch:
 
+env:
+  PYTHONIOENCODING: utf-8
+
 jobs:
   windows:
     runs-on: windows-latest
