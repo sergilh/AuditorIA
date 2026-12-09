@@ -249,7 +249,8 @@ def _por_numero(malos: list[str], total: int, que: str, bien: str, uno_parcial: 
     detalles = [f"{que}: {', '.join(malos[:20])}"] if malos else []
     if not malos:
         return Resultado(Estado.CUMPLE, bien, detalles, evidencia)
-    estado = Estado.PARCIAL if len(malos) == 1 and uno_parcial else Estado.NO_CUMPLE
+    # Uno solo es «parcial» si hay más equipos bien; si el único revisado falla, no cumple.
+    estado = Estado.PARCIAL if len(malos) == 1 and uno_parcial and total > 1 else Estado.NO_CUMPLE
     return Resultado(estado, f"{que}: {len(malos)} de {total}.", detalles, evidencia)
 
 

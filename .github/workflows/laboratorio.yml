@@ -1,0 +1,86 @@
+name: Laboratorio de fallos y referencias
+
+# Equipos desechables de GitHub estropeados a propósito: AuditorIA tiene que detectar cada fallo y coincidir con
+# lo que dicen el propio sistema y las herramientas de referencia. Nada de esto toca equipos de clientes.
+on:
+  pull_request:
+    paths:
+      - "laboratorio/**"
+      - "recolector/**"
+      - "src/auditoria/recolector/**"
+      - "src/auditoria/escaneo/**"
+      - ".github/workflows/laboratorio.yml"
+  schedule:
+    - cron: "17 6 * * 1"  # cada lunes, para notar si algo cambia fuera (Windows, registros DNS, webs de prueba)
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Recolector antes de estropear
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Salida antes
+      - name: Estropear el equipo a propósito
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File laboratorio/estropear_windows.ps1
+      - name: Recolector después de estropear
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Salida despues
+      - name: Lo que dice Windows por su cuenta
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File laboratorio/oraculo_windows.ps1 -Salida oraculo.json
+      - name: Comprobar detecciones
+        run: python laboratorio/comprobar.py windows antes despues oraculo.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laboratorio-windows
+          path: |
+            antes/
+            despues/
+            oraculo.json
+            laboratorio-*.md
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Estropear el equipo a propósito
+        run: bash laboratorio/estropear_linux.sh
+      - name: Recolector
+        run: sudo bash recolector/linux/recolector.sh -s despues
+      - name: Comprobar detecciones
+        run: sudo chown -R "$USER" despues && python laboratorio/comprobar.py linux despues
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laboratorio-linux
+          path: |
+            despues/
+            laboratorio-*.md
+
+  referencias:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e . checkdmarc sslyze
+      - name: Comparar con checkdmarc y sslyze
+        run: python laboratorio/referencias.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laboratorio-referencias
+          path: laboratorio-*.md

@@ -126,3 +126,12 @@ def test_office_2021_sin_soporte():
 
     assert _problema_software({"nombre": "Microsoft Office LTSC Professional Plus 2021", "version": "16.0"})
     assert _problema_software({"nombre": "Microsoft Office Hogar y Empresas 2024", "version": "16.0"}) is None
+
+
+def test_un_solo_equipo_mal_no_cumple():
+    from auditoria.recolector.reglas import _por_numero
+
+    r = _por_numero(["PC1"], 1, "Equipos con SMBv1 activo", "Ninguno")
+    assert r.estado == Estado.NO_CUMPLE
+    r = _por_numero(["PC1"], 5, "Equipos con SMBv1 activo", "Ninguno")
+    assert r.estado == Estado.PARCIAL
