@@ -89,7 +89,8 @@ def sslyze(hosts: list[str]) -> dict:
         mozilla = [v for v in dep.get("path_validation_results") or []
                    if "mozilla" in str((v.get("trust_store") or {}).get("name", "")).lower()]
         confiable = bool(mozilla and mozilla[0].get("was_validation_successful"))
-        nombre = dep.get("leaf_certificate_subject_matches_hostname")
+        # sslyze 7 ya no da este campo aparte: la validación de la cadena incluye el nombre.
+        nombre = dep.get("leaf_certificate_subject_matches_hostname", True)
         caducado = False
         try:
             from datetime import datetime, timezone
