@@ -24,7 +24,7 @@ def test_se_va_rellenando(tmp_path):
     despues = _controles(tmp_path)
     assert despues["MFA-05"]["estado"] != "sin_evaluar"
     assert despues["RED-15"]["estado"] == antes["RED-15"]["estado"]  # lo del recolector sigue ahí
-    assert sorted(p.name for p in tmp_path.glob("*.html")) == [f"{D}.html"]
+    assert sorted(p.name for p in tmp_path.glob("*.html")) == [f"{D}.html", f"{D}.resumen.html"]
 
     # y se puede rehacer cuando se quiera solo con el dominio
     html.unlink()

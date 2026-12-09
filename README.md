@@ -25,6 +25,16 @@ Pendiente: publicar la web con usuarios y HTTPS sobre Supabase, entrevista con I
 
 Requiere Python 3.11 o superior.
 
+### Demostración en una orden
+
+```bash
+python -m auditoria.cli demo
+```
+
+Monta una gestoría ficticia completa en `informes/` (alta con autorización, escaneo del dominio, Microsoft 365 y Defender, Azure, web oscura, sonda de equipos y red, y agentes por área sin IA), rehace el informe y abre el panel en el navegador. No se conecta a nada real y se puede repetir: siempre empieza de cero. `--empleados 80` la evalúa como empresa mediana; `--sin-web` solo prepara los datos.
+
+Cada informe sale en dos versiones: el completo (`DOMINIO.html`) y el **resumen para dirección** (`DOMINIO.resumen.html`, dos páginas con gráficos y sin tecnicismos). Los dos están en el panel con su botón.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"

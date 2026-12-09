@@ -150,12 +150,22 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, r
     cifrado.escribir_texto(salida, texto)
     pagina = salida.with_suffix(".html")
     cifrado.escribir_texto(pagina, markdown_a_html(texto, f"Diagnóstico de ciberseguridad: {nombre}"))
+    from auditoria.resumen import generar_resumen
+
+    resumen = generar_resumen(DatosInforme(nombre, dominio, catalogo, hallazgos, riesgos, acciones, perfil=perfil,
+                                           firma=firma, agentes=agentes))
+    ruta_resumen = salida.with_name(salida.stem + ".resumen.md")
+    cifrado.escribir_texto(ruta_resumen, resumen)
+    cifrado.escribir_texto(ruta_resumen.with_suffix(".html"),
+                           markdown_a_html(resumen, f"Resumen para dirección: {nombre}", documento_corto=True,
+                                           cabecera_compacta=True))
     cifrado.escribir_texto(salida.with_suffix(".hallazgos.json"),
                            json.dumps(instantanea(hallazgos), ensure_ascii=False, indent=2))
     abrir = ("cifrado: ábrelo en el panel o sácalo con `auditoria descifrar`" if cifrado.activo()
              else "ábrelo con doble clic")
     print(f"Informe guardado en {pagina} ({abrir}) y en {salida}"
           f"{' · FIRMADO' if firma else ' · borrador'}")
+    print(f"Resumen para dirección (2 páginas) en {ruta_resumen.with_suffix('.html')}")
     for r in riesgos[:3]:
         print(f"  Riesgo {r.nivel_texto:<8} {r.nivel:>2}/25  {r.escenario.nombre}")
     print(f"  Acciones: {sum(a.plazo_dias == 30 for a in acciones)} a 30 días, "
@@ -736,6 +746,97 @@ def _avisar_cifrado() -> None:
               "larga (ver docs/seguridad.md).", file=sys.stderr)
 
 
+def _cmd_demo(args) -> int:
+    """Monta de una vez la empresa de demostración completa y abre el panel con el informe hecho."""
+    import argparse
+    import shutil
+    import webbrowser
+    from datetime import date
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.escaneo.correo_dns import normalizar_dominio
+    from auditoria.perfil import Autorizacion, Perfil
+
+    dominio = normalizar_dominio(args.dominio)
+    base = Path(args.carpeta)
+    catalogo = cargar_catalogo()
+    for viejo in base.glob(f"{dominio}.*"):  # la demo siempre empieza de cero
+        viejo.unlink()
+    shutil.rmtree(base / "recolector" / dominio, ignore_errors=True)
+    base.mkdir(parents=True, exist_ok=True)
+    print(f"DEMOSTRACIÓN: {args.empresa} ({dominio}). Todos los datos son ficticios; no se conecta a nada real.\n")
+
+    print("1/7 Alta del cliente y autorización firmada")
+    sesion = Sesion.abrir(base / f"{dominio}.sesion.json", args.empresa)
+    sesion.empresa = args.empresa
+    sesion.perfil = Perfil(sector="Asesoría y gestoría", empleados=args.empleados,
+                           herramientas="Microsoft 365, Azure, programa de contabilidad en servidor propio",
+                           factores={"datos_sensibles": True, "pagos_frecuentes": True, "teletrabajo": True},
+                           autorizacion=Autorizacion(firmada=True, firmante="Dirección (demostración)",
+                                                     cargo="Gerente", fecha=date.today().isoformat(),
+                                                     alcance=f"{dominio}, nube, equipos y red interna")).model_dump()
+    sesion.guardar()
+
+    print("2/7 Escaneo externo del dominio (correo, DNS, web y exposición)")
+    from auditoria.escaneo.demo import contexto_demo
+
+    _guardar_hallazgos(base / f"{dominio}.escaneo.json", escanear_dominio(dominio, contexto_demo(dominio), catalogo))
+
+    print("3/7 Microsoft 365 y Defender")
+    m365 = argparse.Namespace(m365_demo="premium")
+    _guardar_hallazgos(base / f"{dominio}.m365.json",
+                       _silencio(lambda: _ejecutar_m365(m365, catalogo, base / f"{dominio}.m365.crudo.json")))
+
+    print("4/7 Azure")
+    from auditoria.conectores.azure import evaluar_azure
+    from auditoria.conectores.demo import ClienteAzureDemo
+
+    _guardar_hallazgos(base / f"{dominio}.azure.json", evaluar_azure(ClienteAzureDemo(), catalogo)[0])
+
+    print("5/7 Cuentas en filtraciones (web oscura)")
+    from auditoria.escaneo.filtraciones import ClienteHibpDemo, hallazgo
+
+    _guardar_hallazgos(base / f"{dominio}.filtraciones.json",
+                       [hallazgo(ClienteHibpDemo(), dominio, catalogo, demostracion=True)])
+
+    print("6/7 Sonda: equipos, servidores, red y vulnerabilidades")
+    rc = argparse.Namespace(dominio=dominio, ficheros=[], carpeta=str(base), empresa=args.empresa, demo=True,
+                            sin_vulnerabilidades=False)
+    if _silencio(lambda: _cmd_recolector(rc)) != 0:
+        print("No se pudo cargar la sonda de demostración.", file=sys.stderr)
+        return 1
+
+    print("7/7 Agentes por área (sin IA en la demo) e informe")
+    au = argparse.Namespace(dominio=dominio, carpeta=str(base), empresa=args.empresa, agentes=None, sin_ia=True,
+                            presupuesto=None, config=None, rehacer=True, sin_cierre=True)
+    _silencio(lambda: _cmd_auditar(au))
+    _actualizar_informe(base, dominio, args.empresa)
+    if args.sin_web:
+        return 0
+    try:
+        from auditoria.web.app import arrancar
+    except ImportError:
+        print('Para abrir el panel falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
+        return 0
+    url = f"http://127.0.0.1:{args.puerto}/clientes/{dominio}"
+    print(f"\nAbriendo el panel en {url}")
+    import threading
+
+    threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    arrancar(str(base), args.puerto, False)
+    return 0
+
+
+def _silencio(funcion):
+    """Ejecuta un paso de la demo sin su salida detallada (los avisos de error sí se ven)."""
+    import contextlib
+    import io
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        return funcion()
+
+
 def _cmd_web(args) -> int:
     try:
         from auditoria.web.app import arrancar
@@ -1214,7 +1315,7 @@ def _cmd_auditar(args) -> int:
             return 2
         inst.guardar(ruta)
     previos = []
-    for sufijo in ("escaneo", "m365", "google", "recolector"):
+    for sufijo in ("escaneo", "filtraciones", "m365", "azure", "google", "recolector"):
         fichero = base / f"{args.dominio}.{sufijo}.json"
         if fichero.exists():
             previos += [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
@@ -1479,6 +1580,14 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("fichero")
     de.add_argument("--salida", help="Dónde guardar la copia (por defecto, NOMBRE-legible junto al original)")
     de.set_defaults(func=_cmd_descifrar)
+    dm = sub.add_parser("demo", help="Empresa de demostración completa (todo ficticio) y panel abierto con el informe")
+    dm.add_argument("--dominio", default="gestoria-demo.es")
+    dm.add_argument("--empresa", default="Gestoría Demo, S.L.")
+    dm.add_argument("--empleados", type=int, default=14, help="Desde 50 se evalúa como empresa mediana")
+    dm.add_argument("--carpeta", default="informes")
+    dm.add_argument("--puerto", type=int, default=8765)
+    dm.add_argument("--sin-web", action="store_true", help="Solo prepara los datos y el informe, sin abrir el panel")
+    dm.set_defaults(func=_cmd_demo)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
