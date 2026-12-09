@@ -1,4 +1,4 @@
-"""Lee los ficheros del recolector (Windows y macOS) y los convierte en evidencias de la instantánea.
+"""Lee los ficheros del recolector (Windows, macOS y Linux) y los convierte en evidencias de la instantánea.
 
 Cada fichero describe un equipo. Se normaliza a `Equipo`, con los mismos campos para los dos sistemas,
 y se guardan como evidencias tanto los datos normalizados como los originales que los justifican.
@@ -41,7 +41,7 @@ class Equipo:
     """Lo que interesa de un equipo, igual para Windows y macOS. None = no se pudo saber."""
 
     nombre: str
-    so: str  # windows | macos
+    so: str  # windows | macos | linux
     tipo: str  # portatil | sobremesa | servidor | virtual
     sistema: str
     version: str | None
@@ -99,7 +99,7 @@ def leer(ruta: Path) -> dict:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un fichero del recolector de AuditorIA.")
     if datos.get("version") != 1:
         raise ErrorRecolector(f"{Path(ruta).name}: versión del recolector no soportada ({datos.get('version')}).")
-    if datos.get("sistema_operativo") not in ("windows", "macos"):
+    if datos.get("sistema_operativo") not in ("windows", "macos", "linux"):
         raise ErrorRecolector(f"{Path(ruta).name}: sistema operativo desconocido.")
     return datos
 
@@ -293,8 +293,80 @@ def _macos(d: dict, inst: Instantanea) -> Equipo:
     return e
 
 
+# --- Linux --------------------------------------------------------------------------------------------
+
+# Soporte de las distribuciones a diciembre de 2026. Revisar: Ubuntu 22.04 acaba en abril de 2027
+# (luego solo con Ubuntu Pro) y CentOS Stream 9 en mayo de 2027.
+def linux_soportado(ident: str | None, parecida: str | None, version: str | None) -> bool | None:
+    ident = (ident or "").lower()
+    familia = f"{ident} {(parecida or '').lower()}"
+    partes = [_int(x) for x in str(version or "").split(".")]
+    mayor = partes[0] if partes else None
+    menor = partes[1] if len(partes) > 1 else None
+    if mayor is None:
+        return None
+    if ident == "ubuntu":
+        if menor == 4 and mayor % 2 == 0:
+            return mayor >= 22  # LTS: 5 años de soporte normal
+        return (mayor, menor or 0) >= (26, 10)  # las intermedias, 9 meses
+    if ident == "linuxmint":
+        return mayor >= 21
+    if ident in ("debian", "raspbian"):
+        return mayor >= 12  # Debian 11 dejó de tener soporte (LTS) el 31-8-2026
+    if ident in ("rhel", "rocky", "almalinux", "ol"):
+        return mayor >= 8
+    if ident == "centos":
+        return mayor >= 9  # CentOS Linux 7 y Stream 8 ya no tienen soporte
+    if ident == "fedora":
+        return mayor >= 44
+    if "rhel" in familia and ident not in ("amzn",):
+        return mayor >= 8
+    return None
+
+
+def _linux(d: dict, inst: Instantanea) -> Equipo:
+    eq, so = d.get("equipo") or {}, d.get("sistema") or {}
+    e = Equipo(nombre=eq.get("nombre") or "?", so="linux", tipo=eq.get("tipo") or "servidor",
+               sistema=so.get("nombre") or "Linux", version=so.get("version"),
+               soportado=linux_soportado(so.get("id"), so.get("id_parecida"), so.get("version")),
+               recogido=d.get("recogido") or "", avisos={k: str(v) for k, v in (d.get("errores") or {}).items()})
+    e.antivirus = [str(x) for x in _lista((d.get("antivirus") or {}).get("productos"))]
+    e.antivirus_ok = True if e.antivirus else False
+    e.cortafuegos_ok = (d.get("cortafuegos") or {}).get("activado")
+    e.cifrado_ok = (d.get("protecciones") or {}).get("disco_cifrado")
+    e.administradores = [inst.seudonimo(a) for a in _lista(d.get("administradores"))]
+
+    p = d.get("parches") or {}
+    ultima, recogido = _int(p.get("ultima_instalacion_epoch")), _fecha(d.get("recogido"))
+    if ultima and recogido:
+        e.dias_ultimo_parche = max(0, (recogido - datetime.fromtimestamp(ultima, timezone.utc)).days)
+    seguridad = _int(p.get("pendientes_seguridad"))
+    if p.get("automaticas"):
+        e.actualizaciones_auto = True
+    elif seguridad:
+        e.actualizaciones_auto = False
+    if seguridad:
+        e.avisos["parches"] = f"{seguridad} actualizaciones de seguridad pendientes"
+
+    s = d.get("servicios") or {}
+    ssh = s.get("ssh_config") or {}
+    if s.get("ssh") and ssh.get("permitrootlogin") == "yes":
+        e.servicios_riesgo.append("SSH permite entrar como root con contraseña")
+    if s.get("samba"):
+        e.servicios_riesgo.append("Compartir archivos (Samba) activo")
+    if s.get("nfs"):
+        e.servicios_riesgo.append("Compartir archivos (NFS) activo")
+
+    c = d.get("copias") or {}
+    e.copias = [str(x) for x in _lista(c.get("software"))]
+    if _int(c.get("tareas_programadas")):
+        e.copias.append(f"{c['tareas_programadas']} tareas programadas de copia (cron o systemd)")
+    return e
+
+
 def normalizar(datos: dict, inst: Instantanea) -> Equipo:
-    return _windows(datos, inst) if datos["sistema_operativo"] == "windows" else _macos(datos, inst)
+    so = datos["sistema_operativo"]
+    return _windows(datos, inst) if so == "windows" else _linux(datos, inst) if so == "linux" else _macos(datos, inst)
 
 
 # --- Evidencias ---------------------------------------------------------------------------------------
@@ -310,8 +382,11 @@ def _sin_nombres(datos: dict, inst: Instantanea) -> dict:
     for m in _lista(d.get("administradores")):
         if isinstance(m, dict) and m.get("nombre"):
             m["nombre"] = inst.seudonimo(m["nombre"])
-    if d.get("sistema_operativo") == "macos":
+    if d.get("sistema_operativo") in ("macos", "linux"):
         d["administradores"] = [inst.seudonimo(a) for a in _lista(d.get("administradores"))]
+    cuentas = d.get("cuentas") if isinstance(d.get("cuentas"), dict) else {}
+    if cuentas.get("con_acceso") is not None:
+        cuentas["con_acceso"] = [inst.seudonimo(a) for a in _lista(cuentas["con_acceso"])]
     ua = d.get("usuario_actual") or {}
     if ua.get("nombre"):
         ua["nombre"] = inst.seudonimo(ua["nombre"])
@@ -429,7 +504,7 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
 
     ev("sistema", "parches", "equipo_sistema", {
         "equipo": d.get("equipo"), "sistema": d.get("sistema"), "parches": d.get("parches"),
-        "soportado": equipo.soportado, "dias_ultimo_parche": equipo.dias_ultimo_parche,
+        "so": equipo.so, "soportado": equipo.soportado, "dias_ultimo_parche": equipo.dias_ultimo_parche,
         "actualizaciones_auto": equipo.actualizaciones_auto})
     ev("software", "parches", "software_instalado", {"software": _lista(d.get("software"))})
     if d.get("software") is not None or d.get("extensiones") is not None:
@@ -447,7 +522,7 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
                                               "bloqueo_segundos", "bloqueo_conocido", "administradores", "macros",
                                               "usb_controlado", "autoarranque_desactivado")},
         "original": {k: d.get(k) for k in ("antivirus", "cortafuegos", "cifrado", "protecciones", "administradores",
-                                            "usuario_actual", "uac", "bloqueo", "macros", "usb") if k in d},
+                                            "usuario_actual", "uac", "bloqueo", "macros", "usb", "cuentas") if k in d},
         "avisos": equipo.avisos})
     ev("servicios", "red", "equipo_servicios", {"servicios": d.get("servicios"),
                                                 "riesgos": equipo.servicios_riesgo})
@@ -646,7 +721,8 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "navegadores": extra["navegadores"].datos["directivas"] if extra["navegadores"] else None,
             "inicios_fallidos": extra["inicios_fallidos"].datos if extra["inicios_fallidos"] else None,
             "internet": extra["internet"].datos if extra["internet"] else None,
-            "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
-                  else "windows",
+            "so": (sistema.datos.get("so") if sistema and sistema.datos.get("so") else
+                   "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
+                   else "windows"),
         })
     return salida

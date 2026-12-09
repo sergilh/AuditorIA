@@ -13,9 +13,11 @@
     3. Comprobación previa de cada uno: responde, puertos de administración (135 y 445), recurso Admin$ y WMI.
     4. En los accesibles copia el recolector a la carpeta temporal de Windows, lo ejecuta por WMI, recoge el
        resultado y borra lo copiado. El recolector solo lee.
-    5. Deja todo en un .zip para subirlo al panel, con la lista de equipos que no se han podido leer
+    5. Servidores Linux y Mac indicados (-Ssh): les pasa por SSH el recolector de Linux o de macOS (solo lee;
+       no se copia nada al servidor) con la cuenta que dé el cliente; ssh pide la contraseña de cada uno.
+    6. Deja todo en un .zip para subirlo al panel, con la lista de equipos que no se han podido leer
        (en esos hay que pasar el recolector a mano en la misma sesión).
-    6. Si junto a la sonda está clave-publica.xml (la crea `auditoria claves` en el equipo del consultor),
+    7. Si junto a la sonda está clave-publica.xml (la crea `auditoria claves` en el equipo del consultor),
        cifra el .zip con ella (.zip.cifrado) y borra todo lo que no va cifrado. Solo el consultor lo abre.
 
     Solo con la autorización firmada del cliente, que incluya la revisión interna de equipos y red.
@@ -29,6 +31,7 @@
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -Rangos 10.0.2.0/24 -Simultaneos 4
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -Equipos PC-01,PC-02 -Salida C:\auditoria
     powershell -ExecutionPolicy Bypass -File sonda.ps1 -ComunidadSnmp comunidad-del-cliente
+    powershell -ExecutionPolicy Bypass -File sonda.ps1 -Ssh 10.0.2.15,erp-linux -UsuarioSsh auditoria
 #>
 [CmdletBinding()]
 param(
@@ -46,6 +49,8 @@ param(
     [string]$ComunidadSnmp,   # comunidad SNMP de solo lectura que dé el cliente, para leer modelo y firmware (no se guarda)
     [switch]$SinSnmpPublico,  # no comprobar si los aparatos responden a la comunidad de fábrica "public"
     [int]$Simultaneos = 8,    # equipos que se leen a la vez
+    [string[]]$Ssh = @(),     # servidores Linux o Mac que se leen por SSH (nombre o IP)
+    [string]$UsuarioSsh,      # cuenta para SSH (mejor una con sudo sin contraseña para leer cortafuegos y SSH)
     [switch]$Asistente        # preguntas paso a paso (lo usa IniciarSonda.bat)
 )
 
@@ -54,6 +59,8 @@ $VERSION_FORMATO = 1
 $comunidadCliente = $ComunidadSnmp
 # Con "powershell -File", una lista separada por comas llega como un solo texto: se separa aquí.
 $listaEquipos = @($Equipos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$listaSsh = @($Ssh | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$usuarioRemoto = $UsuarioSsh
 $listaRangos = @($Rangos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
@@ -165,6 +172,12 @@ if ($Asistente) {
     $mas = Read-Host "¿Algún ordenador más por nombre o IP? (Enter = ninguno; separados por comas)"
     if ($mas) { $listaEquipos += @($mas -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
     if (-not (Preguntar "¿Hacer las pruebas de salida a internet (filtrado DNS y puertos de salida)?")) { $SinInternet = $true }
+    Write-Host "Servidores Linux o Mac: se leen por SSH con una cuenta del cliente (ssh pedirá su contraseña en cada uno)."
+    $servidores = Read-Host "¿Servidores Linux o Mac a revisar por SSH? (Enter = ninguno; nombres o IP separados por comas)"
+    if ($servidores) {
+        $listaSsh += @($servidores -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if (-not $usuarioRemoto) { $usuarioRemoto = Read-Host "Usuario para SSH (mejor uno con sudo)" }
+    }
     Write-Host "Impresoras, routers y NAS: se comprueba si responden a SNMP con la comunidad de fábrica «public» (solo lectura)."
     $leida = Read-Host "¿Comunidad SNMP de solo lectura del cliente para leer modelo y firmware? (Enter = ninguna; no se guarda)"
     if ($leida) { $comunidadCliente = $leida.Trim() }
@@ -172,6 +185,7 @@ if ($Asistente) {
     Write-Host "Resumen:"
     Write-Host ("  Cuenta: {0}" -f $(if ($Credencial) { $Credencial.UserName } else { "ninguna (solo este equipo y la red)" }))
     Write-Host ("  Redes: la de este equipo{0}" -f $(if ($listaRangos.Count) { " + " + ($listaRangos -join ", ") } else { "" }))
+    Write-Host ("  Servidores por SSH: {0}" -f $(if ($listaSsh.Count) { ($listaSsh -join ", ") + " con $usuarioRemoto" } else { "ninguno" }))
     Write-Host ("  Pruebas de salida a internet: {0}" -f $(if ($SinInternet) { "no" } else { "sí" }))
     Write-Host ("  SNMP: {0}{1}" -f $(if ($SinSnmpPublico) { "sin comprobar «public»" } else { "comprobar «public»" }), $(if ($comunidadCliente) { " + comunidad del cliente" } else { "" }))
     Write-Host ("  Resultado: {0}" -f $(if ((-not $SinCifrar) -and (Test-Path -LiteralPath $rutaClave)) { "cifrado con la clave del consultor" } else { "SIN cifrar (falta clave-publica.xml)" }))
@@ -354,6 +368,73 @@ while ($cola.Count -or $enCurso.Count) {
     }
 }
 
+# --- Servidores Linux y Mac por SSH ---------------------------------------------------------------------
+# Como la lectura de Mac y Linux de Network Detective: el recolector viaja por la propia conexión SSH (bash -s) y
+# su resultado vuelve por ella; en el servidor no se copia ni se instala nada. Usa el cliente ssh de Windows.
+function BuscarScript([string]$sistema) {
+    foreach ($ruta in (Join-Path $aqui "recolector-$sistema.sh"), (Join-Path (Split-Path -Parent $aqui) "$sistema\recolector.sh")) {
+        if (Test-Path -LiteralPath $ruta) { return [IO.File]::ReadAllText($ruta) }
+    }
+    return $null
+}
+
+function ScriptSsh([string]$linux, [string]$mac) {
+    # Un solo envío: el propio servidor elige el recolector según su sistema. Saltos de línea de Unix siempre.
+    # "read -d ''" y no "$(cat <<...)": el bash 3.2 de macOS se confunde con los "case" dentro de $( ).
+    $l = ($linux -replace "`r`n", "`n").TrimEnd("`n")
+    $m = ($mac -replace "`r`n", "`n").TrimEnd("`n")
+    return "if [ `"`$(uname -s)`" = Darwin ]; then`n" +
+           "IFS= read -r -d '' AUDITORIA_SCRIPT <<'AUDITORIA_FIN_MAC'`n$m`nAUDITORIA_FIN_MAC`n" +
+           "else`n" +
+           "IFS= read -r -d '' AUDITORIA_SCRIPT <<'AUDITORIA_FIN_LINUX'`n$l`nAUDITORIA_FIN_LINUX`n" +
+           "fi`n" +
+           "bash -c `"`$AUDITORIA_SCRIPT`" recolector -s - < /dev/null`n"
+}
+
+if ($listaSsh.Count) {
+    $scriptLinux = BuscarScript "linux"
+    $scriptMac = BuscarScript "macos"
+    $clienteSsh = Get-Command ssh.exe -ErrorAction SilentlyContinue
+    if (-not $usuarioRemoto) { $usuarioRemoto = Read-Host "Usuario para SSH" }
+    Write-Host ("Servidores por SSH: {0} (ssh pedirá la contraseña de cada uno)" -f $listaSsh.Count)
+    $codificacionAntes = [Console]::OutputEncoding
+    $salidaAntes = $OutputEncoding
+    foreach ($destinoSsh in $listaSsh) {
+        $clave = ($destinoSsh -split "\.")[0].ToUpper()
+        if ($destinoSsh -match "^\d+(\.\d+){3}$") { $clave = $destinoSsh }
+        $o = [ordered]@{ equipo = $clave; destino = $destinoSsh; ip = $null; origen = @("ssh"); estado = $null; motivo = $null; fichero = $null }
+        $objetivos["ssh:$clave"] = $o
+        try {
+            if (-not $clienteSsh) { $o.estado = "error"; $o.motivo = "Este Windows no tiene el cliente ssh (característica opcional OpenSSH Client)."; continue }
+            if (-not $scriptLinux -or -not $scriptMac) { $o.estado = "error"; $o.motivo = "Faltan los recolectores de Linux y macOS junto a la sonda."; continue }
+            if (-not (Puerto $destinoSsh 22 1500)) { $o.estado = "sin_respuesta"; $o.motivo = "No responde en el puerto 22 (SSH)."; continue }
+            Write-Host ("    {0}: conectando como {1}..." -f $destinoSsh, $usuarioRemoto)
+            $OutputEncoding = New-Object Text.UTF8Encoding($false)
+            [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+            # Sin redirigir los errores de ssh: en PowerShell 5.1 con "Stop" cualquier aviso de ssh pararía la sonda.
+            $preferenciaAntes = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            $lineas = ScriptSsh $scriptLinux $scriptMac | & $clienteSsh.Source -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new `
+                -o NumberOfPasswordPrompts=2 -l $usuarioRemoto $destinoSsh "bash -s"
+            $codigo = $LASTEXITCODE
+            $ErrorActionPreference = $preferenciaAntes
+            $texto = (@($lineas) -join "`n").Trim()
+            if ($codigo -eq 255 -or -not $texto) { $o.estado = "sin_permiso"; $o.motivo = "SSH rechazó la conexión o la contraseña (código $codigo)."; continue }
+            $datosSsh = $texto | ConvertFrom-Json
+            if ($datosSsh.formato -ne "auditoria-recolector") { throw "respuesta inesperada" }
+            $nombre = "auditoria-{0}-{1}.json" -f ($clave -replace "[^A-Za-z0-9_.-]", "-"), $marca
+            [IO.File]::WriteAllText((Join-Path $carpetaEquipos $nombre), $texto, (New-Object Text.UTF8Encoding($false)))
+            $o.estado = "leido"; $o.fichero = $nombre
+        } catch {
+            if (-not $o.estado) { $o.estado = "error"; $o.motivo = "El recolector no devolvió un resultado válido: $($_.Exception.Message)" }
+        } finally {
+            [Console]::OutputEncoding = $codificacionAntes
+            $OutputEncoding = $salidaAntes
+            Write-Host ("    {0}: {1}" -f $destinoSsh, $(if ($o.estado -eq "leido") { "leído por SSH" } else { "NO leído ($($o.motivo))" }))
+        }
+    }
+}
+
 # --- Resultado ----------------------------------------------------------------------------------------
 $credencialTipo = if ($Credencial) { if ($Credencial.UserName -match "\\" -and ($Credencial.UserName -split "\\")[0] -ine $env:COMPUTERNAME) { "dominio" } else { "local" } } elseif ($SinCredencial) { "sesion_actual" } else { "ninguna" }
 $manifiesto = [ordered]@{
@@ -367,6 +448,7 @@ $manifiesto = [ordered]@{
     rangos       = @($listaRangos)
     internet     = -not $SinInternet
     snmp_publico = (-not $SinRed) -and (-not $SinSnmpPublico)
+    ssh          = @($listaSsh)
     en_dominio   = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain
     objetivos    = @($objetivos.Values)
 }

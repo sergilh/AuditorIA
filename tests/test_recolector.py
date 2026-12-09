@@ -81,7 +81,7 @@ def test_evidencias_sin_nombres_de_usuario(demo):
     assert demo.revelar(demo.seudonimo("laura.antigua")) == "laura.antigua"
     assert demo.obtener("recolector/servidor/directorio").agente == "identidad"
     assert demo.obtener("recolector/servidor/red").agente == "red"
-    assert len(equipos_de(demo)) == 5
+    assert len(equipos_de(demo)) == 6
 
 
 def test_reglas_demo(demo, catalogo):
@@ -193,7 +193,7 @@ def test_zip_de_la_sonda_y_cobertura(tmp_path, catalogo):
     assert all(r.parent == tmp_path / "x" for r in rutas)  # sin rutas que salgan de la carpeta
     inst = Instantanea(dominio="gestoria-demo.es")
     equipos = importar(inst, rutas)
-    assert len(equipos) == 5 and inst.obtener("sonda/cobertura")
+    assert len(equipos) == 6 and inst.obtener("sonda/cobertura")
     h = {x.control_id: x for x in evaluar_recolector(inst, catalogo)}
     red09 = h["RED-09"]
     assert red09.estado == Estado.PARCIAL and "PC-ALMACEN (no responde)" in red09.detalles[0]

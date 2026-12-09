@@ -93,7 +93,7 @@ def test_revision_tecnica_con_recolector_y_agentes(web):
     assert r.status_code == 200 and "Equipos del recolector: 2" in r.text
     assert "Sin evaluar" in r.text
     r = web.post("/clientes/pyme.es/recolector/demo")
-    assert "Equipos del recolector: 5" in r.text and "demostración" in r.text
+    assert "Equipos del recolector: 6" in r.text and "demostración" in r.text
 
     pagina = web.post("/clientes/pyme.es/auditar").text
     assert "Comprobaciones automáticas" in pagina and "Repetir auditoría por áreas" in pagina

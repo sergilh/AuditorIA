@@ -6,7 +6,8 @@
 #
 # Uso:   bash recolector.sh [-u] [-s CARPETA]
 #   -u   consulta además las actualizaciones pendientes (tarda 1 o 2 minutos y usa internet)
-#   -s   carpeta donde guardar el fichero (por defecto, la actual)
+#   -s   carpeta donde guardar el fichero (por defecto, la actual); "-" lo escribe por la salida estándar
+#        (así lo usa la sonda desde Windows: ssh usuario@mac "bash -s -- -s -" < recolector.sh)
 #
 # Con sudo se leen también Time Machine y algunos ajustes del sistema; sin sudo funciona igual,
 # pero esas secciones quedan como no leídas.
@@ -149,9 +150,13 @@ WIFI_TMP=$(mktemp -t auditoria-wifi) && {
 }
 
 # --- Resultado ----------------------------------------------------------------------------------------
-mkdir -p "$SALIDA"
-NOMBRE_FICHERO=$(printf '%s' "$NOMBRE" | tr -c 'A-Za-z0-9_-' '-' )
-FICHERO="$SALIDA/auditoria-$NOMBRE_FICHERO-$(date +%Y%m%d-%H%M).json"
+if [ "$SALIDA" = "-" ]; then
+  FICHERO=/dev/stdout
+else
+  mkdir -p "$SALIDA"
+  NOMBRE_FICHERO=$(printf '%s' "$NOMBRE" | tr -c 'A-Za-z0-9_-' '-' )
+  FICHERO="$SALIDA/auditoria-$NOMBRE_FICHERO-$(date +%Y%m%d-%H%M).json"
+fi
 {
   printf '{\n'
   printf '"formato":"auditoria-recolector","version":%s,"sistema_operativo":"macos",\n' "$VERSION_FORMATO"
@@ -182,5 +187,7 @@ FICHERO="$SALIDA/auditoria-$NOMBRE_FICHERO-$(date +%Y%m%d-%H%M).json"
   printf '}\n'
 } > "$FICHERO"
 
-echo "Listo. Fichero para la auditoría: $FICHERO"
-if [ $ES_ROOT -eq 0 ]; then echo "Aviso: sin sudo no se han podido leer Time Machine ni algunos ajustes."; fi
+if [ "$SALIDA" != "-" ]; then
+  echo "Listo. Fichero para la auditoría: $FICHERO"
+  if [ $ES_ROOT -eq 0 ]; then echo "Aviso: sin sudo no se han podido leer Time Machine ni algunos ajustes."; fi
+fi

@@ -288,3 +288,25 @@
     nis2: ["21.2.e", "21.2.i"]
     ens: [mp.eq.3, op.exp.1]
     iso27001: [A.8.1, A.6.7]
+
+- id: PRO-13
+  area: proteccion
+  titulo: Servidores Linux bastionados
+  descripcion: Los servidores Linux no dejan entrar por SSH como root con contraseña, piden clave en lugar de contraseña, tienen cortafuegos activo, no acumulan actualizaciones de seguridad pendientes y llevan antivirus o EDR.
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector de Linux (lanzado por la sonda por SSH o en el propio servidor)
+  criterios:
+    cumple: Sin root por SSH con contraseña, cortafuegos activo, sin actualizaciones de seguridad pendientes y con antivirus o EDR.
+    parcial: Falta una de esas medidas en algún servidor (por ejemplo, SSH con contraseña o sin EDR).
+    no_cumple: Algún servidor deja entrar como root con contraseña por SSH, o le faltan varias medidas.
+  recomendacion: En /etc/ssh/sshd_config poner PermitRootLogin no (o prohibit-password) y PasswordAuthentication no con acceso por clave; activar ufw o firewalld permitiendo solo los servicios necesarios; activar las actualizaciones automáticas de seguridad (unattended-upgrades o dnf-automatic) y desplegar el EDR de la empresa también en Linux.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración); EDR para servidores 5–15 €/servidor/mes"
+  referencias:
+    cis: ["4.1", "4.5", "4.7", "7.3", "10.1"]
+    nist_csf: [PR.PS-01, PR.PS-02, PR.AA-05]
+    nis2: ["21.2.e", "21.2.j"]
+    ens: [op.exp.2, op.exp.4, op.acc.6]
+    iso27001: [A.8.9, A.8.8, A.8.5]
