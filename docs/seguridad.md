@@ -12,8 +12,28 @@ Todo se guarda en la carpeta `informes/` del equipo del consultor:
 
 Está excluida de git, igual que los `.json` y `.zip` que dejan el recolector y la sonda en su carpeta.
 
+## Cifrado de los datos guardados
+
+Con la variable de entorno `AUDITORIA_CLAVE_DATOS` definida (una contraseña de al menos 12 caracteres), todo lo que la herramienta guarda de un cliente se guarda **cifrado** con AES-256-GCM: sesiones, evidencias, ficheros del recolector y de la sonda, datos de Microsoft 365, pruebas que sube el cliente, resultados de los agentes, informes, plan y acta. La clave se deriva de la contraseña con scrypt y cada fichero lleva su propia sal. Si alguien cambia un fichero cifrado, la herramienta lo detecta y se niega a usarlo.
+
+En Windows (PowerShell), para la sesión actual:
+
+```powershell
+$env:AUDITORIA_CLAVE_DATOS = Read-Host "Contraseña de datos"
+```
+
+O de forma permanente para tu usuario: `Configuración > Sistema > Información > Configuración avanzada del sistema > Variables de entorno`. Guarda la contraseña también en un gestor de contraseñas: **si se pierde, los datos no se pueden recuperar**.
+
+- Los ficheros guardados antes de poner la contraseña se cifran con `auditoria cifrar` (por defecto, la carpeta `informes/`).
+- El panel web y todas las órdenes leen los ficheros cifrados sin hacer nada más. Sin la contraseña, avisan y no muestran nada.
+- Para entregar el informe al cliente, el panel lo muestra y permite guardarlo como PDF; desde la línea de órdenes, `auditoria descifrar informes/DOMINIO.html --salida entrega/informe.html` saca una copia legible. Borra esa copia cuando ya no haga falta.
+- Sin la variable, la herramienta funciona como antes (sin cifrar) y el panel avisa al arrancar.
+
+El cifrado de la herramienta **no sustituye** al cifrado del disco: protege los datos de clientes aunque se copie la carpeta, pero el disco cifrado protege también todo lo demás del equipo.
+
 **Lo que tiene que hacer el consultor:**
-- **Cifrar el disco** de su equipo (BitLocker o FileVault) y bloquearlo al dejarlo. Es la protección principal de esos datos.
+- **Definir `AUDITORIA_CLAVE_DATOS`** (ver abajo) para que los datos de clientes se guarden cifrados.
+- **Cifrar el disco** de su equipo (BitLocker o FileVault) y bloquearlo al dejarlo.
 - No copiar `informes/` a USB, al correo ni a servicios en la nube sin cifrar.
 - Al acabar el plazo de conservación pactado, borrar todo con `auditoria borrar DOMINIO --confirmar` (sin `--confirmar` solo enseña la lista). Después, vaciar la papelera y revisar las copias del propio equipo.
 

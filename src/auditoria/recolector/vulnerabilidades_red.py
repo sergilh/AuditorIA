@@ -21,7 +21,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from auditoria import __version__
+from auditoria import __version__, cifrado
 from auditoria.instantanea import Evidencia, Instantanea
 
 FORMATO = "auditoria-vulnerabilidades-red"
@@ -238,9 +238,9 @@ class FuenteNVD:
         ruta = self.cache / nombre
         if ruta.exists() and datetime.now(timezone.utc) - datetime.fromtimestamp(ruta.stat().st_mtime, timezone.utc) \
                 < timedelta(days=dias):
-            return json.loads(ruta.read_text(encoding="utf-8"))
+            return json.loads(cifrado.leer_texto(ruta))
         datos = leer()
-        ruta.write_text(json.dumps(datos), encoding="utf-8")
+        cifrado.escribir_texto(ruta, json.dumps(datos))
         return datos
 
     def cves(self, producto: str) -> list[dict]:
@@ -331,8 +331,9 @@ def actualizar(inst: Instantanea, carpeta: Path, fuente) -> dict | None:
     if not dispositivos:
         return None
     datos = analizar(dispositivos, fuente)
-    Path(carpeta).mkdir(parents=True, exist_ok=True)
-    (Path(carpeta) / FICHERO).write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    from auditoria import cifrado
+
+    cifrado.escribir_texto(Path(carpeta) / FICHERO, json.dumps(datos, ensure_ascii=False, indent=2))
     inst.evidencias = [e for e in inst.evidencias if e.id != "red/vulnerabilidades"]
     a_evidencia(inst, datos)
     return datos

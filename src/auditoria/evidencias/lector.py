@@ -55,7 +55,9 @@ def _texto_docx(datos: bytes) -> str:
 def leer_prueba(ruta: Path) -> Prueba:
     if not ruta.is_file():
         raise ErrorPrueba(f"No existe el fichero {ruta}.")
-    datos = ruta.read_bytes()
+    from auditoria import cifrado
+
+    datos = cifrado.leer_bytes(ruta)
     huella = hashlib.sha256(datos).hexdigest()
     ext = ruta.suffix.lower()
     if ext in IMAGENES:

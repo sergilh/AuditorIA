@@ -24,3 +24,9 @@ def falso():
 @pytest.fixture(scope="session")
 def catalogo():
     return cargar_catalogo()
+
+
+@pytest.fixture(autouse=True)
+def _sin_contrasena_de_datos(monkeypatch):
+    """Las pruebas no heredan la contraseña de datos del equipo; las de cifrado la ponen ellas."""
+    monkeypatch.delenv("AUDITORIA_CLAVE_DATOS", raising=False)

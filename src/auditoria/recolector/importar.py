@@ -64,7 +64,9 @@ class Equipo:
 
 
 def leer(ruta: Path) -> dict:
-    crudo = Path(ruta).read_bytes()
+    from auditoria import cifrado
+
+    crudo = cifrado.leer_bytes(Path(ruta))
     if crudo[:2] in (b"\xff\xfe", b"\xfe\xff"):
         texto = crudo.decode("utf-16")
     else:
