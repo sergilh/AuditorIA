@@ -135,3 +135,14 @@ def test_un_solo_equipo_mal_no_cumple():
     assert r.estado == Estado.NO_CUMPLE
     r = _por_numero(["PC1"], 5, "Equipos con SMBv1 activo", "Ninguno")
     assert r.estado == Estado.PARCIAL
+
+
+def test_powershell_lista_de_uno_suelta():
+    """PowerShell 5.1 convierte una lista de un elemento en el elemento suelto (lo halló el laboratorio)."""
+    from auditoria.recolector.reglas import inicios_fallidos
+
+    eq = {"nombre": "PC1", "inicios_fallidos": {"dias": 7, "total": 3,
+                                                "por_origen": {"clave": "local", "veces": 3},
+                                                "por_cuenta": {"clave": "PC1\\ana", "veces": 3}}}
+    r = inicios_fallidos([eq], None)
+    assert r.estado == Estado.CUMPLE

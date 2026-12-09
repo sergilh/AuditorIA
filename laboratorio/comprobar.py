@@ -63,7 +63,10 @@ def windows(antes: str, despues: str, ruta_oraculo: str) -> None:
     original = eq["original"]
 
     # 1. Cada fallo puesto a propósito se detecta.
-    detecta(h, "RED-07", "SMBv1 activado")
+    if oraculo.get("smb1"):
+        detecta(h, "RED-07", "SMBv1 activado")
+    else:
+        apuntar("RED-07 SMBv1 activado", "activado", "esta imagen de Windows ya no trae SMBv1", True)
     detecta(h, "PRO-02", "cortafuegos apagado")
     detecta(h, "RED-06", "escritorio remoto sin NLA")
     detecta(h, "PRO-08", "control de cuentas desactivado")
@@ -76,7 +79,7 @@ def windows(antes: str, despues: str, ruta_oraculo: str) -> None:
         apuntar("PAR-05 7-Zip antiguo", "instalado", "no se pudo instalar en el runner", True)
 
     # 2. Antes de estropearlo, esos mismos controles no estaban peor (la detección la causa el fallo puesto).
-    for cid in ("RED-07", "PRO-02", "RED-06", "PRO-08"):
+    for cid in ("PRO-02", "RED-06", "PRO-08"):
         e0 = estado(h0, cid)
         apuntar(f"{cid} antes de estropear", "no peor que después", e0, e0 != "sin resultado")
 
