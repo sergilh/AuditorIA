@@ -88,7 +88,7 @@ def proteger(app: FastAPI) -> None:
         return respuesta
 
 
-def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None,
+def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None, modelo_asistente=None,
               fuente_vulnerabilidades=None) -> FastAPI:
     app = FastAPI(title="AuditorIA", docs_url=None, redoc_url=None, openapi_url=None)
     proteger(app)
@@ -479,8 +479,16 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         from auditoria import fichas
 
         exigir(dominio)
+        from auditoria import asistente_fichas as asis
+
         inst = rehacer_instantanea(dominio)
-        return pagina(request, "fichas.html", dominio=dominio, candidatos=fichas.candidatos(inst),
+        candidatos = fichas.candidatos(inst)
+        conversacion = asis.cargar(asis.ruta(almacen.carpeta, dominio))
+        tabla = asis.codigos(candidatos)
+        charla = [{"rol": m["rol"], "texto": asis.mostrar(m["texto"], tabla) if m["rol"] == "asistente" else m["texto"]}
+                  for m in conversacion["mensajes"][1:]]
+        return pagina(request, "fichas.html", dominio=dominio, candidatos=candidatos,
+                      propuestas=conversacion["propuestas"], notas=conversacion["notas"], charla=charla,
                       marcadas=fichas.cargar(fichas.ruta(almacen.carpeta, dominio)), tipos=fichas.HOJAS,
                       titulos={"usuarios": "Usuarios: ¿quién es cada cuenta?",
                                "equipos": "Equipos: datos sensibles y equipos que ya no se usan",
@@ -592,6 +600,69 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         entrada.setdefault("pruebas", []).append({**prueba.ficha(), "revisor": "pendiente", "guardado": ruta.name})
         sesion.guardar()
         return RedirectResponse(f"/c/{token}/pruebas?aviso=Recibida.+La+revisará+el+consultor", status_code=303)
+
+    # ---------------- portal: repaso de cuentas, equipos y carpetas (con asistente de IA o formulario)
+
+    def candidatos_portal(dominio: str):
+        from auditoria import fichas
+
+        inst = instantanea(dominio) or rehacer_instantanea(dominio)
+        return fichas.candidatos(inst)
+
+    @app.get("/c/{token}/identificacion", response_class=HTMLResponse)
+    def portal_identificacion(request: Request, token: str, aviso: str = ""):
+        from auditoria import asistente_fichas as asis
+        from auditoria import fichas
+
+        dominio = dominio_portal(token)
+        candidatos = candidatos_portal(dominio)
+        conversacion = asis.cargar(asis.ruta(almacen.carpeta, dominio))
+        tabla = asis.codigos(candidatos)
+        charla = [{"rol": m["rol"], "texto": asis.mostrar(m["texto"], tabla) if m["rol"] == "asistente" else m["texto"]}
+                  for m in conversacion["mensajes"]]
+        return pagina(request, "identificacion.html", token=token, sesion=almacen.sesion(dominio), con_ia=usar_ia,
+                      charla=charla, terminado=conversacion["terminado"], candidatos=candidatos,
+                      propuestas=conversacion["propuestas"], tipos=fichas.HOJAS, aviso=aviso,
+                      hay=any(candidatos.values()))
+
+    @app.post("/c/{token}/identificacion/mensaje")
+    def portal_identificacion_mensaje(token: str, texto: str = Form("")):
+        from auditoria import asistente_fichas as asis
+        from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal, ModeloClaude
+
+        dominio = dominio_portal(token)
+        if not usar_ia:
+            raise HTTPException(400, "El asistente no está activo")
+        candidatos = candidatos_portal(dominio)
+        ruta = asis.ruta(almacen.carpeta, dominio)
+        conversacion = asis.cargar(ruta)
+        primero = not any(m["rol"] == "cliente" for m in conversacion["mensajes"]) and not texto.strip()
+        try:
+            asis.turno(conversacion, candidatos, None if primero else texto, modelo_asistente or
+                       ModeloClaude(modelo=asis.MODELO), almacen.sesion(dominio).empresa)
+        except (ErrorModelo, ErrorModeloFatal):
+            return RedirectResponse(f"/c/{token}/identificacion?aviso=El+asistente+no+responde+ahora.+Puedes+usar+el+formulario.",
+                                    status_code=303)
+        asis.guardar(ruta, conversacion)
+        return RedirectResponse(f"/c/{token}/identificacion#final", status_code=303)
+
+    @app.post("/c/{token}/identificacion/formulario")
+    async def portal_identificacion_formulario(request: Request, token: str):
+        from auditoria import asistente_fichas as asis
+        from auditoria import fichas
+
+        dominio = dominio_portal(token)
+        validas = {h: {x["clave"] for x in lista} for h, lista in candidatos_portal(dominio).items()}
+        ruta = asis.ruta(almacen.carpeta, dominio)
+        conversacion = asis.cargar(ruta)
+        formulario = await request.form()
+        for clave, valor in formulario.items():
+            hoja, _, elemento = str(clave).partition("::")
+            if hoja in fichas.HOJAS and valor in fichas.HOJAS[hoja] and elemento in validas.get(hoja, ()):
+                conversacion["propuestas"].setdefault(hoja, {})[elemento] = valor
+        asis.guardar(ruta, conversacion)
+        return RedirectResponse(f"/c/{token}/identificacion?aviso=Guardado.+El+consultor+lo+revisará.",
+                                status_code=303)
 
     return app
 
