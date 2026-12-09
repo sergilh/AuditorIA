@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block inicio %}/c/{{ token }}{% endblock %}
+{% block subtitulo %}Diagnóstico de ciberseguridad de {{ sesion.empresa }}{% endblock %}
+{% block contenido %}
+<p><a href="/c/{{ token }}">Volver</a></p>
+{% if aviso %}<div class="aviso">{{ aviso }}</div>{% endif %}
+<div class="tarjeta">
+<h1>Personas, ordenadores y carpetas</h1>
+<p class="suave">En la revisión hemos encontrado estas cuentas, ordenadores y carpetas compartidas. Necesitamos saber
+cuáles siguen en uso y dónde hay datos sensibles (nóminas, clientes, salud, contabilidad). Lo revisará el consultor.</p>
+{% if not hay %}<p>Todavía no hay nada que repasar. Te avisaremos cuando terminemos la revisión técnica.</p>
+{% elif con_ia %}
+<div class="charla">
+{% for m in charla %}<p class="{{ 'yo' if m.rol == 'cliente' else 'asistente' }}"><b>{{ 'Tú' if m.rol == 'cliente' else 'Asistente (IA)' }}:</b> {{ m.texto }}</p>{% endfor %}
+</div>
+<span id="final"></span>
+{% if not terminado %}
+<form method="post" action="/c/{{ token }}/identificacion/mensaje">
+{% if charla|length > 1 %}<label>Tu respuesta<textarea name="texto" maxlength="2000" required></textarea></label>
+<button>Enviar</button>{% else %}<button>Empezar</button>{% endif %}
+</form>
+<p class="suave">¿Prefieres marcarlo tú? <a href="#formulario">Usa el formulario</a>.</p>
+{% else %}<p>¡Gracias! Hemos terminado. El consultor revisará lo que hemos hablado.</p>{% endif %}
+{% endif %}
+</div>
+{% if hay %}
+<div class="tarjeta" id="formulario"><h2>{% if con_ia %}O márcalo tú directamente{% else %}Márcalo aquí{% endif %}</h2>
+<form method="post" action="/c/{{ token }}/identificacion/formulario">
+{% for hoja, titulo in {"usuarios": "Cuentas de usuario", "equipos": "Ordenadores", "compartidos": "Carpetas compartidas"}.items() %}{% if candidatos[hoja] %}
+<h3>{{ titulo }}</h3>
+<table>{% for x in candidatos[hoja] %}<tr>
+<td>{% if hoja == "compartidos" %}{{ x.equipo }}: «{{ x.nombre }}»{% else %}{{ x.nombre }}{% endif %}</td>
+<td><select name="{{ hoja }}::{{ x.clave }}"><option value="">(no lo sé)</option>
+{% for valor, texto in tipos[hoja].items() %}<option value="{{ valor }}"{% if propuestas.get(hoja, {}).get(x.clave) == valor %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+</select></td></tr>{% endfor %}</table>{% endif %}{% endfor %}
+<p><button>Guardar</button></p>
+</form></div>
+{% endif %}
+{% endblock %}

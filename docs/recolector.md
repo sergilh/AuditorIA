@@ -147,6 +147,8 @@ Al guardar se vuelven a comprobar y se actualiza el informe:
 - **DAT-04**: carpetas con datos sensibles abiertas a todos → no cumple, aunque solo sea lectura.
 - **PRO-03 / PRO-10**: equipos con datos sensibles sin cifrar → no cumple.
 
+**Que lo responda el cliente.** En su portal tiene *Repasar cuentas, ordenadores y carpetas*. Si el panel se arrancó con IA (`auditoria web --ia` y `ANTHROPIC_API_KEY`), un asistente de IA (Sonnet 5.5) se lo pregunta por grupos y va dejando propuestas; si no, el cliente lo marca en un formulario. Las propuestas salen ya seleccionadas en las hojas del consultor, con la nota del cliente y la conversación completa; **solo cuenta lo que guarda el consultor**. Al modelo no le llegan nombres de personas ni de equipos: solo códigos (U1, E2, C3), que la página cambia por el nombre real al enseñarlos; si el cliente escribe un nombre conocido, se cambia por su código antes de enviarlo. Máximo 60 mensajes por conversación. El asistente se presenta como IA (Reglamento de IA, art. 50).
+
 Las excepciones y falsos positivos (la otra hoja de Network Detective) se hacen como hasta ahora: en la ficha del cliente, *Confirmar/Cambiar* el estado del control con una nota.
 
 ## Incorporar los ficheros

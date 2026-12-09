@@ -4,7 +4,7 @@
 {% block contenido %}
 <div class="aviso">Tus respuestas las revisará un consultor antes del informe. No escribas contraseñas ni datos personales.
 Si no sabes algo, elige «No lo sé»: también es útil. Puedes cerrar la página y seguir otro día con el mismo enlace.</div>
-<p><a href="/c/{{ token }}/pruebas">Aportar pruebas (capturas o documentos)</a> · {{ hechos|select("in", temas|map(attribute="id")|list)|list|length }} de {{ temas|length }} temas respondidos</p>
+<p><a href="/c/{{ token }}/identificacion">Repasar cuentas, ordenadores y carpetas</a> · <a href="/c/{{ token }}/pruebas">Aportar pruebas (capturas o documentos)</a> · {{ hechos|select("in", temas|map(attribute="id")|list)|list|length }} de {{ temas|length }} temas respondidos</p>
 {% if peticiones %}<div class="tarjeta"><h2>Información que nos falta</h2>
 <p class="suave">La revisión técnica no ha podido comprobar estos puntos. Si puedes, aporta una captura o un documento.</p>
 <ul>{% for p in peticiones %}<li>{{ p.que_falta }} <a href="/c/{{ token }}/pruebas#{{ p.control_id }}">Aportar</a></li>{% endfor %}</ul></div>{% endif %}

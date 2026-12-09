@@ -87,3 +87,9 @@ Antes de publicar el panel en internet hacen falta usuarios con MFA, HTTPS, cifr
 ## Dependencias
 
 Versiones mínimas sin fallos conocidos relevantes para la web: `starlette>=0.47.2`, `jinja2>=3.1.6` y `python-multipart>=0.0.18`. Actualizar con `python -m pip install -U -e ".[dev]"` de vez en cuando.
+
+## Asistente del portal (hojas de identificación)
+
+- Al modelo solo le llegan códigos (U1, E2, C3), nunca los nombres de las personas, equipos o carpetas; los nombres que escriba el cliente se cambian por su código antes de enviarlos.
+- El asistente solo propone: lo que cuenta en el informe es lo que guarda el consultor en sus hojas.
+- Lo que escribe el cliente se trata como datos, no como instrucciones; límite de 2000 caracteres por mensaje y 60 mensajes por conversación.

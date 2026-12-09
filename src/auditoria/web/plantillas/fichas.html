@@ -5,7 +5,7 @@
 <div class="tarjeta">
 <h1>Hojas de identificación de {{ dominio }}</h1>
 <p class="suave">Repasa con el cliente quién es cada cuenta, qué equipos y carpetas tienen datos sensibles y qué equipos ya no se usan.
-La herramienta no lo puede saber sola. Al guardar se vuelven a comprobar ACC-01, ACC-02, DAT-04, PRO-03 y PRO-10, y se actualiza el informe.</p>
+La herramienta no lo puede saber sola. Lo que el cliente haya respondido en su portal (con el asistente de IA o con el formulario) sale ya seleccionado: revísalo y guarda. Al guardar se vuelven a comprobar ACC-01, ACC-02, DAT-04, PRO-03 y PRO-10, y se actualiza el informe.</p>
 <form method="post" action="/clientes/{{ dominio }}/fichas">
 {% for hoja, titulo in titulos.items() %}{% if candidatos[hoja] %}
 <h2>{{ titulo }}</h2>
@@ -13,13 +13,16 @@ La herramienta no lo puede saber sola. Al guardar se vuelven a comprobar ACC-01,
 {% for x in candidatos[hoja] %}<tr>
 <td>{% if hoja == "compartidos" %}{{ x.equipo }}: «{{ x.nombre }}» <span class="suave">{{ x.ruta or "" }}</span>{% if x.todos %} <span class="etiqueta">abierta a todos</span>{% endif %}{% else %}{{ x.nombre }}{% if x.activa is false or x.activo is false %} <span class="suave">(desactivada)</span>{% endif %}{% endif %}</td>
 <td class="suave">{% if hoja == "compartidos" %}carpeta compartida{% else %}{{ x.origenes|join(", ") }}{% if x.ultimo_inicio %} · último uso {{ x.ultimo_inicio[:10] }}{% endif %}{% endif %}</td>
+{% set propuesta = propuestas.get(hoja, {}).get(x.clave) %}{% set actual = marcadas[hoja].get(x.clave) or propuesta %}
 <td><select name="{{ hoja }}::{{ x.clave }}"><option value="">(sin marcar)</option>
-{% for valor, texto in tipos[hoja].items() %}<option value="{{ valor }}"{% if marcadas[hoja].get(x.clave) == valor %} selected{% endif %}>{{ texto }}</option>{% endfor %}
-</select></td></tr>{% endfor %}
+{% for valor, texto in tipos[hoja].items() %}<option value="{{ valor }}"{% if actual == valor %} selected{% endif %}>{{ texto }}</option>{% endfor %}
+</select>{% if propuesta %}<br><span class="suave">El cliente dice: {{ tipos[hoja][propuesta] }}{% if notas.get(hoja ~ "::" ~ x.clave) %} ({{ notas.get(hoja ~ "::" ~ x.clave) }}){% endif %}{% if marcadas[hoja].get(x.clave) and marcadas[hoja].get(x.clave) != propuesta %} · <b>distinto de lo guardado</b>{% endif %}</span>{% endif %}</td></tr>{% endfor %}
 </table>{% endif %}{% endfor %}
 <div class="fila" style="align-items:end;margin-top:12px"><label>Consultor<input name="consultor" value="{{ marcadas.consultor or '' }}" required></label>
 <button>Guardar y volver a comprobar</button></div>
 </form>
+{% if charla %}<h2>Conversación del cliente con el asistente</h2>
+<div class="charla">{% for m in charla %}<p><b>{{ 'Cliente' if m.rol == 'cliente' else 'Asistente (IA)' }}:</b> {{ m.texto }}</p>{% endfor %}</div>{% endif %}
 {% if marcadas.actualizado %}<p class="suave">Última actualización: {{ marcadas.actualizado[:16]|replace("T", " ") }} UTC por {{ marcadas.consultor }}.</p>{% endif %}
 </div>
 {% endblock %}
