@@ -301,6 +301,80 @@ $wifi = Intentar "wifi" {
     [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles }
 }
 
+# --- Bases de datos -----------------------------------------------------------------------------------
+# Solo configuración: no se entra en ninguna base de datos ni se leen sus datos, ni se prueban contraseñas.
+$basesDatos = Intentar "bases_datos" {
+    $encontradas = @()
+    $servicios = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)
+    $porNombre = @{}
+    foreach ($s in $servicios) { $porNombre[$s.Name] = $s }
+
+    # SQL Server: instancias del registro (versión, edición, inicio de sesión, cifrado, carpeta de copias)
+    $raizSql = "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server"
+    $nombresSql = Get-ItemProperty "$raizSql\Instance Names\SQL" -ErrorAction SilentlyContinue
+    if ($nombresSql) {
+        foreach ($prop in ($nombresSql.PSObject.Properties | Where-Object { $_.Name -notlike "PS*" })) {
+            $idSql = $prop.Value
+            $motorSql = "$raizSql\$idSql\MSSQLServer"
+            $libreria = "$motorSql\SuperSocketNetLib"
+            $nombreServicio = if ($prop.Name -eq "MSSQLSERVER") { "MSSQLSERVER" } else { "MSSQL`$$($prop.Name)" }
+            $carpetaCopias = LeerRegistro $motorSql "BackupDirectory"
+            $ultimaCopia = $null
+            if ($carpetaCopias -and (Test-Path -LiteralPath $carpetaCopias)) {
+                $bak = Get-ChildItem -LiteralPath $carpetaCopias -Recurse -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Extension -in ".bak", ".trn" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($bak) { $ultimaCopia = FechaIso $bak.LastWriteTime }
+            }
+            $modo = LeerRegistro $motorSql "LoginMode"
+            $encontradas += [ordered]@{
+                motor           = "SQL Server"
+                instancia       = $prop.Name
+                servicio        = $nombreServicio
+                version         = LeerRegistro "$raizSql\$idSql\Setup" "Version"
+                edicion         = LeerRegistro "$raizSql\$idSql\Setup" "Edition"
+                inicio_sesion   = $(if ($modo -eq 1) { "windows" } elseif ($modo -eq 2) { "mixto" } else { $null })
+                tcp             = ((LeerRegistro "$libreria\Tcp" "Enabled") -eq 1)
+                cifrado_forzado = ((LeerRegistro $libreria "ForceEncryption") -eq 1)
+                ultima_copia    = $ultimaCopia
+            }
+        }
+    }
+
+    # Otros motores, por sus servicios de Windows
+    $motores = [ordered]@{
+        "MySQL" = "^mysql"; "MariaDB" = "^mariadb"; "PostgreSQL" = "^postgresql"; "MongoDB" = "^mongodb"
+        "Redis" = "^redis"; "Firebird" = "^firebird"; "Oracle" = "^oracleservice"; "SQL Anywhere" = "^sql ?any"
+        "Actian Zen / Pervasive" = "^(psql|actian|pervasive)"; "InterBase" = "^interbase"; "Elasticsearch" = "^elasticsearch"
+    }
+    foreach ($s in $servicios) {
+        foreach ($m in $motores.Keys) {
+            if ($s.Name -match $motores[$m] -or $s.DisplayName -match $motores[$m]) {
+                $version = $null
+                if ($s.PathName -match '^"?([^"]+?\.exe)') {
+                    $exe = $Matches[1]
+                    if (Test-Path -LiteralPath $exe) { $version = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion }
+                }
+                $encontradas += [ordered]@{ motor = $m; instancia = $s.Name; servicio = $s.Name; version = $version }
+                break
+            }
+        }
+    }
+
+    # En marcha y a qué direcciones atiende (127.0.0.1 = solo este equipo; 0.0.0.0 = toda la red)
+    $escuchas = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+    foreach ($b in $encontradas) {
+        $s = $porNombre[$b.servicio]
+        $b.en_marcha = [bool]($s -and $s.State -eq "Running")
+        $b.escucha = @()
+        if ($s -and $s.ProcessId) {
+            $b.escucha = @($escuchas | Where-Object { $_.OwningProcess -eq $s.ProcessId } |
+                ForEach-Object { [ordered]@{ direccion = "$($_.LocalAddress)"; puerto = $_.LocalPort } } |
+                Sort-Object { $_.puerto } -Unique)
+        }
+    }
+    , $encontradas
+}
+
 # --- Red local (opcional) -----------------------------------------------------------------------------
 
 # Identificación de servicios (solo lectura): cabecera Server y título de la web, saludo de SSH, FTP y RTSP.
@@ -401,7 +475,7 @@ function LeerServicio([string]$ip, [int]$puerto) {
 $redLocal = $null
 if ($Red) {
     $redLocal = Intentar "red" {
-        $PUERTOS = 21, 22, 23, 80, 135, 139, 443, 445, 554, 3389, 5900, 8080, 8443, 9100
+        $PUERTOS = 21, 22, 23, 80, 135, 139, 443, 445, 554, 1433, 3050, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 9100, 9200, 27017
         # La red de la oficina es la de la tarjeta que lleva a internet (ruta por defecto). Así no se escoge
         # una tarjeta virtual de WSL, Hyper-V, Docker, VirtualBox o una VPN.
         $virtuales = "vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|VPN|TAP|WireGuard|Tailscale|ZeroTier|Loopback"
@@ -573,6 +647,7 @@ $resultado = [ordered]@{
     usb               = $usb
     servicios         = $servicios
     wifi              = $wifi
+    bases_datos       = $basesDatos
     copias            = $copias
     software          = $software
     red               = $redLocal
