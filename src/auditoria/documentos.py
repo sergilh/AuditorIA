@@ -144,7 +144,12 @@ def plan_auditoria(catalogo: dict[str, Control], dominio: str, empresa: str = ""
           "fábrica «public» (y con la de la empresa, si la da), solo para leer modelo y versión y avisar si la de "
           "fábrica sigue activa; y se prueba la salida a internet resolviendo dominios de prueba de filtrado y "
           "conectando a un servicio público de prueba de puertos. Nada de esto cambia la configuración.",
-          "- **Confidencialidad:** las evidencias se guardan con acceso restringido al equipo auditor y no se comparten con terceros.",
+          "- **Confidencialidad:** las evidencias se guardan cifradas y con acceso restringido al equipo auditor. Solo "
+          "salen hacia los servicios necesarios para el análisis: el proveedor de IA (como subencargado, con los "
+          "nombres de las personas sustituidos por seudónimos) y, sin datos personales, las bases públicas de "
+          "vulnerabilidades. No se comparten con nadie más.",
+          "- **Solo redes y sistemas de la empresa:** la sonda solo revisa redes privadas (nunca direcciones de "
+          "internet) y los servicios en la nube se leen solo con permisos de lectura que concede la propia empresa.",
           "- **Inteligencia artificial:** parte del análisis lo hacen agentes de IA. Los nombres de usuario se "
           "sustituyen por seudónimos antes de enviarse, y todo lo revisa y firma una persona (Reglamento de IA, "
           "art. 50).",
@@ -156,6 +161,12 @@ def plan_auditoria(catalogo: dict[str, Control], dominio: str, empresa: str = ""
     s += [f"| {a} | {_celda(b)} | {c} |" for a, b, c in FASES] + [""]
     s += ["## 7. Responsabilidades", "", "**La empresa:**", "",
           "- Designar un interlocutor y, si lo hay, avisar a su proveedor informático.",
+          "- Confirmar que puede autorizar la revisión de todo lo que entra en el alcance. Si algún aparato o servicio "
+          "es de un tercero (router del operador, impresoras en alquiler, servidores de un proveedor), avisarle o "
+          "excluirlo.",
+          "- Informar a su personal de que se revisa la seguridad de equipos y cuentas de la empresa (RGPD, art. 13, "
+          "y LOPDGDD, art. 87): se leen configuraciones, extensiones del navegador, inicios de sesión fallidos y "
+          "direcciones de correo filtradas, nunca el contenido de correos, documentos ni la navegación.",
           "- Firmar la autorización y aceptar el consentimiento de solo lectura en la nube.",
           "- Permitir la sesión remota y tener los equipos encendidos y conectados durante la recogida.",
           "- Aportar los documentos y responder las preguntas pendientes en el portal.", "",

@@ -30,3 +30,18 @@ def catalogo():
 def _sin_contrasena_de_datos(monkeypatch):
     """Las pruebas no heredan la contraseña de datos del equipo; las de cifrado la ponen ellas."""
     monkeypatch.delenv("AUDITORIA_CLAVE_DATOS", raising=False)
+
+
+@pytest.fixture
+def alta_firmada():
+    """Registra en la carpeta un cliente con la autorización firmada (necesaria para los conectores reales)."""
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.perfil import Autorizacion, Perfil
+
+    def registrar(carpeta, dominio="pyme.es"):
+        sesion = Sesion.abrir(carpeta / f"{dominio}.sesion.json", "Pyme")
+        sesion.perfil = Perfil(empleados=8, autorizacion=Autorizacion(
+            firmada=True, firmante="Ana", fecha="2026-12-01", alcance=dominio)).model_dump()
+        sesion.guardar()
+
+    return registrar

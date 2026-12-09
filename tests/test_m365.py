@@ -191,18 +191,31 @@ def test_url_consentimiento():
     assert url.startswith("https://login.microsoftonline.com/pyme.onmicrosoft.com/adminconsent?client_id=abc")
 
 
-def test_cli_m365_sin_secreto(monkeypatch):
+def test_cli_m365_sin_secreto(monkeypatch, tmp_path, alta_firmada):
     monkeypatch.delenv("AUDITORIA_M365_SECRETO", raising=False)
+    alta_firmada(tmp_path)
     with pytest.raises(SystemExit, match="AUDITORIA_M365_SECRETO"):
-        cli.main(["m365", "--m365-tenant", "pyme.onmicrosoft.com", "--m365-app", "abc"])
+        cli.main(["m365", "--m365-tenant", "pyme.onmicrosoft.com", "--m365-app", "abc", "--dominio", "pyme.es",
+                  "--carpeta", str(tmp_path)])
 
 
-def test_cli_m365_guarda_y_alimenta_el_informe(monkeypatch, tmp_path, catalogo):
+def test_cli_m365_real_exige_autorizacion_firmada(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("AUDITORIA_M365_SECRETO", "x")
+    llamadas = []
+    monkeypatch.setattr("auditoria.conectores.graph.ClienteGraphReal", lambda *a, **k: llamadas.append(a))
+    base = ["m365", "--m365-tenant", "pyme.onmicrosoft.com", "--m365-app", "abc", "--carpeta", str(tmp_path)]
+    assert cli.main(base) == 2
+    assert cli.main(base + ["--dominio", "pyme.es"]) == 2
+    assert "autorización firmada" in capsys.readouterr().err and not llamadas
+
+
+def test_cli_m365_guarda_y_alimenta_el_informe(monkeypatch, tmp_path, catalogo, alta_firmada):
+    monkeypatch.setenv("AUDITORIA_M365_SECRETO", "x")
+    alta_firmada(tmp_path)
     monkeypatch.setattr("auditoria.conectores.graph.ClienteGraphReal", lambda *a, **k: GraphFalso(base()))
     salida = tmp_path / "m365.json"
-    assert cli.main(["m365", "--m365-tenant", "pyme.onmicrosoft.com", "--m365-app", "abc",
-                     "--salida", str(salida)]) == 0
+    assert cli.main(["m365", "--m365-tenant", "pyme.onmicrosoft.com", "--m365-app", "abc", "--dominio", "pyme.es",
+                     "--carpeta", str(tmp_path), "--salida", str(salida)]) == 0
     assert cli.main(["informe", "--m365", str(salida), "--empresa", "P", "--salida", str(tmp_path / "i.md")]) == 0
     texto = (tmp_path / "i.md").read_text(encoding="utf-8")
     assert "Los 2 usuarios tienen MFA y es obligatorio." in texto
