@@ -238,5 +238,31 @@
         "veces": 4
       }
     ]
+  },
+  "registros": {
+    "diarios": [
+      {
+        "nombre": "Security",
+        "activado": true,
+        "max_mb": 20,
+        "modo": "Circular",
+        "eventos": 40000
+      },
+      {
+        "nombre": "System",
+        "activado": true,
+        "max_mb": 20,
+        "modo": "Circular",
+        "eventos": 9000
+      }
+    ],
+    "dias_seguridad": null,
+    "auditoria": null,
+    "linea_comandos": null,
+    "powershell_bloques": null,
+    "reenvio_eventos": false,
+    "defender_endpoint": null,
+    "servicios_vigilancia": [],
+    "hora_origen": "SERVIDOR.gestoria.local"
   }
 }

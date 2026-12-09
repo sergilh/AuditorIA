@@ -310,3 +310,26 @@
     nis2: ["21.2.e", "21.2.j"]
     ens: [op.exp.2, op.exp.4, op.acc.6]
     iso27001: [A.8.9, A.8.8, A.8.5]
+
+- id: PRO-14
+  area: proteccion
+  titulo: EDR en equipos y servidores
+  descripcion: Además del antivirus, los equipos y servidores tienen una herramienta de detección y respuesta (EDR) que vigila el comportamiento, avisa de ataques en curso y permite aislar un equipo a distancia.
+  severidad_si_falla: media
+  metodos: [recolector, conector]
+  pruebas_aceptadas:
+    - Fichero del recolector con los servicios de vigilancia de cada equipo
+    - Consola del EDR con la lista de equipos protegidos
+  criterios:
+    cumple: Todos los equipos revisados tienen EDR (Defender for Endpoint/Business, CrowdStrike, SentinelOne, WatchGuard EDR, Sophos Intercept X...).
+    parcial: Solo una parte de los equipos tiene EDR (por ejemplo, los puestos sí y los servidores no).
+    no_cumple: Ningún equipo tiene EDR; solo antivirus.
+  recomendacion: Desplegar un EDR en todos los equipos y servidores, empezando por los servidores, y que alguien vigile sus alertas (el proveedor informático o un servicio gestionado, MDR). Microsoft 365 Business Premium ya incluye Defender for Business.
+  esfuerzo: medio
+  coste_orientativo: "3–10 €/equipo/mes (incluido en Microsoft 365 Business Premium)"
+  referencias:
+    cis: ["10.1", "13.2 (IG2)", "13.7 (IG3)"]
+    nist_csf: [DE.CM-09, RS.MI-01]
+    nis2: ["21.2.b", "21.2.e"]
+    ens: [op.exp.6, op.mon.1]
+    iso27001: [A.8.7, A.8.16]

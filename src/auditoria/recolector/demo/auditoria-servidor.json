@@ -794,5 +794,43 @@
       "6667": true,
       "8080": true
     }
+  },
+  "registros": {
+    "diarios": [
+      {
+        "nombre": "Security",
+        "activado": true,
+        "max_mb": 128,
+        "modo": "Circular",
+        "eventos": 40000
+      },
+      {
+        "nombre": "System",
+        "activado": true,
+        "max_mb": 20,
+        "modo": "Circular",
+        "eventos": 9000
+      }
+    ],
+    "dias_seguridad": 9,
+    "auditoria": {
+      "{0CCE9215-69AE-11D9-BED3-505054503030}": 3,
+      "{0CCE922B-69AE-11D9-BED3-505054503030}": 0,
+      "{0CCE9235-69AE-11D9-BED3-505054503030}": 1,
+      "{0CCE9237-69AE-11D9-BED3-505054503030}": 1
+    },
+    "linea_comandos": null,
+    "powershell_bloques": null,
+    "reenvio_eventos": false,
+    "defender_endpoint": null,
+    "servicios_vigilancia": [
+      {
+        "nombre": "Sense",
+        "mostrar": "Windows Defender Advanced Threat Protection Service",
+        "estado": "Stopped",
+        "inicio": "Manual"
+      }
+    ],
+    "hora_origen": "Local CMOS Clock"
   }
 }

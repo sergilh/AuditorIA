@@ -99,3 +99,50 @@
     nis2: ["21.2.b"]
     ens: [op.mon.1, op.exp.8]
     iso27001: [A.8.15, A.8.16]
+
+- id: INC-05
+  area: incidentes
+  titulo: Registros de los equipos suficientes para investigar
+  descripcion: Los ordenadores y servidores registran los inicios de sesión, los programas que se ejecutan y los cambios de cuentas y grupos, guardan esos registros al menos 90 días (o los envían fuera) y tienen la hora sincronizada.
+  severidad_si_falla: media
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector con la directiva de auditoría y el tamaño de los registros
+  criterios:
+    cumple: Todos los equipos auditan inicio de sesión (aciertos y errores), creación de procesos y cambios de cuentas y grupos, conservan 90 días o envían los registros fuera, y sincronizan la hora.
+    parcial: Algunos equipos no auditan lo necesario o solo guardan unos días.
+    no_cumple: La mayoría de los equipos no registra lo necesario o lo pierde en pocos días.
+  recomendacion: Con una directiva de grupo (o Intune), activar la auditoría avanzada de inicio de sesión, creación de procesos con línea de comandos y gestión de cuentas y grupos; subir el registro de seguridad a 1 GB o más en servidores; en Linux, journal persistente y auditd; y sincronizar la hora con el dominio o un servidor NTP.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
+  referencias:
+    cis: ["8.2", "8.3", "8.4 (IG2)", "8.5 (IG2)", "8.10 (IG2)"]
+    nist_csf: [PR.PS-04, DE.CM-09]
+    nis2: ["21.2.b"]
+    ens: [op.exp.8, op.exp.10]
+    iso27001: [A.8.15, A.8.17]
+
+- id: INC-06
+  area: incidentes
+  titulo: Registros centralizados y vigilados
+  descripcion: Los servidores (y, mejor, todos los equipos) envían sus registros a un sistema central (SIEM o servicio de vigilancia) donde alguien revisa las alertas; así un atacante no puede borrar su rastro y los ataques se ven a tiempo.
+  severidad_si_falla: media
+  metodos: [recolector, entrevista]
+  preguntas:
+    - ¿Alguien revisa los registros o las alertas de seguridad de los servidores? ¿Quién y con qué herramienta?
+  pruebas_aceptadas:
+    - Fichero del recolector con los agentes de envío de registros
+    - Captura del SIEM o del servicio de vigilancia con los equipos que envían registros
+  criterios:
+    cumple: Todos los servidores envían sus registros a un SIEM o servicio de vigilancia.
+    parcial: Solo algunos servidores o equipos los envían.
+    no_cumple: Ningún equipo envía sus registros fuera.
+  recomendacion: Enviar los registros de los servidores y controladores de dominio a un SIEM (Microsoft Sentinel, Wazuh, Elastic) o contratar un servicio gestionado de vigilancia (SOC o MDR) que revise las alertas; empezar por inicios de sesión, cambios de cuentas y alertas del EDR.
+  esfuerzo: medio
+  coste_orientativo: "0 € con Wazuh propio; servicio gestionado 300–1.500 €/mes"
+  referencias:
+    cis: ["8.9 (IG2)", "8.11 (IG2)", "13.1 (IG2)"]
+    nist_csf: [DE.CM-01, DE.AE-03]
+    nis2: ["21.2.b"]
+    ens: [op.mon.1, op.exp.8]
+    iso27001: [A.8.15, A.8.16]

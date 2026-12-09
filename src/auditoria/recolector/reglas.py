@@ -416,6 +416,120 @@ def linux_bastionado(eqs, _inst):
                      + (" (root por SSH con contraseña)." if graves else "."), detalles, evidencia)
 
 
+# --- Registros, vigilancia y EDR ----------------------------------------------------------------------
+
+def edr(eqs, _inst):
+    """PRO-14: detección y respuesta (EDR) en los equipos, no solo antivirus."""
+    pares = [(e["nombre"], bool(e["edr"])) for e in eqs if e.get("edr") is not None]
+    r = _agregado(pares, "EDR", "tienen EDR (detección y respuesta)", "Sin EDR, solo antivirus")
+    if r is not None:
+        r.resumen = r.resumen.replace("edr", "EDR")
+        productos = sorted({p for e in eqs for p in (e.get("edr") or [])})
+        if productos:
+            r.detalles.insert(0, f"EDR encontrado: {', '.join(productos)}")
+        r.evidencia["productos"] = productos
+    return r
+
+
+# Subcategorías de la directiva de auditoría de Windows (GUID, no dependen del idioma) y lo que se espera:
+# 1 = aciertos, 2 = errores, 3 = los dos. Recomendaciones de CIS y de Microsoft para detectar ataques.
+AUDITORIA_WINDOWS = {
+    "{0CCE9215-69AE-11D9-BED3-505054503030}": ("inicio de sesión", 3),
+    "{0CCE922B-69AE-11D9-BED3-505054503030}": ("creación de procesos", 1),
+    "{0CCE9235-69AE-11D9-BED3-505054503030}": ("gestión de cuentas de usuario", 1),
+    "{0CCE9237-69AE-11D9-BED3-505054503030}": ("gestión de grupos de seguridad", 1),
+}
+DIAS_REGISTROS = 90
+_HORA_LOCAL = re.compile(r"CMOS|Free-running|Reloj", re.I)
+
+
+def _problemas_registros(e: dict) -> tuple[list[str], bool]:
+    """Problemas de los registros de un equipo y si se pudo revisar la directiva de auditoría."""
+    r = e.get("registros") or {}
+    vig = r.get("vigilancia") or {}
+    centralizado = bool(vig.get("agentes_registros"))
+    problemas, conocido = [], True
+    if e["so"] == "linux":
+        if not r.get("journal_persistente") and not centralizado:
+            problemas.append("los registros se pierden al reiniciar")
+        if e["tipo"] == "servidor" and not r.get("auditd"):
+            problemas.append("sin auditd")
+        if not r.get("hora_origen"):
+            problemas.append("la hora no se sincroniza")
+        return problemas, conocido
+    dias = r.get("dias_seguridad")
+    seguridad = next((d for d in (r.get("diarios") or []) if isinstance(d, dict) and d.get("nombre") == "Security"), {})
+    if not centralizado:
+        if isinstance(dias, int) and dias < DIAS_REGISTROS:
+            problemas.append(f"el registro de seguridad solo guarda {dias} días")
+        elif dias is None and isinstance(seguridad.get("max_mb"), (int, float)) and seguridad["max_mb"] < 128:
+            problemas.append(f"registro de seguridad de {seguridad['max_mb']} MB")
+    auditoria = r.get("auditoria")
+    if isinstance(auditoria, dict):
+        faltan = [nombre for guid, (nombre, bits) in AUDITORIA_WINDOWS.items()
+                  if (int(auditoria.get(guid) or 0) & bits) != bits]
+        if faltan:
+            problemas.append(f"sin auditar {', '.join(faltan)}")
+    else:
+        conocido = False
+    if r.get("hora_origen") and _HORA_LOCAL.search(str(r["hora_origen"])):
+        problemas.append("la hora no se sincroniza con un servidor")
+    return problemas, conocido
+
+
+def registros_equipos(eqs, _inst):
+    """INC-05: los equipos registran lo necesario para investigar y lo guardan el tiempo suficiente."""
+    con = [e for e in eqs if e.get("registros")]
+    if not con:
+        return None
+    malos, detalles, revisados = [], [], 0
+    for e in con:
+        problemas, conocido = _problemas_registros(e)
+        if not problemas and not conocido:
+            continue  # sin permisos de administrador: no se sabe
+        revisados += 1
+        if problemas:
+            malos.append(e["nombre"])
+            detalles.append(f"{e['nombre']}: {'; '.join(problemas)}")
+    if not revisados:
+        return None
+    evidencia = {"equipos": revisados, "con_problemas": len(malos)}
+    if not malos:
+        return Resultado(Estado.CUMPLE, f"{_los(revisados, 'equipo revisado', 'equipos revisados').capitalize()} "
+                         f"{'registra' if revisados == 1 else 'registran'} inicios de sesión, procesos y cambios de cuentas "
+                         f"y {'guarda' if revisados == 1 else 'guardan'} los registros.", detalles, evidencia)
+    estado = Estado.NO_CUMPLE if len(malos) * 2 > revisados else Estado.PARCIAL
+    return Resultado(estado, f"{len(malos)} de {revisados} equipos sin los registros necesarios para investigar un incidente.",
+                     detalles[:20], evidencia)
+
+
+def registros_centralizados(eqs, _inst):
+    """INC-06: los registros salen de los equipos hacia un SIEM o servicio de vigilancia."""
+    con = [e for e in eqs if e.get("registros")]
+    if not con:
+        return None
+    def enviados(e):
+        return bool(((e["registros"].get("vigilancia")) or {}).get("agentes_registros"))
+    servidores = [e for e in con if e["tipo"] == "servidor"]
+    base = servidores or con
+    ok = [e for e in base if enviados(e)]
+    agentes = sorted({a for e in con for a in ((e["registros"].get("vigilancia") or {}).get("agentes_registros") or [])})
+    que = "servidores" if servidores else "equipos"
+    detalles = [f"Envío de registros: {', '.join(agentes)}"] if agentes else []
+    sin = [e["nombre"] for e in base if not enviados(e)]
+    if sin:
+        detalles.append(f"{que.capitalize()} sin enviar sus registros: {', '.join(sin[:20])}")
+    evidencia = {que: len(base), "envian": len(ok), "agentes": agentes}
+    if len(ok) == len(base):
+        return Resultado(Estado.CUMPLE, f"Todos los {que} revisados envían sus registros a un sistema central ({', '.join(agentes)}).",
+                         detalles, evidencia)
+    if ok:
+        return Resultado(Estado.PARCIAL, f"{len(ok)} de {len(base)} {que} envían sus registros a un sistema central.",
+                         detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"Ningún {'servidor' if servidores else 'equipo'} envía sus registros a un sistema "
+                     "central: nadie los vigila y un atacante puede borrarlos.", detalles, evidencia)
+
+
 def snmp_publico(_eqs, inst):
     """RED-15: aparatos que responden a SNMP con la comunidad de fábrica «public»."""
     probado = any(ev.datos.get("snmp_publico_probado") for ev in inst.buscar(tipo="descubrimiento_red"))
@@ -1575,6 +1689,9 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-11": (vulnerabilidades_dispositivos, ("vulnerabilidades_red", "descubrimiento_red")),
     "RED-16": (segmentacion, ("descubrimiento_red",)),
     "PRO-13": (linux_bastionado, ("equipo_proteccion",)),
+    "PRO-14": (edr, ("equipo_proteccion",)),
+    "INC-05": (registros_equipos, ("equipo_registros",)),
+    "INC-06": (registros_centralizados, ("equipo_registros",)),
     "RED-01": (wifi_protegida, ("equipo_wifi",)),
     "RED-12": (wifi_abiertas_guardadas, ("equipo_wifi",)),
     "PRO-08": (uac, ("equipo_proteccion",)),

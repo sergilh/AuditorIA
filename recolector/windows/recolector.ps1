@@ -982,6 +982,55 @@ if ($esAdmin) {
     }
 }
 
+# --- Registros, vigilancia y EDR ----------------------------------------------------------------------
+# Tamaño y antigüedad de los registros, directiva de auditoría (por GUID: no depende del idioma), registro de
+# PowerShell y línea de comandos, reenvío de eventos, servicios de SIEM/EDR/Sysmon y origen de la hora.
+# Solo se leen ajustes y nombres de servicio; ningún evento se copia.
+$registros = Intentar "registros" {
+    $diarios = @(foreach ($n in "Security", "System", "Application", "Microsoft-Windows-PowerShell/Operational", "Microsoft-Windows-Sysmon/Operational") {
+        $l = Get-WinEvent -ListLog $n -ErrorAction SilentlyContinue
+        if ($l) { [ordered]@{ nombre = $n; activado = [bool]$l.IsEnabled; max_mb = [math]::Round($l.MaximumSizeInBytes / 1MB); modo = "$($l.LogMode)"; eventos = $l.RecordCount } }
+    })
+    $diasSeguridad = $null
+    if ($esAdmin) {
+        $primero = Get-WinEvent -LogName Security -Oldest -MaxEvents 1 -ErrorAction SilentlyContinue
+        if ($primero) { $diasSeguridad = [int]((Get-Date) - $primero.TimeCreated).TotalDays }
+    }
+    $auditoria = $null
+    if ($esAdmin) {
+        $copiaDirectiva = Join-Path $env:TEMP ("auditoria-directiva-" + [guid]::NewGuid().ToString("N") + ".csv")
+        try {
+            $null = & auditpol.exe /backup "/file:$copiaDirectiva"
+            if (Test-Path -LiteralPath $copiaDirectiva) {
+                $auditoria = [ordered]@{}
+                foreach ($fila in @([IO.File]::ReadAllLines($copiaDirectiva) | Select-Object -Skip 1)) {  # copia propia de la directiva, no un fichero del usuario
+                    # Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting,Setting Value
+                    $campos = $fila -split ","
+                    $guid = $campos | Where-Object { $_ -match "^\{[0-9A-Fa-f-]{36}\}$" } | Select-Object -First 1
+                    if ($guid -and $campos[-1] -match "^\d+$") { $auditoria[$guid.ToUpper()] = [int]$campos[-1] }
+                }
+            }
+        } finally { Remove-Item -LiteralPath $copiaDirectiva -Force -ErrorAction SilentlyContinue }
+    }
+    $patronVigilancia = "Sense|CrowdStrike|Falcon|SentinelOne|Sentinel Agent|Sophos|Cortex XDR|Traps|Carbon Black|CbDefense|Trend Micro|ESET|Bitdefender|Huntress|Cybereason|Elastic|WithSecure|F-Secure|Kaspersky|Malwarebytes|Cisco Secure Endpoint|AMP for Endpoints|Panda|WatchGuard|Harmony|Check Point|Sysmon|winlogbeat|nxlog|Splunk|Wazuh|OSSEC|Azure Monitor|HealthService|Microsoft Monitoring Agent|fluent-bit|Graylog|Datadog|Rapid7|Insight Agent|Snare|Qualys|Tenable|Nessus Agent|Arctic Wolf|Blackpoint|Todyl|Barracuda XDR|Perch"
+    $vigilancia = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match $patronVigilancia -or $_.DisplayName -match $patronVigilancia } |
+        ForEach-Object { [ordered]@{ nombre = $_.Name; mostrar = $_.DisplayName; estado = "$($_.State)"; inicio = "$($_.StartMode)" } })
+    $horaOrigen = $null
+    try { $horaOrigen = ((& w32tm.exe /query /source) -join " ").Trim() } catch { }
+    [ordered]@{
+        diarios              = $diarios
+        dias_seguridad       = $diasSeguridad
+        auditoria            = $auditoria
+        linea_comandos       = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" "ProcessCreationIncludeCmdLine_Enabled"
+        powershell_bloques   = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging" "EnableScriptBlockLogging"
+        reenvio_eventos      = [bool](Test-Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager")
+        defender_endpoint    = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows Advanced Threat Protection\Status" "OnboardingState"
+        servicios_vigilancia = $vigilancia
+        hora_origen          = $horaOrigen
+    }
+}
+
 # --- Resultado ----------------------------------------------------------------------------------------
 $resultado = [ordered]@{
     formato           = "auditoria-recolector"
@@ -1010,6 +1059,7 @@ $resultado = [ordered]@{
     cuentas_locales   = $cuentasLocales
     laps              = $laps
     inicios_fallidos  = $iniciosFallidos
+    registros         = $registros
     red               = $redLocal
     internet          = $salidaInternet
     directorio        = $directorio
