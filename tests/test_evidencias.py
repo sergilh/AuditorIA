@@ -121,7 +121,8 @@ def test_modelo_claude_json_envia_esquema(catalogo):
 
 def test_modelos_de_politicas(catalogo):
     modelos = cargar_modelos(catalogo)
-    assert {m.control for m in modelos.values()} == {"GOB-02", "GOB-04", "CON-03", "INC-02", "PRV-02", "DAT-01"}
+    assert {m.control for m in modelos.values()} == {"GOB-02", "GOB-04", "CON-03", "INC-02", "PRV-02", "DAT-01",
+                                                         "IA-03"}
     assert len(modelos["encargado"].puntos) == 9  # art. 28.3 RGPD: objeto + letras a-h
 
 

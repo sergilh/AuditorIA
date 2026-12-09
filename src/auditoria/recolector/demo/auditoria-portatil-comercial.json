@@ -159,6 +159,16 @@
       "nombre": "WinRAR 6.02 (64 bits)",
       "version": "6.02.0",
       "editor": "win.rar GmbH"
+    },
+    {
+      "nombre": "ChatGPT",
+      "version": "1.2026.315",
+      "editor": "OpenAI"
+    },
+    {
+      "nombre": "DeepSeek",
+      "version": "1.4.2",
+      "editor": "DeepSeek"
     }
   ],
   "red": null,

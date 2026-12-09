@@ -764,6 +764,46 @@ def vulnerabilidades_dispositivos(_eqs, inst):
                      "muestran su versión.", detalles, evidencia)
 
 
+# --- Uso de IA -----------------------------------------------------------------------------------------
+
+def herramientas_ia(eqs, _inst):
+    """IA-01: herramientas de IA instaladas. Si no hay ninguna no se concluye nada (se puede usar por el navegador)."""
+    from auditoria.recolector.ia import TEXTO_TIPO
+
+    con_lista = [e for e in eqs if e.get("ia") is not None]
+    usos: dict[str, tuple[str, list[str]]] = {}
+    for e in con_lista:
+        for h in e["ia"]:
+            usos.setdefault(h["herramienta"], (h["tipo"], []))[1].append(e["nombre"])
+    if not usos:
+        return None
+    detalles = [f"{h} ({TEXTO_TIPO.get(t, t)}): {', '.join(n)}" for h, (t, n) in sorted(usos.items())]
+    detalles.append("Solo se ven los programas instalados: el uso desde el navegador o con extensiones no aparece.")
+    equipos = {n for _, ns in usos.values() for n in ns}
+    una = len(usos) == 1
+    resumen = (f"Hay {_cuantos(len(usos), 'herramienta de IA instalada', 'herramientas de IA instaladas')} en "
+               f"{_cuantos(len(equipos), 'equipo', 'equipos')}: confirmar que "
+               f"{'está aprobada' if una else 'están aprobadas'} y con qué datos se "
+               f"{'usa' if una else 'usan'}.")
+    return Resultado(Estado.PARCIAL, resumen,
+                     detalles, {"herramientas": {h: n for h, (_, n) in usos.items()}, "revisados": len(con_lista)})
+
+
+def ia_sin_garantias(eqs, _inst):
+    """IA-02: herramientas de IA de proveedores sin garantías de protección de datos en la UE."""
+    malos = {}
+    for e in eqs:
+        for h in e.get("ia") or []:
+            if h["tipo"] == "sin_garantias":
+                malos.setdefault(h["herramienta"], []).append(e["nombre"])
+    if not malos:
+        return None  # el plan (gratuito o de empresa) de las demás no se ve desde el equipo
+    detalles = [f"{h}: {', '.join(n)}" for h, n in sorted(malos.items())]
+    return Resultado(Estado.NO_CUMPLE, f"Hay IA de proveedores que tratan los datos fuera de la UE sin garantías "
+                     f"reconocidas por el RGPD ({', '.join(sorted(malos))}).", detalles,
+                     {"sin_garantias": sorted(malos)})
+
+
 # control → (comprobación, tipos de evidencia en que se apoya)
 COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-01": (antivirus, ("equipo_proteccion",)),
@@ -792,6 +832,8 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-10": (cifrado_fijos, ("equipo_proteccion",)),
     "COP-05": (copia_puestos, ("equipo_copias",)),
     "COP-03": (restauracion_probada, ("prueba_restauracion",)),
+    "IA-01": (herramientas_ia, ("equipo_ia",)),
+    "IA-02": (ia_sin_garantias, ("equipo_ia",)),
     "PAR-05": (software_sin_soporte, ("software_instalado",)),
     "PAR-06": (acceso_remoto, ("software_instalado",)),
     "CON-04": (bloqueo_cuentas, ("directorio_activo",)),

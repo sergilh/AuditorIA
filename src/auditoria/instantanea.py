@@ -32,6 +32,7 @@ AGENTES: dict[str, tuple[str, list[str]]] = {
     "copias": ("Copias de seguridad", ["copias"]),
     "datos": ("Datos y nube", ["datos"]),
     "gobierno": ("Gobierno y personas", ["gobierno", "formacion", "incidentes", "proveedores"]),
+    "ia": ("Uso de IA", ["ia"]),
 }
 
 Fuente = Literal["escaneo", "m365", "google", "intune", "defender", "recolector", "documento", "declaracion"]

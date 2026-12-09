@@ -86,3 +86,17 @@
     - {id: plazos, texto: "Plazos de supresión de los datos."}
     - {id: medidas, texto: "Descripción general de las medidas de seguridad."}
     - {id: revision, texto: "Fecha de la última revisión (no más de 2 años)."}
+
+- id: uso_ia
+  nombre: Normas de uso de la inteligencia artificial
+  control: IA-03
+  fuente: Reglamento (UE) 2024/1689 de IA (arts. 4, 26 y 50); RGPD arts. 5, 28 y 32; ISO/IEC 42001 anexo A
+  puntos:
+    - {id: herramientas, texto: "Qué herramientas de IA están permitidas para trabajar y con qué cuenta (de empresa, no personal)."}
+    - {id: datos_prohibidos, texto: "Qué datos no se pueden meter en una IA: personales, de salud, de clientes, contraseñas y documentos confidenciales."}
+    - {id: revision_humana, texto: "Todo lo que produce la IA lo revisa una persona antes de usarlo, enviarlo o publicarlo (puede inventar datos)."}
+    - {id: automatizaciones, texto: "Las automatizaciones o agentes con IA necesitan aprobación previa, permisos mínimos y aprobación humana de las acciones importantes."}
+    - {id: transparencia, texto: "Se avisa a clientes y usuarios cuando hablan con una IA o cuando el contenido publicado es generado."}
+    - {id: formacion, texto: "Formación del personal en el uso de la IA y registro de quién la ha recibido."}
+    - {id: incidentes, texto: "Qué hacer si se han metido datos indebidos en una IA o esta ha causado un error."}
+    - {id: aceptacion, texto: "Aceptación por el personal y fecha de aprobación o de la última revisión (no más de 12 meses)."}

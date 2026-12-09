@@ -57,6 +57,8 @@ class Referencias(BaseModel):
     rgpd: list[str] = Field(default_factory=list)
     ens: list[str] = Field(default_factory=list)
     iso27001: list[str] = Field(default_factory=list)
+    ai_act: list[str] = Field(default_factory=list)  # Reglamento (UE) 2024/1689 de IA, artículos
+    iso42001: list[str] = Field(default_factory=list)  # ISO/IEC 42001:2023, anexo A
 
 
 class Control(BaseModel):

@@ -161,6 +161,11 @@
       "nombre": "Veeam Agent for Microsoft Windows",
       "version": "6.3.0.177",
       "editor": "Veeam Software Group GmbH"
+    },
+    {
+      "nombre": "ChatGPT",
+      "version": "1.2026.315",
+      "editor": "OpenAI"
     }
   ],
   "red": null,

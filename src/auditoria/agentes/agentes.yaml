@@ -30,6 +30,7 @@ agentes:
   copias: {}
   datos: {}
   gobierno: {}
+  ia: {}
 
 # Cierre: una llamada cada uno, sobre los hallazgos ya reunidos.
 cierre:
