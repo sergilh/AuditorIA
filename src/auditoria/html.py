@@ -75,6 +75,15 @@ tbody tr:nth-child(even) td { background: #fcfbfe; }
 .cifra span { font-size: 12.5px; color: var(--suave); }
 .cifra.ok b { color: var(--ok); } .cifra.medio b { color: var(--medio); } .cifra.mal b { color: var(--mal); }
 .cifra.morado b { color: var(--morado); }
+.grafico { margin: 10px 0 18px; }
+.grafico svg { width: 100%; height: auto; display: block; }
+.portada.compacta { min-height: 0; padding-bottom: 6px; border-bottom: 1px solid var(--linea); }
+.portada.compacta .eyebrow { margin-top: 26px; }
+.portada.compacta h1 { font-size: 36px; margin: 8px 0 4px; }
+.portada.compacta h1 span { display: inline; margin-left: .25em; }
+.portada.compacta .confidencial { display: none; }
+.portada.compacta .lema { font-size: 15px; margin: 4px 0 14px; }
+.portada.compacta .ficha-portada { grid-template-columns: repeat(4, 1fr); padding-top: 12px; }
 .control { border: 1px solid var(--linea); border-radius: 14px; padding: 4px 20px 12px; margin: 14px 0;
            background: #fff; }
 .control h3 { margin-top: 14px; }
@@ -90,6 +99,9 @@ tbody tr:nth-child(even) td { background: #fcfbfe; }
   .marca-texto { background: none; color: var(--morado); -webkit-text-fill-color: var(--morado); }
   body { padding: 0; max-width: none; font-size: 11.5px; }
   .portada { min-height: 255mm; break-after: page; }
+  .portada.compacta { min-height: 0; break-after: auto; }
+  .portada.compacta .eyebrow { margin-top: 0; }
+  .grafico { break-inside: avoid; }
   .portada .eyebrow { margin-top: 60mm; }
   .seccion { break-before: page; margin-top: 0; }
   .seccion:first-of-type { break-before: auto; }
@@ -103,6 +115,9 @@ tbody tr:nth-child(even) td { background: #fcfbfe; }
 # Iconos del Markdown → puntos de color (el Markdown sigue legible por sí solo).
 PUNTOS = {"🟢": "ok", "🟡": "medio", "🟠": "alto", "🔴": "mal", "⚪": "na", "❔": "sin"}
 _CIFRAS = re.compile(r"^<!-- cifras (.*) -->$")
+_GRAFICO = re.compile(r"^<!-- grafico (\{.*\}) -->$")
+COLORES = {"ok": "#1f9d6b", "medio": "#e0a106", "alto": "#e8742c", "mal": "#d64545", "sin": "#a7a3b3",
+           "morado": "#7b3fe4"}
 
 
 def _en_linea(texto: str) -> str:
@@ -158,7 +173,38 @@ def _cifras(texto: str) -> str:
         for c, texto_, clase in tarjetas if c in valores) + "</div>"
 
 
-def markdown_a_html(md: str, titulo: str, documento_corto: bool = False) -> str:
+def _grafico(texto: str) -> str:
+    """Barras horizontales en SVG (se imprimen siempre, a diferencia de los fondos CSS).
+
+    `{"filas": [[etiqueta, valor, clase, texto_del_valor], ...], "max": 100}`; un valor nulo se dibuja vacío.
+    """
+    import json
+
+    try:
+        datos = json.loads(texto)
+        filas = [(str(f[0]), f[1], str(f[2]), str(f[3])) for f in datos["filas"]][:20]
+        maximo = float(datos.get("max") or 100)
+    except (ValueError, KeyError, IndexError, TypeError):
+        return ""
+    ancho, alto_fila, x0, barra = 760, 21, 330, 300
+    partes = [f'<svg viewBox="0 0 {ancho} {alto_fila * len(filas) + 6}" role="img" '
+              f'font-family="Inter, Segoe UI, system-ui, sans-serif">']
+    for n, (etiqueta, valor, clase, texto_valor) in enumerate(filas):
+        y = n * alto_fila + 4
+        color = COLORES.get(clase, COLORES["morado"])
+        largo = 0 if not isinstance(valor, (int, float)) else max(0.0, min(1.0, valor / maximo)) * barra
+        partes.append(f'<text x="{x0 - 12}" y="{y + 15}" text-anchor="end" font-size="13" fill="#17151f">'
+                      f'{html.escape(etiqueta if len(etiqueta) <= 44 else etiqueta[:43] + "…")}</text>'
+                      f'<rect x="{x0}" y="{y + 4}" width="{barra}" height="14" rx="7" fill="#f3eefc"/>'
+                      + (f'<rect x="{x0}" y="{y + 4}" width="{max(largo, 8):.0f}" height="14" rx="7" fill="{color}"/>'
+                         if largo else "")
+                      + f'<text x="{x0 + barra + 12}" y="{y + 15}" font-size="13" font-weight="600" fill="{color}">'
+                        f'{html.escape(texto_valor[:24])}</text>')
+    partes.append("</svg>")
+    return f'<div class="grafico">{"".join(partes)}</div>'
+
+
+def markdown_a_html(md: str, titulo: str, documento_corto: bool = False, cabecera_compacta: bool = False) -> str:
     salida: list[str] = []
     lineas = md.splitlines()
     i = 0
@@ -174,14 +220,20 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False) -> str:
     while i < len(lineas):
         linea = lineas[i]
         cifras = _CIFRAS.match(linea.strip())
+        grafico = _GRAFICO.match(linea.strip())
         if linea.startswith("# "):
             meta = []
             while i + 1 < len(lineas) and not lineas[i + 1].startswith("## "):
                 i += 1
                 meta.append(lineas[i])
-            salida.append(_portada(linea[2:], meta))
+            portada = _portada(linea[2:], meta)
+            if cabecera_compacta:
+                portada = portada.replace('<header class="portada">', '<header class="portada compacta">', 1)
+            salida.append(portada)
         elif cifras:
             salida.append(_cifras(cifras.group(1)))
+        elif grafico:
+            salida.append(_grafico(grafico.group(1)))
         elif linea.startswith("## "):
             cerrar("seccion")
             texto = linea[3:]
@@ -236,6 +288,15 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False) -> str:
     css = CSS.replace("__PIE__", MARCA["pie"].replace('"', "'"))
     if documento_corto:
         css = css.replace(".seccion { break-before: page; margin-top: 0; }", ".seccion { margin-top: 24px; }")
+    if cabecera_compacta:  # resumen de dos páginas: todo más apretado
+        css += """
+.seccion { margin-top: 18px; } h2 { font-size: 22px; margin: 2px 0 8px; } .seccion > .eyebrow { margin-bottom: 0; }
+.cifras { margin: 8px 0 6px; } .cifra { padding: 8px 14px; } .cifra b { font-size: 24px; }
+.portada.compacta .lema { display: none; } .portada.compacta .eyebrow { margin-top: 14px; }
+.marca-texto { font-size: 30px; } .cierre { margin-top: 18px; padding: 14px 22px; }
+.cierre b { font-size: 17px; } table { margin: 6px 0; } td, th { padding-top: 6px; padding-bottom: 6px; }
+@media print { body { font-size: 10.5px; } .portada.compacta h1 { font-size: 28px; } .seccion { break-inside: avoid; } }
+"""
     cuerpo = "\n".join(salida)
     return (f'<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'

@@ -288,6 +288,13 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
 
     @app.get("/clientes/{dominio}/informe", response_class=HTMLResponse)
     def informe(dominio: str):
+        return pagina_informe(dominio, "html")
+
+    @app.get("/clientes/{dominio}/resumen", response_class=HTMLResponse)
+    def resumen(dominio: str):
+        return pagina_informe(dominio, "resumen.html")
+
+    def pagina_informe(dominio: str, sufijo: str):
         from auditoria.cli import _generar_informe
 
         exigir(dominio)
@@ -296,7 +303,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         salida = almacen.ruta(dominio, "md")
         _generar_informe(catalogo, [*fuentes, sesion.hallazgos()], sesion.empresa, dominio, salida, perfil,
                          sesion.revision)
-        html = cifrado.leer_texto(salida.with_suffix(".html"))
+        html = cifrado.leer_texto(almacen.ruta(dominio, sufijo))
         boton = ('<p class="no-imprimir" style="text-align:right"><button onclick="window.print()">Guardar como PDF'
                  '</button> <a href="/clientes/' + dominio + '">Volver</a></p>')
         return html.replace("<body>", "<body>\n" + boton, 1)

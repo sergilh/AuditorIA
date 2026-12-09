@@ -1,0 +1,79 @@
+"""Escaneo externo de demostración: un dominio ficticio con respuestas realistas, sin tocar internet.
+
+Sirve para enseñar la herramienta (`auditoria demo`) con una pyme típica: correo con SPF blando y DMARC
+sin aplicar, web con cabeceras incompletas y versión antigua a la vista, un subdominio huérfano en Azure,
+acceso remoto expuesto y el dominio a punto de caducar.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from auditoria.escaneo.contexto import Certificado, Contexto, RespuestaHTTP
+
+IP_WEB = "203.0.113.10"  # rangos de documentación (RFC 5737): nunca son de nadie
+IP_VPN = "203.0.113.25"
+IP_CORREO = "198.51.100.7"
+
+
+class ResolutorDemo:
+    def __init__(self, dominio: str):
+        d = dominio
+        self.zona: dict[tuple[str, str], list[str]] = {
+            (d, "TXT"): ["v=spf1 include:spf.protection.outlook.com ~all", "MS=ms12345678"],
+            ("spf.protection.outlook.com", "TXT"): ["v=spf1 ip4:40.92.0.0/15 ip4:52.100.0.0/14 -all"],
+            (f"_dmarc.{d}", "TXT"): [f"v=DMARC1; p=none; rua=mailto:dmarc@{d}"],
+            (f"selector1._domainkey.{d}", "TXT"): ["v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"],
+            (d, "MX"): [f"0 {d.replace('.', '-')}.mail.protection.outlook.com."],
+            (d, "A"): [IP_WEB],
+            (f"www.{d}", "A"): [IP_WEB],
+            (f"vpn.{d}", "A"): [IP_VPN],
+            (f"correo.{d}", "A"): [IP_CORREO],
+            (f"pruebas.{d}", "CNAME"): ["gestoria-pruebas-2019.azurewebsites.net."],
+        }
+
+    def txt(self, nombre: str) -> list[str]:
+        return list(self.zona.get((nombre.rstrip("."), "TXT"), []))
+
+    def registros(self, nombre: str, tipo: str) -> list[str]:
+        return list(self.zona.get((nombre.rstrip("."), tipo), []))
+
+
+class WebDemo:
+    def obtener(self, url: str) -> RespuestaHTTP:
+        if url.startswith("http://"):
+            return RespuestaHTTP(301, {"location": url.replace("http://", "https://", 1)})
+        return RespuestaHTTP(200, {"server": "Apache/2.4.29 (Ubuntu)", "x-powered-by": "PHP/7.2.24",
+                                   "x-content-type-options": "nosniff"})
+
+    def certificado(self, host: str) -> Certificado:
+        return Certificado(valido=True, dias_restantes=41, emisor="R11 (Let's Encrypt)")
+
+
+class CTDemo:
+    def __init__(self, dominio: str):
+        self.dominio = dominio
+
+    def nombres(self, dominio: str) -> list[str]:
+        return [f"{s}.{dominio}" for s in ("www", "vpn", "correo", "pruebas", "autodiscover")]
+
+
+class RDAPDemo:
+    def caducidad(self, dominio: str):
+        return datetime.now(timezone.utc) + timedelta(days=23)
+
+
+class ExposicionDemo:
+    DATOS = {
+        IP_WEB: {"ports": [80, 443], "vulns": ["CVE-2021-44790", "CVE-2022-22720"], "tags": []},
+        IP_VPN: {"ports": [443, 3389], "vulns": [], "tags": []},
+        IP_CORREO: {"ports": [21, 443], "vulns": [], "tags": []},
+    }
+
+    def host(self, ip: str):
+        return self.DATOS.get(ip)
+
+
+def contexto_demo(dominio: str) -> Contexto:
+    return Contexto(resolutor=ResolutorDemo(dominio), web=WebDemo(), ct=CTDemo(dominio), rdap=RDAPDemo(),
+                    exposicion=ExposicionDemo())
