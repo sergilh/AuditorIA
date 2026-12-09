@@ -7,16 +7,24 @@ from pathlib import Path
 from auditoria.instantanea import Instantanea
 import tempfile
 
-from auditoria.recolector.importar import FORMATO_RESTAURACION, FORMATO_SONDA, extraer_zip, leer, normalizar
+from auditoria.recolector.importar import (FORMATO_RESTAURACION, FORMATO_SONDA, es_resultado_sonda, extraer_zip, leer,
+                                           normalizar)
 
 OBLIGATORIAS = ("equipo", "sistema", "parches", "antivirus", "cortafuegos", "administradores", "bloqueo",
                 "servicios", "copias", "software", "errores")
 
+claves = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--claves=")), None)
 argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
 rutas = [p for a in argumentos for p in (sorted(Path(a).glob("*.json")) + sorted(Path(a).glob("*.zip"))
+                                           + sorted(Path(a).glob("*.zip.cifrado"))
                                            if Path(a).is_dir() else [Path(a)])]
+if "--cifrado" in sys.argv and not any(r.name.endswith(".zip.cifrado") for r in rutas):
+    sys.exit("La sonda no ha dejado el resultado cifrado.")
+if "--cifrado" in sys.argv and any(r.suffix == ".json" or r.name.endswith(".zip") for r in rutas):
+    sys.exit("La sonda ha dejado ficheros sin cifrar junto al cifrado.")
 temporal = Path(tempfile.mkdtemp())
-rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.stem) if r.suffix == ".zip" else [r])]
+rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.name, Path(claves) if claves else None)
+                                    if es_resultado_sonda(r) else [r])]
 if not rutas:
     sys.exit("No se ha generado ningún fichero.")
 sondas = 0

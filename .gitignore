@@ -16,5 +16,8 @@ informes/
 auditoria-*.json
 !src/auditoria/recolector/demo/auditoria-*.json
 sonda-*.zip
+sonda-*.zip.cifrado
+# Clave pública de la sonda: cada consultor la suya
+recolector/windows/clave-publica.xml
 sonda.json
 salida-sonda/

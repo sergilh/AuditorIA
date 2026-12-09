@@ -484,15 +484,39 @@ def importar(inst: Instantanea, rutas: list[Path], demostracion: bool = False) -
     return equipos
 
 
-def extraer_zip(ruta: Path, destino: Path) -> list[Path]:
-    """Saca del .zip de la sonda los ficheros JSON (sin carpetas ni rutas) y los valida todos."""
+def es_resultado_sonda(ruta: Path) -> bool:
+    """El .zip de la sonda, cifrado (.zip.cifrado) o no."""
+    nombre = Path(ruta).name.lower()
+    return nombre.endswith(".zip") or nombre.endswith(".zip.cifrado")
+
+
+def extraer_zip(ruta: Path, destino: Path, carpeta_claves: Path | None = None) -> list[Path]:
+    """Saca del .zip de la sonda los ficheros JSON (sin carpetas ni rutas) y los valida todos.
+
+    Si el .zip viene cifrado con la clave pública del consultor, se abre con su clave privada, que está en
+    `carpeta_claves`/claves (la carpeta de los diagnósticos)."""
+    import io
     import zipfile
+
+    from auditoria.recolector import paquete
 
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
     salida = []
+    with open(ruta, "rb") as f:
+        cabecera = f.read(len(paquete.MAGIA))
+    origen = ruta
+    if paquete.es_paquete(cabecera):
+        if Path(ruta).stat().st_size > MAX_ZIP:
+            raise ErrorRecolector(f"{Path(ruta).name}: demasiado grande para ser de la sonda.")
+        if carpeta_claves is None:
+            raise ErrorRecolector(f"{Path(ruta).name}: está cifrado y no se sabe dónde está la clave privada.")
+        try:
+            origen = io.BytesIO(paquete.descifrar_paquete(Path(ruta).read_bytes(), carpeta_claves, Path(ruta).name))
+        except paquete.ErrorPaquete as exc:
+            raise ErrorRecolector(str(exc)) from exc
     try:
-        with zipfile.ZipFile(ruta) as z:
+        with zipfile.ZipFile(origen) as z:
             miembros = [m for m in z.infolist() if not m.is_dir() and m.filename.lower().endswith(".json")]
             if not miembros:
                 raise ErrorRecolector(f"{Path(ruta).name}: el .zip no contiene ficheros de la sonda.")

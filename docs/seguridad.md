@@ -29,6 +29,17 @@ O de forma permanente para tu usuario: `Configuración > Sistema > Información 
 - Para entregar el informe al cliente, el panel lo muestra y permite guardarlo como PDF; desde la línea de órdenes, `auditoria descifrar informes/DOMINIO.html --salida entrega/informe.html` saca una copia legible. Borra esa copia cuando ya no haga falta.
 - Sin la variable, la herramienta funciona como antes (sin cifrar) y el panel avisa al arrancar.
 
+### Resultado de la sonda cifrado
+
+La sonda corre en el PC del cliente y no debe llevar ningún secreto, así que usa la **clave pública** del consultor:
+
+1. Una vez, en tu equipo (con `AUDITORIA_CLAVE_DATOS` definida): `auditoria claves`. Crea `informes/claves/sonda-privada.pem` (protegida con tu contraseña de datos) y `informes/claves/clave-publica.xml`.
+2. Copia `clave-publica.xml` junto a `sonda.ps1` (`recolector\windows\`). No es secreta.
+3. La sonda deja entonces `sonda-EQUIPO-fecha.zip.cifrado` y borra el .zip y los JSON sin cifrar. Solo tu clave privada lo abre, y si alguien lo modifica se detecta.
+4. Súbelo al panel o cárgalo con `auditoria recolector DOMINIO fichero.zip.cifrado` como siempre.
+
+Sin `clave-publica.xml`, la sonda avisa y deja el .zip sin cifrar. Si cambias las claves (`--reemplazar`), los `.cifrado` anteriores ya no se pueden abrir.
+
 El cifrado de la herramienta **no sustituye** al cifrado del disco: protege los datos de clientes aunque se copie la carpeta, pero el disco cifrado protege también todo lo demás del equipo.
 
 **Lo que tiene que hacer el consultor:**

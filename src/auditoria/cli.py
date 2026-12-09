@@ -722,18 +722,18 @@ def _cmd_recolector(args) -> int:
     else:
         import tempfile
 
-        from auditoria.recolector.importar import extraer_zip
+        from auditoria.recolector.importar import es_resultado_sonda, extraer_zip
 
         rutas = []
         temporal = Path(tempfile.mkdtemp(prefix="auditoria-sonda-"))
         for r in args.ficheros:
             r = Path(r)
             if r.is_dir():
-                rutas += sorted(r.glob("*.json")) + sorted(r.glob("*.zip"))
+                rutas += sorted(r.glob("*.json")) + sorted(r.glob("*.zip")) + sorted(r.glob("*.zip.cifrado"))
             else:
                 rutas.append(r)
         try:
-            rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.stem) if r.suffix.lower() == ".zip"
+            rutas = [x for r in rutas for x in (extraer_zip(r, temporal / r.name, base) if es_resultado_sonda(r)
                                                  else [r])]
         except (OSError, ErrorRecolector) as exc:
             shutil.rmtree(temporal, ignore_errors=True)
@@ -858,6 +858,24 @@ def _cmd_cifrar(args) -> int:
         return 2
     print(f"Cifrados {len(hechos)} ficheros en {carpeta}." if hechos else f"Todo estaba ya cifrado en {carpeta}.")
     print("Guarda la contraseña en un gestor de contraseñas: sin ella no se pueden recuperar los datos.")
+    return 0
+
+
+def _cmd_claves(args) -> int:
+    """Par de claves para que la sonda entregue su resultado cifrado."""
+    from pathlib import Path
+
+    from auditoria.recolector import paquete
+
+    try:
+        privada, publica = paquete.generar(Path(args.carpeta), args.reemplazar)
+    except (paquete.ErrorPaquete, cifrado.ErrorCifrado) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"Clave privada (protegida con tu contraseña de datos): {privada}")
+    print(f"Clave pública: {publica}")
+    print("Copia la clave pública junto a sonda.ps1 (recolector\\windows\\clave-publica.xml). La sonda la usará "
+          "sola y dejará un .zip.cifrado que solo se abre en este equipo. La clave pública no es secreta.")
     return 0
 
 
@@ -1130,6 +1148,10 @@ def main(argv: list[str] | None = None) -> int:
     ci = sub.add_parser("cifrar", help="Cifra los datos de clientes ya guardados (necesita AUDITORIA_CLAVE_DATOS)")
     ci.add_argument("--carpeta", default="informes")
     ci.set_defaults(func=_cmd_cifrar)
+    cl = sub.add_parser("claves", help="Crea las claves para que la sonda entregue su resultado cifrado")
+    cl.add_argument("--carpeta", default="informes")
+    cl.add_argument("--reemplazar", action="store_true", help="Cambiar las claves (los .cifrado antiguos no se abrirán)")
+    cl.set_defaults(func=_cmd_claves)
     de = sub.add_parser("descifrar", help="Saca una copia legible de un fichero cifrado (p. ej. el informe)")
     de.add_argument("fichero")
     de.add_argument("--salida", help="Dónde guardar la copia (por defecto, NOMBRE-legible junto al original)")

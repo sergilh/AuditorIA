@@ -38,6 +38,10 @@ Requisitos en los demás equipos (los habituales en un dominio; en un grupo de t
 
 La autorización firmada debe cubrir la revisión interna de la red y la ejecución temporal del recolector en los equipos.
 
+### Resultado cifrado
+
+Si junto a `sonda.ps1` está `clave-publica.xml` (se crea con `auditoria claves`, ver [seguridad.md](seguridad.md)), la sonda deja un `.zip.cifrado` que solo se abre en el equipo del consultor, y borra todo lo que no va cifrado. Se carga igual que el .zip.
+
 ## Vulnerabilidades de router, NAS, cámaras e impresoras
 
 Con `-Red` (o la sonda), el recolector guarda además lo que cada dispositivo **muestra de sí mismo** al conectarse: la cabecera `Server` y el título de su web, el certificado HTTPS, el saludo de SSH y FTP y el servidor RTSP de las cámaras. No envía contraseñas ni intenta nada más.
@@ -116,5 +120,4 @@ Los nombres de usuario se guardan con seudónimo en lo que verán los agentes de
 ## Pendiente
 
 - Firmar los scripts (hace falta un certificado de firma de código de AuditorIA). Sin firma, Windows puede pedir confirmación o bloquearlo si hay Control de aplicaciones.
-- Cifrar el fichero antes de enviarlo por el portal.
-- Leer los equipos del dominio a distancia desde un único equipo (hoy se pasa por cada uno).
+- Cifrar también el JSON del recolector cuando se pasa a mano en un solo equipo (la sonda ya cifra su .zip).

@@ -23,7 +23,7 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 · Evidencias reunidas: {% if tecnica.evidencias %}<a href="/clientes/{{ dominio }}/evidencias">{{ tecnica.evidencias }}</a>{% else %}0{% endif %}</p>
 <div class="fila" style="align-items:end">
 <form method="post" action="/clientes/{{ dominio }}/recolector" enctype="multipart/form-data">
-<label>Resultado de la sonda (.zip) o ficheros del recolector<input type="file" name="ficheros" accept=".json,.zip" multiple required></label>
+<label>Resultado de la sonda (.zip o .zip.cifrado) o ficheros del recolector<input type="file" name="ficheros" accept=".json,.zip,.cifrado" multiple required></label>
 <button class="sec">Subir y comprobar</button></form>
 <form method="post" action="/clientes/{{ dominio }}/recolector/demo"><button class="sec">Equipos de demostración</button></form>
 <form method="post" action="/clientes/{{ dominio }}/auditar">

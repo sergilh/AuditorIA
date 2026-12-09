@@ -144,3 +144,99 @@ def test_m365_crudo_cifrado(tmp_path, con_clave):
     assert b"ana@pyme.es" not in ruta.read_bytes()
     assert m.leer(ruta)["usuarios"] == ["ana@pyme.es"]
     assert json.loads(cifrado.leer_texto(ruta))["formato"] == m.FORMATO
+
+
+# ---------- resultado de la sonda cifrado con la clave pública del consultor
+
+def _zip_de_sonda(tmp_path):
+    import zipfile
+
+    from auditoria.recolector.importar import ficheros_demo
+
+    ruta = tmp_path / "sonda-PC-20261209-1000.zip"
+    with zipfile.ZipFile(ruta, "w") as z:
+        for f in ficheros_demo():
+            if f.name.startswith("auditoria-"):
+                z.write(f, f.name)
+    return ruta
+
+
+def test_claves_y_paquete_de_la_sonda(tmp_path, con_clave, monkeypatch, capsys):
+    from cryptography.hazmat.primitives import serialization
+
+    from auditoria.recolector import paquete
+    from auditoria.recolector.importar import extraer_zip
+
+    informes = tmp_path / "informes"
+    assert main(["claves", "--carpeta", str(informes)]) == 0
+    privada = informes / "claves" / paquete.PRIVADA
+    publica_xml = (informes / "claves" / paquete.PUBLICA).read_text(encoding="utf-8")
+    assert publica_xml.startswith("<RSAKeyValue><Modulus>") and "PRIVATE" not in publica_xml
+    assert cifrado.esta_cifrado(privada.read_bytes())
+    assert main(["claves", "--carpeta", str(informes)]) == 2  # no pisa unas claves que ya existen
+    assert "--reemplazar" in capsys.readouterr().err
+
+    clave = serialization.load_pem_private_key(cifrado.leer_bytes(privada), CLAVE.encode())
+    zip_ = _zip_de_sonda(tmp_path)
+    paquete_ruta = tmp_path / (zip_.name + ".cifrado")
+    paquete_ruta.write_bytes(paquete.cifrar_paquete(zip_.read_bytes(), clave.public_key()))
+    zip_.unlink()
+    assert b"PORTATIL" not in paquete_ruta.read_bytes()
+
+    extraidos = extraer_zip(paquete_ruta, tmp_path / "x", informes)
+    assert any(p.name.startswith("auditoria-") for p in extraidos)
+
+    # alterado: se rechaza
+    malo = tmp_path / "malo.zip.cifrado"
+    datos = bytearray(paquete_ruta.read_bytes())
+    datos[len(datos) // 2] ^= 1
+    malo.write_bytes(bytes(datos))
+    from auditoria.recolector.importar import ErrorRecolector
+    with pytest.raises(ErrorRecolector, match="modificado|dañado"):
+        extraer_zip(malo, tmp_path / "y", informes)
+    # sin contraseña no se abre
+    monkeypatch.delenv(cifrado.VARIABLE)
+    with pytest.raises(ErrorRecolector, match=cifrado.VARIABLE):
+        extraer_zip(paquete_ruta, tmp_path / "z", informes)
+
+
+def test_cli_recolector_con_paquete_cifrado(tmp_path, con_clave):
+    from cryptography.hazmat.primitives import serialization
+
+    from auditoria.recolector import paquete
+
+    informes = tmp_path / "informes"
+    paquete.generar(informes)
+    clave = serialization.load_pem_private_key(
+        cifrado.leer_bytes(informes / "claves" / paquete.PRIVADA), CLAVE.encode())
+    zip_ = _zip_de_sonda(tmp_path)
+    origen = tmp_path / "usb"
+    origen.mkdir()
+    (origen / (zip_.name + ".cifrado")).write_bytes(paquete.cifrar_paquete(zip_.read_bytes(), clave.public_key()))
+    assert main(["recolector", "cliente.es", str(origen), "--carpeta", str(informes), "--sin-vulnerabilidades"]) == 0
+    assert Instantanea.cargar(informes / "cliente.es.instantanea.json").evidencias
+
+
+def test_otra_clave_no_abre_el_paquete(tmp_path, con_clave):
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from auditoria.recolector import paquete
+
+    paquete.generar(tmp_path)
+    ajena = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+    datos = paquete.cifrar_paquete(b"zip", ajena)
+    with pytest.raises(paquete.ErrorPaquete, match="otra clave"):
+        paquete.descifrar_paquete(datos, tmp_path)
+
+
+def test_la_sonda_cifra_con_el_mismo_formato():
+    """La sonda (PowerShell) y paquete.py tienen que coincidir en el formato."""
+    from pathlib import Path
+
+    from auditoria.recolector import paquete
+
+    texto = (Path(__file__).parents[1] / "recolector" / "windows" / "sonda.ps1").read_text(encoding="utf-8-sig")
+    assert paquete.MAGIA.decode().strip() in texto
+    assert "$rsa.Encrypt($secreto, $true)" in texto  # OAEP
+    assert "HMACSHA256" in texto and "CipherMode]::CBC" in texto
+    assert "Remove-Item -LiteralPath $zip" in texto  # no deja el .zip sin cifrar

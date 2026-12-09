@@ -377,7 +377,7 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     @app.post("/clientes/{dominio}/recolector")
     async def subir_recolector(dominio: str, ficheros: list[UploadFile] = File(...)):
         """Ficheros JSON del recolector (uno por equipo). Se validan todos antes de guardar ninguno."""
-        from auditoria.recolector.importar import ErrorRecolector, extraer_zip, leer
+        from auditoria.recolector.importar import ErrorRecolector, es_resultado_sonda, extraer_zip, leer
 
         exigir(dominio)
         if len(ficheros) > MAX_FICHEROS:
@@ -393,10 +393,10 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                 if len(datos) > MAX_SUBIDA:
                     raise HTTPException(400, f"{nombre}: pasa de 30 MB")
                 try:
-                    if nombre.lower().endswith(".zip"):  # resultado de la sonda
+                    if es_resultado_sonda(Path(nombre)):  # resultado de la sonda (cifrado o no)
                         zip_ = temporal / f".{nombre}"
                         zip_.write_bytes(datos)
-                        extraer_zip(zip_, temporal)
+                        extraer_zip(zip_, temporal, almacen.carpeta)
                         zip_.unlink()
                         continue
                     ruta = temporal / (nombre if nombre.endswith(".json") else nombre + ".json")
