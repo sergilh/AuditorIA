@@ -77,6 +77,8 @@ def base(**cambios):
             {"id": "AdminMFAV2", "title": "Exigir MFA a administradores", "maxScore": 10},
             {"id": "mdo_safeattachments", "title": "Datos adjuntos seguros", "maxScore": 8},
             {"id": "Viejo", "title": "Obsoleto", "maxScore": 50, "deprecated": True}],
+        "/oauth2PermissionGrants": [],
+        "/policies/authorizationPolicy": {"defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": []}},
     }
     datos.update(cambios)
     return datos
@@ -92,7 +94,7 @@ def test_todo_bien(catalogo):
     assert {k: v.estado for k, v in h.items()} == {
         "MFA-01": Estado.CUMPLE, "MFA-02": Estado.CUMPLE, "ACC-02": Estado.CUMPLE, "PRO-01": Estado.CUMPLE,
         "PRO-03": Estado.CUMPLE, "PAR-03": Estado.CUMPLE, "MFA-05": Estado.CUMPLE,
-        "GOB-05": Estado.CUMPLE}  # COR-06 sin reenvíos: no concluye
+        "GOB-05": Estado.CUMPLE, "IA-07": Estado.CUMPLE}  # COR-06 sin reenvíos: no concluye
     assert all(x.respaldo == Respaldo.VERIFICADO and x.evidencia["fuente"] == "Microsoft 365" for x in h.values())
     assert not faltan
 

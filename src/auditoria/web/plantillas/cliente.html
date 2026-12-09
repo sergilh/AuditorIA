@@ -12,6 +12,7 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 <a href="/clientes/{{ dominio }}/informe"><button type="button">Ver informe / PDF</button></a>
 <a href="/clientes/{{ dominio }}/documento/plan"><button type="button" class="sec">Plan de auditoría</button></a>
 <a href="/clientes/{{ dominio }}/documento/acta"><button type="button" class="sec">Acta de cierre</button></a>
+<a href="/clientes/{{ dominio }}/documento/normas-ia"><button type="button" class="sec">Normas de uso de IA</button></a>
 </div>
 <p>Enlace para el cliente (entrevista y pruebas): <a href="{{ enlace }}">{{ enlace }}</a></p>
 {% if firma %}<p class="e-cumple">Firmado por {{ firma.consultor }} el {{ firma.fecha[:10] }}.</p>{% endif %}

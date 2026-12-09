@@ -1135,8 +1135,9 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--sin-vulnerabilidades", action="store_true",
                     help="No consultar NVD/CISA las vulnerabilidades de los dispositivos de la red")
     rc.set_defaults(func=_cmd_recolector)
-    do = sub.add_parser("documento", help="Plan de auditoría (al empezar) o acta de cierre (al entregar)")
-    do.add_argument("tipo", choices=["plan", "acta"])
+    do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar) o plantilla de "
+                                          "normas de uso de la IA para el cliente")
+    do.add_argument("tipo", choices=["plan", "acta", "normas-ia"])
     do.add_argument("dominio")
     do.add_argument("--carpeta", default="informes")
     do.set_defaults(func=_cmd_documento)

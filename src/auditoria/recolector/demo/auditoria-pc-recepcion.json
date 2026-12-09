@@ -155,5 +155,15 @@
   ],
   "red": null,
   "directorio": null,
-  "errores": {}
+  "errores": {},
+  "extensiones": [
+    {
+      "navegador": "Edge",
+      "id": "cnlefmmeadmemmdciolhbnfeacpdfbkd",
+      "nombre": "Grammarly: AI Writing and Grammar Checker App",
+      "version": "14.1252.0",
+      "todas_las_webs": true,
+      "perfiles": 1
+    }
+  ]
 }

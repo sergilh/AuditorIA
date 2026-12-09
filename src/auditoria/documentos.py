@@ -298,7 +298,95 @@ def acta_cierre(catalogo: dict[str, Control], dominio: str, hallazgos: dict[str,
     return "\n".join(s) + "\n"
 
 
-TIPOS = {"plan": "plan de auditoría", "acta": "acta de cierre"}
+def herramientas_detectadas(inst, hallazgos: dict[str, Hallazgo] | None = None) -> list[tuple[str, str]]:
+    """(herramienta, dónde se vio) de las herramientas de IA encontradas en el diagnóstico, sin nombres de equipos."""
+    from auditoria.recolector.ia import TEXTO_TIPO
+
+    vistas: dict[str, str] = {}
+    for ev in inst.buscar(tipo="equipo_ia") if inst else []:
+        for h in ev.datos.get("herramientas") or []:
+            texto = TEXTO_TIPO.get(h["tipo"], h["tipo"])
+            vistas.setdefault(h["herramienta"], texto[:1].upper() + texto[1:])
+    h7 = (hallazgos or {}).get("IA-07")
+    for app in (h7.evidencia.get("apps_ia") or []) if h7 and isinstance(h7.evidencia, dict) else []:
+        vistas.setdefault(app["nombre"], f"Conectada a {h7.evidencia.get('fuente', 'la nube')}")
+    return sorted(vistas.items())
+
+
+def normas_ia(dominio: str, empresa: str = "", detectadas: list[tuple[str, str]] | None = None,
+              hoy: date | None = None) -> str:
+    """Plantilla de normas de uso de la IA para que la empresa la complete, apruebe y haga firmar (IA-03).
+
+    Recoge los puntos del modelo `uso_ia` de politicas/modelos.yaml, así que, rellenada, sirve de prueba para IA-03."""
+    hoy = hoy or date.today()
+    nombre = empresa or dominio
+    s = _portada("Normas de uso de la inteligencia artificial", nombre, dominio, hoy,
+                 ["**Versión:** 1 · **Aprobada por:** [nombre y cargo] · **Próxima revisión:** "
+                  f"{hoy.replace(year=hoy.year + 1).strftime('%d/%m/%Y')}"])
+    s += ["> Plantilla preparada por AuditorIA. Completa lo que está entre corchetes, borra lo que no aplique y "
+          "pide a cada persona que la lea y la firme. No es asesoramiento jurídico.", ""]
+    s += ["## 1. Para qué sirven estas normas", "",
+          f"Para que en {nombre} la inteligencia artificial (IA) se use de forma útil sin poner en riesgo los datos "
+          "de la empresa, de sus clientes ni de su personal. Se aplican a toda persona que trabaje para la empresa, "
+          "con equipos propios o de la empresa, y a cualquier herramienta que genere textos, imágenes, audio, "
+          "código, resúmenes, traducciones o transcripciones.", ""]
+    s += ["## 2. Herramientas permitidas", "",
+          "Solo se pueden usar para trabajar estas herramientas, con la **cuenta de empresa** y nunca con una cuenta "
+          "personal o gratuita. Para añadir una nueva hay que pedirlo al responsable (apartado 9).", "",
+          "| Herramienta | Para qué se usa | Cuenta de empresa y sin entrenamiento con los datos | Quién puede usarla |",
+          "|---|---|---|---|",
+          "| [p. ej. Copilot con Microsoft 365] | [redactar, resumir] | [Sí] | [todo el personal] |",
+          "| [ ] | [ ] | [ ] | [ ] |", ""]
+    if detectadas:
+        s += ["Herramientas de IA encontradas en el diagnóstico. Decide si se aprueban (y se pasan a la tabla anterior) "
+              "o se desinstalan y se retiran sus permisos:", "",
+              "| Herramienta | Tipo | ¿Se aprueba? |", "|---|---|---|"]
+        s += [f"| {_celda(h)} | {_celda(donde)} | [Sí / No] |" for h, donde in detectadas]
+        s += [""]
+    s += ["Está prohibido conectar por cuenta propia aplicaciones de IA al correo, al calendario, a los archivos o a "
+          "las reuniones de la empresa, e instalar extensiones de IA en el navegador sin aprobación.", ""]
+    s += ["## 3. Datos que nunca se meten en una IA", "",
+          "Salvo que la herramienta esté aprobada expresamente para ese uso:", "",
+          "- Datos personales de clientes, pacientes, personal o candidatos (nombres, DNI, teléfonos, direcciones).",
+          "- Datos de salud, económicos o de otras categorías especiales.",
+          "- Contraseñas, claves, códigos de acceso o datos bancarios.",
+          "- Contratos, ofertas, precios, documentación interna o de clientes marcada como confidencial.",
+          "", "Si hace falta trabajar con un documento así, se quitan antes los datos que identifican a las personas.", ""]
+    s += ["## 4. Una persona revisa siempre el resultado", "",
+          "La IA se equivoca y a veces se inventa datos, citas o normas. Todo lo que produce lo revisa una persona "
+          "antes de usarlo, enviarlo a un cliente o publicarlo, y esa persona es responsable del resultado.", ""]
+    s += ["## 5. Automatizaciones y agentes de IA", "",
+          "Ninguna IA puede actuar sola (enviar correos, contestar a clientes, cambiar o borrar datos, pagar o decidir "
+          "sobre personas) sin aprobación previa del responsable. Cada automatización tendrá:", "",
+          "- una descripción de qué datos usa y qué hace;", "- solo los permisos que necesita;",
+          "- aprobación de una persona antes de las acciones importantes;", "- un registro de lo que hace.", "",
+          "No se usa IA para seleccionar personal, evaluar empleados o conceder crédito sin consultarlo antes con el "
+          "responsable y con asesoría jurídica.", ""]
+    s += ["## 6. Transparencia", "",
+          "- Si un chatbot o asistente habla con clientes, se les avisa desde el principio de que es una IA.",
+          "- Las imágenes, vídeos o audios realistas hechos con IA que se publiquen se identifican como generados.",
+          "- No se usa la IA para imitar la voz o la imagen de una persona real sin su permiso.", ""]
+    s += ["## 7. Formación", "",
+          "Antes de usar una herramienta de IA, cada persona recibe una formación breve sobre su uso seguro "
+          "(estas normas, sus errores habituales y qué datos no meter). Se repite cada año y se guarda el registro de "
+          "asistencia (Reglamento europeo de IA, art. 4).", ""]
+    s += ["## 8. Si algo sale mal", "",
+          "Si se ha metido en una IA un dato que no se debía, o una IA ha causado un error (un correo mal enviado, un "
+          "dato cambiado), se avisa **ese mismo día** al responsable, sin borrar nada. El responsable valorará si hay "
+          "que borrar el historial, avisar al proveedor o comunicarlo a la Agencia Española de Protección de Datos "
+          "(72 horas desde que se conoce, si hay riesgo para las personas).", ""]
+    s += ["## 9. Responsable y revisión", "",
+          "- **Responsable del uso de la IA:** [nombre, cargo, correo].",
+          "- Estas normas se revisan al menos una vez al año y cuando se aprueba una herramienta nueva.",
+          "- Incumplirlas puede tener las consecuencias previstas en el régimen disciplinario aplicable.", ""]
+    s += ["## 10. Aceptación", "",
+          "He leído estas normas y me comprometo a cumplirlas.", "",
+          "| Nombre | Puesto | Fecha | Firma |", "|---|---|---|---|"]
+    s += ["| | | | |" for _ in range(8)]
+    return "\n".join(s) + "\n"
+
+
+TIPOS = {"plan": "plan de auditoría", "acta": "acta de cierre", "normas-ia": "normas de uso de la IA"}
 
 
 def a_html(md: str, titulo: str) -> str:
@@ -318,11 +406,16 @@ def desde_almacen(almacen, catalogo: dict[str, Control], dominio: str, tipo: str
     from auditoria.riesgos import cargar_escenarios, evaluar_riesgos
 
     if tipo not in TIPOS:
-        raise ValueError(f"Documento desconocido: {tipo}. Usa plan o acta.")
+        raise ValueError(f"Documento desconocido: {tipo}. Usa {', '.join(TIPOS)}.")
     sesion = almacen.sesion(dominio)
     perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
     if tipo == "plan":
         return plan_auditoria(catalogo, dominio, sesion.empresa, perfil)
+    if tipo == "normas-ia":
+        ruta = almacen.ruta(dominio, "instantanea.json")
+        inst = Instantanea.cargar(ruta) if ruta.exists() else None
+        nube = combinar_hallazgos(catalogo, *[almacen.hallazgos(dominio, f) for f in ("m365", "google")])
+        return normas_ia(dominio, sesion.empresa, herramientas_detectadas(inst, nube))
     hallazgos = aplicar_revision(catalogo, combinar_hallazgos(
         catalogo, *[almacen.hallazgos(dominio, f) for f in fuentes], sesion.hallazgos()), sesion.revision)
     ruta = almacen.ruta(dominio, "instantanea.json")

@@ -153,3 +153,30 @@
     rgpd: ["13"]
     ai_act: ["50"]
     iso42001: [A.8.2]
+
+- id: IA-07
+  area: ia
+  titulo: Aplicaciones de IA conectadas al correo y a los archivos
+  descripcion: Ninguna aplicación de IA de terceros (asistentes de reuniones, de correo o de escritura) puede leer el correo, el calendario o los archivos de la empresa sin que un administrador la haya aprobado, y los empleados no pueden autorizar aplicaciones por su cuenta.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Usáis asistentes de IA que se conectan al correo, al calendario o a las reuniones (Otter, Fireflies, Read.ai, conectores de ChatGPT...)? ¿Quién los aprobó?
+    - ¿Puede cualquier empleado conectar una aplicación externa a su cuenta de trabajo, o lo tiene que aprobar un administrador?
+  pruebas_aceptadas:
+    - Captura de Entra ID > Aplicaciones empresariales > Consentimiento y permisos (o de Google Admin > Seguridad > Controles de API)
+  criterios:
+    cumple: No hay apps de IA con acceso a los datos o solo las aprobadas por un administrador con contrato, y los empleados no pueden autorizar aplicaciones por su cuenta.
+    parcial: Apps de IA aprobadas sin revisar el contrato, o conectadas por empleados con el consentimiento limitado a editores verificados.
+    no_cumple: Empleados han conectado apps de IA a su correo o archivos y cualquiera puede autorizar cualquier aplicación.
+  recomendacion: Revisar y retirar las apps de IA que no estén aprobadas (Entra ID > Aplicaciones empresariales, o Google Admin > Seguridad > Controles de API), y exigir la aprobación de un administrador para cualquier aplicación nueva («Consentimiento del usuario» desactivado o con flujo de aprobación).
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
+  referencias:
+    cis: ["2.3", "6.8"]
+    nist_csf: [PR.AA-05, GV.SC-07]
+    nis2: ["21.2.d", "21.2.i"]
+    rgpd: ["28", "32.1.b"]
+    iso27001: [A.5.15, A.5.23, A.8.2]
+    ai_act: ["26"]
+    iso42001: [A.10.3]

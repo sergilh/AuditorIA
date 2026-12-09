@@ -325,5 +325,97 @@
   "/gmail/v1/users/antiguo.socio@gestoriademo.es/settings/autoForwarding": {
     "enabled": false
   },
-  "/gmail/v1/users/antiguo.socio@gestoriademo.es/settings/filters": {}
+  "/gmail/v1/users/antiguo.socio@gestoriademo.es/settings/filters": {},
+  "/admin/reports/v1/activity/users/all/applications/token": [
+    {
+      "kind": "admin#reports#activities",
+      "items": [
+        {
+          "kind": "admin#reports#activity",
+          "actor": {
+            "email": "carlos.fiscal@gestoriademo.es"
+          },
+          "events": [
+            {
+              "type": "auth",
+              "name": "authorize",
+              "parameters": [
+                {
+                  "name": "client_id",
+                  "value": "111.apps.googleusercontent.com"
+                },
+                {
+                  "name": "app_name",
+                  "value": "Fireflies.ai Notetaker"
+                },
+                {
+                  "name": "scope",
+                  "multiValue": [
+                    "https://www.googleapis.com/auth/calendar.readonly",
+                    "https://www.googleapis.com/auth/userinfo.email"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "admin#reports#activity",
+          "actor": {
+            "email": "nuria.laboral@gestoriademo.es"
+          },
+          "events": [
+            {
+              "type": "auth",
+              "name": "authorize",
+              "parameters": [
+                {
+                  "name": "client_id",
+                  "value": "111.apps.googleusercontent.com"
+                },
+                {
+                  "name": "app_name",
+                  "value": "Fireflies.ai Notetaker"
+                },
+                {
+                  "name": "scope",
+                  "multiValue": [
+                    "https://www.googleapis.com/auth/calendar.readonly"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "admin#reports#activity",
+          "actor": {
+            "email": "recepcion@gestoriademo.es"
+          },
+          "events": [
+            {
+              "type": "auth",
+              "name": "authorize",
+              "parameters": [
+                {
+                  "name": "client_id",
+                  "value": "222.apps.googleusercontent.com"
+                },
+                {
+                  "name": "app_name",
+                  "value": "Zoom"
+                },
+                {
+                  "name": "scope",
+                  "multiValue": [
+                    "https://www.googleapis.com/auth/calendar"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

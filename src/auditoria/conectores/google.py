@@ -15,6 +15,7 @@ from typing import Protocol
 from auditoria import __version__
 
 ADMIN = "https://admin.googleapis.com/admin/directory/v1"
+INFORMES = "https://admin.googleapis.com/admin/reports/v1"
 GMAIL = "https://gmail.googleapis.com/gmail/v1"
 MAX_PAGINAS = 50
 
@@ -24,6 +25,7 @@ ALCANCES = [
     "https://www.googleapis.com/auth/admin.directory.user.readonly",  # usuarios, 2SV, último acceso
     "https://www.googleapis.com/auth/admin.directory.domain.readonly",  # dominios propios
     "https://www.googleapis.com/auth/gmail.settings.basic",  # reenvío automático y filtros (solo lectura)
+    "https://www.googleapis.com/auth/admin.reports.audit.readonly",  # apps autorizadas por los usuarios (IA-07)
 ]
 
 

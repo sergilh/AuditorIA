@@ -42,6 +42,7 @@ Lo pega en admin.google.com > Seguridad > Acceso y control de datos > Controles 
 Ámbitos que se piden:
 
 - `admin.directory.user.readonly` y `admin.directory.domain.readonly`: solo lectura.
+- `admin.reports.audit.readonly`: solo lectura del registro de auditoría; se usa para ver qué aplicaciones (de IA) han autorizado los usuarios con su cuenta en los últimos 180 días (IA-07).
 - `gmail.settings.basic`: es el ámbito más estrecho que permite leer el reenvío; también permitiría cambiar ajustes, pero AuditorIA solo hace lecturas (GET). La alternativa, `gmail.readonly`, daría acceso al contenido del correo, que no se necesita.
 
 ## Ejecución

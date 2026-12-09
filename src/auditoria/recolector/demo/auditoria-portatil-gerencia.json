@@ -170,5 +170,23 @@
   ],
   "red": null,
   "directorio": null,
-  "errores": {}
+  "errores": {},
+  "extensiones": [
+    {
+      "navegador": "Chrome",
+      "id": "ofpnmcalabcbjgholdjcjblkibolbppb",
+      "nombre": "Monica - Your ChatGPT AI Assistant Chrome Extension",
+      "version": "7.9.3",
+      "todas_las_webs": true,
+      "perfiles": 1
+    },
+    {
+      "navegador": "Chrome",
+      "id": "ghbmnnjooekpmoecnnnilnnbdlolhkhi",
+      "nombre": "Google Docs Offline",
+      "version": "1.96.1",
+      "todas_las_webs": false,
+      "perfiles": 1
+    }
+  ]
 }
