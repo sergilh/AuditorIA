@@ -9,7 +9,7 @@
     -Red      Además, descubre los dispositivos de la red local (/24 de este equipo) y prueba si
               responden en una lista corta de puertos. Solo con autorización escrita del cliente.
     -Rangos   Con -Red, más subredes o rangos de la oficina (otras VLAN o plantas), separados por comas:
-              10.0.2.0/24, 192.168.5.10-192.168.5.60. Como mucho 1024 direcciones por rango.
+              10.0.2.0/24, 192.168.5.10-192.168.5.60. De /20 a /30, como mucho 4096 direcciones por rango.
     -Dominio  Si el equipo está unido a un dominio de Windows, lee la política de contraseñas, las
               cuentas y los equipos del Directorio Activo (solo lectura, sin herramientas adicionales).
     -ComunidadSnmp / -SinSnmpPublico
@@ -465,21 +465,21 @@ function LeerServicio([string]$ip, [int]$puerto) {
         return $null
     } catch { return $null } finally { $c.Close() }
 }
-# Direcciones de un rango "a.b.c.d/nn" (nn de 22 a 30) o "a.b.c.d-a.b.c.e" (como mucho 1024).
+# Direcciones de un rango "a.b.c.d/nn" (nn de 20 a 30) o "a.b.c.d-a.b.c.e" (como mucho 4096).
 function ExpandirRango([string]$texto) {
     $texto = $texto.Trim()
     function ANumero([string]$ip) { $b = ([Net.IPAddress]::Parse($ip)).GetAddressBytes(); return ([uint32]$b[0] -shl 24) + ([uint32]$b[1] -shl 16) + ([uint32]$b[2] -shl 8) + [uint32]$b[3] }
     function AIp([uint32]$n) { return "{0}.{1}.{2}.{3}" -f (($n -shr 24) -band 255), (($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255) }
     if ($texto -match '^(\d+\.\d+\.\d+\.\d+)/(\d+)$') {
         $bits = [int]$Matches[2]
-        if ($bits -lt 22 -or $bits -gt 30) { throw "Rango $texto fuera de lo permitido (de /22 a /30)." }
+        if ($bits -lt 20 -or $bits -gt 30) { throw "Rango $texto fuera de lo permitido (de /20 a /30)." }
         $tam = [uint32][math]::Pow(2, 32 - $bits)
         $inicio = (ANumero $Matches[1]) -band (-bnot ($tam - 1))
         return @(for ($i = 1; $i -lt $tam - 1; $i++) { AIp ($inicio + $i) })
     }
     if ($texto -match '^(\d+\.\d+\.\d+\.\d+)\s*-\s*(\d+\.\d+\.\d+\.\d+)$') {
         $a = ANumero $Matches[1]; $b = ANumero $Matches[2]
-        if ($b -lt $a -or ($b - $a) -ge 1024) { throw "Rango $texto no válido (como mucho 1024 direcciones)." }
+        if ($b -lt $a -or ($b - $a) -ge 4096) { throw "Rango $texto no válido (como mucho 4096 direcciones)." }
         return @(for ($n = $a; $n -le $b; $n++) { AIp $n })
     }
     throw "No entiendo el rango '$texto' (usa 10.0.2.0/24 o 10.0.2.10-10.0.2.60)."
@@ -570,13 +570,29 @@ if ($Red) {
         $partes = $ip.IPAddress.Split(".")
         $prefijo = "$($partes[0]).$($partes[1]).$($partes[2])"
         $puerta = if ($ruta) { $ruta.NextHop } else { $null }
-        $direcciones = @(foreach ($i in 1..254) { "$prefijo.$i" })
-        $segmentos = @("$prefijo.0/24")
+        # La red propia entera si es de /20 a /24 (empresas medianas); si es más grande, su /24 y aviso.
+        $bitsPropios = [int]$ip.PrefixLength
+        $segmentoPropio = "$prefijo.0/24"
+        $avisoRed = $null
+        if ($bitsPropios -ge 20 -and $bitsPropios -lt 24) {
+            $propias = @(ExpandirRango "$($ip.IPAddress)/$bitsPropios")
+            $segmentoPropio = "$($propias[0] -replace '\.\d+$', '').$([int]($propias[0].Split('.')[3]) - 1)/$bitsPropios"
+        } else {
+            $propias = @(foreach ($i in 1..254) { "$prefijo.$i" })
+            if ($bitsPropios -lt 20) { $avisoRed = "La red de este equipo es /$bitsPropios: solo se ha revisado su /24. Indica los demás rangos con -Rangos." }
+        }
+        $segmentoDe = @{}
+        foreach ($x in $propias) { $segmentoDe[$x] = $segmentoPropio }
+        $direcciones = @($propias)
+        $segmentos = @($segmentoPropio)
         foreach ($r in @($Rangos | ForEach-Object { $_ -split "," } | Where-Object { $_.Trim() })) {
-            $direcciones += ExpandirRango $r
+            $nuevas = @(ExpandirRango $r)
+            foreach ($x in $nuevas) { if (-not $segmentoDe.ContainsKey($x)) { $segmentoDe[$x] = $r.Trim() } }
+            $direcciones += $nuevas
             $segmentos += $r.Trim()
         }
         $direcciones = @($direcciones | Select-Object -Unique)
+        if ($direcciones.Count -gt 16384) { throw "Demasiadas direcciones ($($direcciones.Count)); como mucho 16384 en total." }
         $ping = @{}
         # Ping en tandas de 256 para no agotar los recursos del equipo con rangos grandes.
         for ($inicioTanda = 0; $inicioTanda -lt $direcciones.Count; $inicioTanda += 256) {
@@ -592,25 +608,32 @@ if ($Red) {
         }
         $vecinos = @{}
         foreach ($n in Get-NetNeighbor -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
-            if ($n.IPAddress.StartsWith("$prefijo.") -and $n.State -notin "Unreachable", "Incomplete" -and $n.LinkLayerAddress) {
+            if ($segmentoDe.ContainsKey($n.IPAddress) -and $n.State -notin "Unreachable", "Incomplete" -and $n.LinkLayerAddress) {
                 $vecinos[$n.IPAddress] = $n.LinkLayerAddress
             }
         }
         $todos = @($ping.Keys) + @($vecinos.Keys) | Sort-Object -Unique
-        $dispositivos = @()
-        foreach ($d in $todos) {
-            $abiertos = @()
+        # Puertos en tandas de 32 dispositivos a la vez (redes medianas con cientos de aparatos).
+        $abiertosDe = @{}
+        for ($inicioTanda = 0; $inicioTanda -lt $todos.Count; $inicioTanda += 32) {
             $conexiones = @{}
-            foreach ($p in $PUERTOS) {
-                $c = New-Object System.Net.Sockets.TcpClient
-                $conexiones[$p] = @($c, $c.ConnectAsync($d, $p))
+            foreach ($d in $todos[$inicioTanda..([math]::Min($inicioTanda + 31, $todos.Count - 1))]) {
+                foreach ($p in $PUERTOS) {
+                    $c = New-Object System.Net.Sockets.TcpClient
+                    $conexiones["$d|$p"] = @($c, $c.ConnectAsync($d, $p), $d, $p)
+                }
             }
-            Start-Sleep -Milliseconds 700
-            foreach ($p in $PUERTOS) {
-                $c, $t = $conexiones[$p]
-                if ($t.Status -eq "RanToCompletion" -and $c.Connected) { $abiertos += $p }
+            Start-Sleep -Milliseconds 900
+            foreach ($k in $conexiones.Keys) {
+                $c, $t, $d, $p = $conexiones[$k]
+                if (-not $abiertosDe.ContainsKey($d)) { $abiertosDe[$d] = @() }
+                if ($t.Status -eq "RanToCompletion" -and $c.Connected) { $abiertosDe[$d] += $p }
                 $c.Close()
             }
+        }
+        $dispositivos = @()
+        foreach ($d in $todos) {
+            $abiertos = @($abiertosDe[$d] | Sort-Object)
             $serviciosRed = [ordered]@{}
             foreach ($p in $abiertos) {
                 if ($p -in 21, 22, 80, 443, 554, 8080, 8443) {
@@ -619,11 +642,13 @@ if ($Red) {
                 }
             }
             $snmp = $null
-            if (-not $SinSnmpPublico) {
+            $esOrdenador = [bool]($abiertos | Where-Object { $_ -in 135, 3389 })
+            if ($esOrdenador) { }  # los ordenadores casi nunca tienen SNMP: se ahorra la espera
+            elseif (-not $SinSnmpPublico) {
                 $resp = ConsultaSnmp $d "public"
                 if ($resp) { $resp["comunidad"] = "public"; $snmp = $resp }
             }
-            if (-not $snmp -and $ComunidadSnmp) {
+            if (-not $snmp -and $ComunidadSnmp -and -not $esOrdenador) {
                 $resp = ConsultaSnmp $d $ComunidadSnmp
                 if ($resp) { $resp["comunidad"] = "del_cliente"; $snmp = $resp }
             }
@@ -640,11 +665,13 @@ if ($Red) {
                 servicios = $serviciosRed
                 es_este_equipo = ($d -eq $ip.IPAddress)
                 es_puerta_enlace = ($d -eq $puerta)
+                segmento = $segmentoDe[$d]
             }
         }
         [ordered]@{
-            segmento      = "$prefijo.0/24"
+            segmento      = $segmentoPropio
             segmentos     = $segmentos
+            aviso         = $avisoRed
             tarjeta       = "$($ip.InterfaceAlias)"
             prefijo_real  = $ip.PrefixLength
             puerta_enlace = $puerta

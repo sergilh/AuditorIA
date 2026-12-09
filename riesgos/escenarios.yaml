@@ -142,7 +142,7 @@
   probabilidad_base: 3
   impacto: 5
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PRO-05, ACC-04, ACC-05, CON-06, RED-06, RED-07, RED-08, PRO-02, PRO-08, PRO-11, PRO-01, CON-04, CON-05, MFA-02, ACC-07, DAT-04, INC-04, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-13, ACC-14, ACC-15]
+  controles: [PRO-05, ACC-04, ACC-05, CON-06, RED-06, RED-07, RED-08, PRO-02, PRO-08, PRO-11, PRO-01, CON-04, CON-05, MFA-02, ACC-07, DAT-04, INC-04, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-13, ACC-14, ACC-15, RED-16]
 
 - id: R16
   nombre: Accesos de antiguos empleados o cuentas olvidadas

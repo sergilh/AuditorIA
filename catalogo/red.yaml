@@ -345,3 +345,25 @@
     nis2: ["21.2.e"]
     ens: [op.exp.2]
     iso27001: [A.8.9]
+
+- id: RED-16
+  area: red
+  titulo: Redes separadas entre sí
+  descripcion: La red de los puestos de oficina está separada de la de servidores, otras sedes, invitados o aparatos de red, de modo que desde un ordenador infectado no se pueden administrar los equipos de las otras redes.
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero de la sonda con las otras subredes o VLAN probadas desde la red de oficina
+  criterios:
+    cumple: Desde la red de oficina no se puede administrar (SSH, Telnet, escritorio remoto, VNC) ningún equipo de las otras redes.
+    parcial: Se pueden administrar uno o dos equipos de otras redes desde la red de oficina.
+    no_cumple: Se pueden administrar varios equipos de otras redes, o alguno por Telnet; la red funciona como una sola.
+  recomendacion: Separar en VLAN la red de puestos, la de servidores, la de aparatos de red e impresoras y la de invitados, y en el cortafuegos permitir solo lo necesario entre ellas (por ejemplo, la administración solo desde un equipo o VLAN de gestión).
+  esfuerzo: medio
+  coste_orientativo: "0–1.500 € (configuración de switches y cortafuegos)"
+  referencias:
+    cis: ["12.2", "3.12", "12.8"]
+    nist_csf: [PR.IR-01]
+    nis2: ["21.2.e"]
+    ens: [mp.com.4]
+    iso27001: [A.8.22]
