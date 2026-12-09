@@ -321,3 +321,14 @@ def test_restauracion_no_valida(tmp_path):
         leer(_restauracion(tmp_path, comparados=-1))
     with pytest.raises(ErrorRecolector):
         leer(_restauracion(tmp_path, fecha_copia="ayer"))
+
+
+def test_powershell_sin_variable_seguida_de_dos_puntos():
+    """En PowerShell "$x: texto" no compila (lo toma por una unidad); hay que escribir "${x}: texto"."""
+    import re
+
+    raiz = Path(__file__).parents[1]
+    patron = re.compile(r"\$(?!env:|script:|global:|local:|using:|private:)\w+:(?!:)")
+    for ps in list((raiz / "recolector").rglob("*.ps1")) + list((raiz / "scripts").glob("*.ps1")):
+        for n, linea in enumerate(ps.read_text(encoding="utf-8-sig").splitlines(), 1):
+            assert not patron.search(linea), f"{ps.name}:{n}: {linea.strip()}"

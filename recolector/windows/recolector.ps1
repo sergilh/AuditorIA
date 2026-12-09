@@ -579,7 +579,7 @@ if ($Red) {
             $segmentoPropio = "$($propias[0] -replace '\.\d+$', '').$([int]($propias[0].Split('.')[3]) - 1)/$bitsPropios"
         } else {
             $propias = @(foreach ($i in 1..254) { "$prefijo.$i" })
-            if ($bitsPropios -lt 20) { $avisoRed = "La red de este equipo es /$bitsPropios: solo se ha revisado su /24. Indica los demás rangos con -Rangos." }
+            if ($bitsPropios -lt 20) { $avisoRed = "La red de este equipo es /${bitsPropios}: solo se ha revisado su /24. Indica los demás rangos con -Rangos." }
         }
         $segmentoDe = @{}
         foreach ($x in $propias) { $segmentoDe[$x] = $segmentoPropio }
