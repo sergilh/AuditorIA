@@ -7,6 +7,8 @@ on:
       - "src/auditoria/recolector/**"
       - "scripts/validar_recolector.py"
       - "scripts/probar_pistas_web.ps1"
+      - "scripts/probar_sonda.ps1"
+      - "scripts/snmp_falso.py"
       - "src/auditoria/cifrado.py"
       - ".github/workflows/recolector.yml"
   workflow_dispatch:
@@ -25,7 +27,7 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Internet -Salida salida
       - run: python scripts/validar_recolector.py salida --internet
-      - name: Sintaxis de la sonda y rangos de red (sin red)
+      - name: Sintaxis de la sonda, rangos de red y SNMP (agente falso local)
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File scripts/probar_sonda.ps1
       - name: Lectura de la página de routers (sin red)
