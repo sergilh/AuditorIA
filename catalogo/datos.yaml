@@ -120,3 +120,117 @@
     rgpd: ["32.1.a", "32.1.b"]
     ens: [mp.info.3, mp.com.2]
     iso27001: [A.8.3, A.8.24]
+
+- id: DAT-06
+  area: datos
+  titulo: Información a clientes, plantilla y candidatos
+  descripcion: Las personas cuyos datos se recogen reciben la información que exige el RGPD (quién, para qué, base legal, plazos, derechos) en formularios, contratos, ofertas de empleo y al contratar.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Los formularios, contratos con clientes, contratos de trabajo y ofertas de empleo incluyen la cláusula informativa de protección de datos?
+  pruebas_aceptadas:
+    - Cláusulas informativas de formularios, contratos y empleo
+  criterios:
+    cumple: Cláusula informativa en todos los puntos donde se recogen datos.
+    parcial: En algunos sitios sí y en otros no (por ejemplo, en la web pero no en los contratos de trabajo).
+    no_cumple: No se informa.
+  recomendacion: Añadir la cláusula informativa por capas (la AEPD tiene modelos) a formularios, contratos de clientes, contratos de trabajo y procesos de selección.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (modelos de la AEPD)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["12", "13", "14"]
+    leyes: [rgpd]
+
+- id: DAT-07
+  area: datos
+  titulo: Registro de brechas y notificación en 72 horas
+  descripcion: Se anotan todas las brechas de datos personales (pérdidas, accesos indebidos, envíos por error) y se sabe cómo notificar a la AEPD en 72 horas y, si hay alto riesgo, a las personas afectadas.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si mañana se pierde un portátil con datos de clientes o se envía un correo con datos a quien no toca, ¿dónde se anota y quién decide si se notifica a la AEPD?
+  pruebas_aceptadas:
+    - Registro de brechas (aunque esté vacío) y procedimiento de notificación
+  criterios:
+    cumple: Registro de brechas y procedimiento con responsable y plazo de 72 horas.
+    parcial: Se sabe a quién avisar, pero no hay registro ni procedimiento escrito.
+    no_cumple: No se sabe qué hacer ante una brecha.
+  recomendacion: Crear un registro de brechas sencillo (fecha, qué pasó, datos y personas afectadas, medidas, si se notificó) y usar la herramienta Comunica-Brecha RGPD de la AEPD para decidir si notificar.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (plantilla y herramienta de la AEPD)"
+  referencias:
+    nist_csf: [RS.CO-02, RS.MA-01]
+    nis2: ["21.2.b", "23"]
+    rgpd: ["33", "34"]
+    ens: [op.exp.7]
+    iso27001: [A.5.24, A.5.26]
+    leyes: [rgpd]
+
+- id: DAT-08
+  area: datos
+  titulo: Derechos de las personas atendidos en plazo
+  descripcion: Hay una dirección y un procedimiento para atender en un mes las peticiones de acceso, rectificación, supresión, oposición y portabilidad.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si un cliente o un antiguo empleado pide qué datos suyos tenéis o que los borréis, ¿quién lo atiende y en cuánto tiempo?
+  pruebas_aceptadas:
+    - Procedimiento o registro de solicitudes de derechos
+  criterios:
+    cumple: Dirección publicada, responsable y procedimiento con plazo de un mes.
+    parcial: Se atienden, pero sin procedimiento ni registro.
+    no_cumple: No hay forma clara de ejercerlos.
+  recomendacion: Publicar una dirección para ejercer los derechos, nombrar a quién los atiende y guardar registro de cada petición y respuesta.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["12", "15", "17", "21"]
+    leyes: [rgpd]
+
+- id: DAT-09
+  area: datos
+  titulo: Delegado de protección de datos y evaluación de impacto cuando son obligatorios
+  descripcion: Las empresas que tratan datos sensibles a gran escala o están en los sectores que cita la LOPDGDD (sanidad, educación, seguros, solvencia, publicidad...) deben nombrar un delegado de protección de datos y evaluar el impacto de los tratamientos de alto riesgo.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  aplica_si: [datos_sensibles]
+  preguntas:
+    - ¿Tenéis delegado de protección de datos comunicado a la AEPD? ¿Habéis hecho una evaluación de impacto de los tratamientos de datos sensibles?
+  pruebas_aceptadas:
+    - Comunicación del delegado a la AEPD y evaluación de impacto
+  criterios:
+    cumple: Se ha analizado si son obligatorios y, si lo son, hay delegado comunicado y evaluación de impacto.
+    parcial: Hay delegado, pero no evaluación de impacto (o al revés).
+    no_cumple: Se tratan datos sensibles sin haberlo analizado.
+  recomendacion: Comprobar con la lista del artículo 34 de la LOPDGDD y la lista de la AEPD si son obligatorios; si lo son, nombrar delegado (puede ser externo) y hacer la evaluación de impacto con la herramienta Gestiona EIPD de la AEPD.
+  esfuerzo: medio
+  coste_orientativo: "600-2.400 €/año (delegado externo)"
+  referencias:
+    nist_csf: [GV.RR-02, ID.RA-04]
+    rgpd: ["35", "37"]
+    leyes: [rgpd]
+
+- id: DAT-10
+  area: datos
+  titulo: Videovigilancia conforme a la ley
+  descripcion: Si hay cámaras, hay cartel informativo, las imágenes se borran en un mes como máximo, el acceso está restringido y la plantilla ha sido informada.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Las cámaras que hay, ¿tienen cartel informativo? ¿Cuánto tiempo se guardan las grabaciones y quién puede verlas?
+  pruebas_aceptadas:
+    - Foto del cartel y configuración de la grabación
+  criterios:
+    cumple: No hay cámaras, o hay cartel, conservación de 30 días como máximo, acceso restringido y plantilla informada.
+    parcial: Hay cartel, pero la conservación es mayor o no se ha informado a la plantilla.
+    no_cumple: Cámaras sin cartel ni información.
+  recomendacion: Si la sonda ha visto cámaras en la red (RED-05), revisar este punto con ellas delante. Poner el cartel de zona videovigilada (modelo de la AEPD), configurar el borrado automático a 30 días, cambiar la contraseña de fábrica de las cámaras e informar a la plantilla.
+  esfuerzo: bajo
+  coste_orientativo: "0-20 € (cartel)"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["13"]
+    leyes: [rgpd, lopdgdd_laboral]

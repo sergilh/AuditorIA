@@ -100,3 +100,53 @@
     - {id: formacion, texto: "Formación del personal en el uso de la IA y registro de quién la ha recibido."}
     - {id: incidentes, texto: "Qué hacer si se han metido datos indebidos en una IA o esta ha causado un error."}
     - {id: aceptacion, texto: "Aceptación por el personal y fecha de aprobación o de la última revisión (no más de 12 meses)."}
+
+- id: dispositivos_desconexion
+  nombre: Política de uso de dispositivos digitales y desconexión digital
+  control: LEG-04
+  fuente: LOPDGDD, artículos 87 y 88
+  puntos:
+    - {id: usos, texto: "Usos permitidos de los dispositivos de la empresa y si se admite algún uso personal."}
+    - {id: controles, texto: "Qué controles puede hacer la empresa sobre esos dispositivos y con qué garantías."}
+    - {id: desconexion, texto: "Derecho a la desconexión fuera del horario: correos, mensajes y llamadas."}
+    - {id: representantes, texto: "Participación de la representación de la plantilla, si la hay."}
+    - {id: informada, texto: "Comunicada a toda la plantilla de forma que quede constancia."}
+    - {id: revision, texto: "Fecha de aprobación o de la última revisión."}
+
+- id: canal_informacion
+  nombre: Procedimiento del canal interno de información
+  control: LEG-05
+  fuente: Ley 2/2023, artículos 5 a 9
+  puntos:
+    - {id: responsable, texto: "Responsable del sistema nombrado por la dirección y comunicado a la Autoridad Independiente."}
+    - {id: vias, texto: "Vías para comunicar por escrito, de palabra o en una reunión presencial."}
+    - {id: anonimato, texto: "Admite comunicaciones anónimas y garantiza la confidencialidad de quien informa."}
+    - {id: acuse, texto: "Acuse de recibo en 7 días naturales como máximo."}
+    - {id: plazo, texto: "Respuesta en 3 meses como máximo (6 en casos complejos)."}
+    - {id: represalias, texto: "Prohibición de represalias contra quien informa."}
+    - {id: registro, texto: "Libro-registro de las comunicaciones, con acceso restringido."}
+    - {id: datos, texto: "Tratamiento de los datos personales conforme al RGPD y borrado en los plazos de la ley."}
+
+- id: registro_brechas
+  nombre: Registro de brechas de datos personales
+  control: DAT-07
+  fuente: RGPD, artículos 33 y 34
+  puntos:
+    - {id: hechos, texto: "Qué pasó, cuándo se detectó y qué datos y personas se vieron afectados."}
+    - {id: efectos, texto: "Consecuencias probables para las personas afectadas."}
+    - {id: medidas, texto: "Medidas tomadas para resolverlo y para que no se repita."}
+    - {id: notificacion, texto: "Si se notificó a la AEPD en 72 horas o por qué no hacía falta."}
+    - {id: afectados, texto: "Si se avisó a los afectados cuando el riesgo era alto."}
+    - {id: responsable, texto: "Quién decide y quién lleva el registro."}
+
+- id: clausula_informativa
+  nombre: Cláusulas informativas de protección de datos
+  control: DAT-06
+  fuente: RGPD, artículos 13 y 14
+  puntos:
+    - {id: responsable, texto: "Identidad y contacto de la empresa (y del DPD si lo hay)."}
+    - {id: finalidad, texto: "Para qué se usan los datos y con qué base legal."}
+    - {id: destinatarios, texto: "A quién se comunican los datos y si salen de la Unión Europea."}
+    - {id: plazo, texto: "Cuánto tiempo se conservan."}
+    - {id: derechos, texto: "Cómo ejercer los derechos y reclamar ante la AEPD."}
+    - {id: colectivos, texto: "Hay cláusula para clientes, plantilla y candidatos (currículos)."}

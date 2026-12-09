@@ -188,7 +188,7 @@
   probabilidad_base: 2
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [DAT-01, DAT-02, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01]
+  controles: [DAT-01, DAT-02, DAT-06, DAT-07, DAT-08, DAT-09, DAT-10, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01, LEG-01, LEG-02, LEG-03, LEG-04, LEG-05, LEG-06, LEG-07, LEG-08]
   ajustes:
     datos_sensibles: {probabilidad: 1, impacto: 1}
 

@@ -59,6 +59,7 @@ class Referencias(BaseModel):
     iso27001: list[str] = Field(default_factory=list)
     ai_act: list[str] = Field(default_factory=list)  # Reglamento (UE) 2024/1689 de IA, artículos
     iso42001: list[str] = Field(default_factory=list)  # ISO/IEC 42001:2023, anexo A
+    leyes: list[str] = Field(default_factory=list)  # obligaciones legales de legal.LEYES (lssi, ley2_2023...)
 
 
 class Control(BaseModel):
@@ -82,6 +83,9 @@ class Control(BaseModel):
     # básico: lo mínimo para cualquier pyme (CIS IG1 y lo esencial de INCIBE); avanzado: lo que se espera de una
     # empresa mediana (CIS IG2). En las pequeñas, los avanzados se informan como mejoras y no cuentan en la situación.
     nivel: Literal["basico", "avanzado"] = "basico"
+    # Solo se exige si el perfil cumple alguna de estas condiciones (legal.CONDICIONES); vacío = siempre.
+    aplica_si: list[Literal["mediana", "venta_online", "proveedor_nis2", "datos_sensibles"]] = Field(
+        default_factory=list)
 
 
 class Hallazgo(BaseModel):

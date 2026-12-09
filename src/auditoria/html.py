@@ -295,7 +295,10 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False, cabecer
 .portada.compacta .lema { display: none; } .portada.compacta .eyebrow { margin-top: 14px; }
 .marca-texto { font-size: 30px; } .cierre { margin-top: 18px; padding: 14px 22px; }
 .cierre b { font-size: 17px; } table { margin: 6px 0; } td, th { padding-top: 6px; padding-bottom: 6px; }
-@media print { body { font-size: 10.5px; } .portada.compacta h1 { font-size: 28px; } .seccion { break-inside: avoid; } }
+@media print { body { font-size: 10.5px; } .portada.compacta h1 { font-size: 28px; } h2, .eyebrow { break-after: avoid; }
+  td, th { padding-top: 3px; padding-bottom: 3px; } .cierre { margin-top: 10px; padding: 10px 18px; }
+  p.pie, .cierre p { display: none; }
+  .grafico { break-inside: avoid; } }
 """
     cuerpo = "\n".join(salida)
     return (f'<!DOCTYPE html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n'

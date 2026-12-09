@@ -137,7 +137,10 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, r
     from auditoria.revision import aplicar_revision, comparar, firma_vigente, instantanea
     from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion
 
-    hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), revision)
+    from auditoria.legal import no_aplican
+
+    hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes, no_aplican(catalogo, perfil)),
+                                 revision)
     riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
     acciones = plan_de_accion(catalogo, hallazgos, riesgos, basico_primero=not (perfil and perfil.es_mediana()))
     nombre = empresa or dominio or "Empresa"
@@ -310,6 +313,9 @@ def _diagnostico_guardado(carpeta, dominio):
     fuentes, sesion = _fuentes_cliente(base, dominio)
     fuentes.append(sesion.hallazgos())
     perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
+    from auditoria.legal import no_aplican
+
+    fuentes.append(no_aplican(cargar_catalogo(), perfil))  # igual que en el informe, para que la firma cuadre
     return base, sesion, fuentes, perfil
 
 
@@ -772,7 +778,8 @@ def _cmd_demo(args) -> int:
     sesion.empresa = args.empresa
     sesion.perfil = Perfil(sector="Asesoría y gestoría", empleados=args.empleados,
                            herramientas="Microsoft 365, Azure, programa de contabilidad en servidor propio",
-                           factores={"datos_sensibles": True, "pagos_frecuentes": True, "teletrabajo": True},
+                           factores={"datos_sensibles": True, "pagos_frecuentes": True, "teletrabajo": True,
+                                     "venta_online": False, "proveedor_nis2": False},
                            autorizacion=Autorizacion(firmada=True, firmante="Dirección (demostración)",
                                                      cargo="Gerente", fecha=date.today().isoformat(),
                                                      alcance=f"{dominio}, nube, equipos y red interna")).model_dump()

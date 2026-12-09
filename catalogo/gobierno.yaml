@@ -110,3 +110,24 @@
     nist_csf: [ID.RA-01, PR.PS-01, GV.OV-03]
     nis2: ["21.2.f"]
     iso27001: [A.8.9]
+
+- id: GOB-06
+  area: gobierno
+  titulo: Seguro de ciberriesgos revisado
+  descripcion: La empresa sabe si su seguro cubre un ciberataque (rescate, recuperación, sanciones, reclamaciones) y cumple las medidas que la aseguradora exige para pagar.
+  severidad_si_falla: baja
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis seguro de ciberriesgos o una cobertura cibernética en vuestro seguro de empresa? ¿Qué medidas os exigen (MFA, copias)?
+  pruebas_aceptadas:
+    - Póliza o condiciones de la cobertura de ciberriesgos
+  criterios:
+    cumple: Póliza de ciberriesgos vigente y las medidas exigidas se cumplen (este diagnóstico lo demuestra).
+    parcial: Hay póliza, pero no se cumplen todas las medidas que exige.
+    no_cumple: No hay cobertura ni se ha valorado.
+  recomendacion: Valorar un seguro de ciberriesgos y usar este diagnóstico para responder al cuestionario de la aseguradora; las aseguradoras suelen exigir MFA, copias aisladas y EDR.
+  esfuerzo: bajo
+  coste_orientativo: "300-1.500 €/año según tamaño"
+  referencias:
+    nist_csf: [GV.RM-04]
+    iso27001: [A.5.1]

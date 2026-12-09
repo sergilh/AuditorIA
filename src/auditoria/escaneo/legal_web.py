@@ -1,0 +1,221 @@
+"""Obligaciones legales visibles en la web pública: aviso legal (LSSI), política de privacidad (RGPD) y cookies.
+
+Lee la portada como un navegador y, como mucho, las páginas de aviso legal y privacidad enlazadas desde ella
+(siempre del mismo sitio). No ejecuta JavaScript: si la web se pinta con JavaScript y la portada no trae
+enlaces, el control queda sin evaluar en vez de dar un falso incumplimiento.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from urllib.parse import urljoin, urlsplit
+
+from auditoria.escaneo.contexto import Contexto, ErrorFuente, RespuestaHTTP
+from auditoria.escaneo.correo_dns import Resultado
+from auditoria.escaneo.web import _host_web, _web
+from auditoria.modelos import Estado
+
+_ENLACE = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_HREF = re.compile(r"""href\s*=\s*["']([^"'#]+)["']""", re.IGNORECASE)
+_ETIQUETAS = re.compile(r"<[^>]+>")
+_AVISO = re.compile(r"aviso[\s_-]*legal|informaci[oó]n[\s_-]*legal|legal[\s_-]*notice|nota[\s_-]*legal|"
+                    r"t[eé]rminos[\s_-]*legales|^legal$|/legal/?$|avis[\s_-]*legal", re.IGNORECASE)
+_PRIVACIDAD = re.compile(r"privacidad|privacy|protecci[oó]n[\s_-]*de[\s_-]*datos|privacitat|pol[ií]tica[\s_-]*de"
+                         r"[\s_-]*datos", re.IGNORECASE)
+# NIF de sociedad (letra + 7 cifras + control) o de persona (8 cifras + letra; X/Y/Z para extranjeros).
+_NIF = re.compile(r"\b(?:[ABCDEFGHJNPQRSUVW][\s.-]?\d{7}[\s.-]?[0-9A-J]|[XYZ]?\d{7,8}[\s.-]?[A-Z])\b")
+
+# Rastreadores de analítica y publicidad que necesitan consentimiento (cargados desde la portada).
+RASTREADORES = {
+    "Google Analytics / Tag Manager": r"googletagmanager\.com|google-analytics\.com|gtag\(",
+    "Meta (Facebook) Pixel": r"connect\.facebook\.net|fbq\(",
+    "Hotjar": r"static\.hotjar\.com|hotjar\.com",
+    "Microsoft Clarity": r"clarity\.ms",
+    "LinkedIn Insight": r"snap\.licdn\.com",
+    "TikTok Pixel": r"analytics\.tiktok\.com",
+    "Google Ads / DoubleClick": r"googleadservices\.com|doubleclick\.net",
+    "Yandex Metrica": r"mc\.yandex\.ru",
+}
+# Herramientas de consentimiento (CMP) habituales en webs españolas.
+CONSENTIMIENTO = {
+    "Cookiebot": r"cookiebot",
+    "OneTrust": r"onetrust|cookielaw\.org",
+    "CookieYes": r"cookieyes|cookie-law-info",
+    "Complianz": r"complianz|cmplz",
+    "iubenda": r"iubenda",
+    "Usercentrics": r"usercentrics",
+    "Didomi": r"didomi",
+    "Axeptio": r"axeptio",
+    "Cookie Notice": r"cookie-notice|cookie_notice",
+    "Borlabs": r"borlabs",
+    "CookieFirst": r"cookiefirst",
+    "Klaro": r"klaro",
+    "Tarteaucitron": r"tarteaucitron",
+    "Quantcast Choice": r"quantcast\.mgr\.consensu|cmp\.quantcast",
+    "Consent Mode con banner propio": r"gtag\(\s*['\"]consent['\"]\s*,\s*['\"]default['\"]",
+}
+# Nombres de cookies de seguimiento que no deberían llegar antes de aceptar.
+COOKIES_SEGUIMIENTO = re.compile(r"(?:^|\n|,\s*)\s*(_ga|_gid|_gat|_gcl_au|_fbp|_hjSession\w*|_hjid|_clck|_clsk|"
+                                 r"IDE|test_cookie|_uetsid|_uetvid|_ttp)=", re.IGNORECASE)
+
+MAX_REDIRECCIONES = 3
+
+
+def _portada(ctx: Contexto, dominio: str) -> tuple[str, RespuestaHTTP]:
+    """Portada (siguiendo redirecciones dentro del mismo sitio). Se guarda en el contexto para no repetirla."""
+    guardada = getattr(ctx, "_portada_legal", None)
+    if guardada is not None:
+        return guardada
+    host, resp = _host_web(ctx, dominio)
+    url = f"https://{host}/"
+    for _ in range(MAX_REDIRECCIONES):
+        destino = resp.cabecera("location")
+        if not (300 <= resp.estado < 400 and destino):
+            break
+        siguiente = urljoin(url, destino)
+        if not _mismo_sitio(siguiente, dominio):
+            break
+        url, resp = siguiente, _web(ctx).obtener(siguiente)
+    object.__setattr__(ctx, "_portada_legal", (url, resp))
+    return url, resp
+
+
+def _mismo_sitio(url: str, dominio: str) -> bool:
+    partes = urlsplit(url)
+    host = (partes.hostname or "").lower()
+    return partes.scheme in ("http", "https") and (host == dominio or host.endswith("." + dominio))
+
+
+def _enlaces(cuerpo: str) -> list[tuple[str, str]]:
+    """(href, texto visible) de cada enlace de la página."""
+    salida = []
+    for atributos, interior in _ENLACE.findall(cuerpo):
+        m = _HREF.search(atributos)
+        if not m:
+            continue
+        texto = html.unescape(_ETIQUETAS.sub(" ", interior))
+        salida.append((html.unescape(m.group(1)).strip(), " ".join(texto.split())))
+    return salida
+
+
+def _buscar(enlaces, patron, base: str, dominio: str) -> str | None:
+    for href, texto in enlaces:
+        if patron.search(texto) or patron.search(urlsplit(href).path or ""):
+            destino = urljoin(base, href)
+            if _mismo_sitio(destino, dominio):
+                return destino
+    return None
+
+
+def _sin_enlaces(cuerpo: str) -> bool:
+    return len(_enlaces(cuerpo)) < 3
+
+
+def _texto(cuerpo: str) -> str:
+    sin_scripts = re.sub(r"<(script|style)\b.*?</\1>", " ", cuerpo, flags=re.IGNORECASE | re.DOTALL)
+    return " ".join(html.unescape(_ETIQUETAS.sub(" ", sin_scripts)).split())
+
+
+def _pagina(ctx: Contexto, url: str) -> RespuestaHTTP | None:
+    try:
+        resp = _web(ctx).obtener(url)
+    except ErrorFuente:
+        return None
+    for _ in range(MAX_REDIRECCIONES):
+        destino = resp.cabecera("location")
+        if not (300 <= resp.estado < 400 and destino):
+            break
+        url = urljoin(url, destino)
+        try:
+            resp = _web(ctx).obtener(url)
+        except ErrorFuente:
+            return None
+    return resp if resp.estado == 200 else None
+
+
+def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
+    url, portada = _portada(ctx, dominio)
+    if _sin_enlaces(portada.cuerpo):
+        return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar el aviso legal a mano.",
+                         [f"Portada: {url}"])
+    enlace = _buscar(_enlaces(portada.cuerpo), _AVISO, url, dominio)
+    nif_portada = _NIF.search(_texto(portada.cuerpo))
+    if not enlace:
+        if nif_portada:
+            return Resultado(Estado.PARCIAL, "No hay página de aviso legal, aunque el NIF aparece en la portada.",
+                             [f"Portada: {url}"], {"aviso_legal": None, "nif": True})
+        return Resultado(Estado.NO_CUMPLE, "La portada no enlaza a ningún aviso legal (LSSI, art. 10).",
+                         [f"Portada revisada: {url}"], {"aviso_legal": None, "nif": False})
+    pagina = _pagina(ctx, enlace)
+    nif = bool(nif_portada) or bool(pagina and _NIF.search(_texto(pagina.cuerpo)))
+    evidencia = {"aviso_legal": enlace, "nif": nif}
+    if nif:
+        return Resultado(Estado.CUMPLE, "Aviso legal publicado y con el NIF de la empresa.", [f"Aviso legal: {enlace}"],
+                         evidencia)
+    return Resultado(Estado.PARCIAL, "Hay aviso legal, pero no se ve el NIF ni los datos de identificación.",
+                     [f"Aviso legal: {enlace}"], evidencia)
+
+
+def comprobar_privacidad(ctx: Contexto, dominio: str) -> Resultado:
+    url, portada = _portada(ctx, dominio)
+    if _sin_enlaces(portada.cuerpo):
+        return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar la política de privacidad "
+                         "a mano.", [f"Portada: {url}"])
+    enlace = _buscar(_enlaces(portada.cuerpo), _PRIVACIDAD, url, dominio)
+    if not enlace:
+        return Resultado(Estado.NO_CUMPLE, "La portada no enlaza a ninguna política de privacidad (RGPD, art. 13).",
+                         [f"Portada revisada: {url}"], {"privacidad": None})
+    pagina = _pagina(ctx, enlace)
+    texto = _texto(pagina.cuerpo).lower() if pagina else ""
+    faltan = [nombre for nombre, patron in (("responsable", r"responsable"),
+                                            ("derechos", r"derecho|acceso.{0,40}supresi|rectificaci"),
+                                            ("finalidad", r"finalidad|para qu[eé]|fines"))
+              if not re.search(patron, texto)]
+    evidencia = {"privacidad": enlace, "faltan": faltan}
+    if not pagina:
+        return Resultado(Estado.PARCIAL, "Hay enlace a la política de privacidad, pero la página no se pudo leer.",
+                         [f"Política: {enlace}"], evidencia)
+    if faltan:
+        return Resultado(Estado.PARCIAL, f"La política de privacidad no menciona: {', '.join(faltan)}.",
+                         [f"Política: {enlace}"], evidencia)
+    return Resultado(Estado.CUMPLE, "Política de privacidad publicada con responsable, finalidades y derechos.",
+                     [f"Política: {enlace}"], evidencia)
+
+
+def comprobar_cookies(ctx: Contexto, dominio: str) -> Resultado:
+    url, portada = _portada(ctx, dominio)
+    cuerpo = portada.cuerpo
+    rastreadores = sorted(n for n, p in RASTREADORES.items() if re.search(p, cuerpo, re.IGNORECASE))
+    herramientas = sorted(n for n, p in CONSENTIMIENTO.items() if re.search(p, cuerpo, re.IGNORECASE))
+    galletas = sorted({m.group(1) for m in COOKIES_SEGUIMIENTO.finditer(portada.cabecera("set-cookie") or "")})
+    evidencia = {"rastreadores": rastreadores, "consentimiento": herramientas, "cookies_sin_aceptar": galletas}
+    detalles = []
+    if rastreadores:
+        detalles.append(f"Rastreadores en la portada: {', '.join(rastreadores)}.")
+    if herramientas:
+        detalles.append(f"Herramienta de consentimiento: {', '.join(herramientas)}.")
+    if galletas:
+        detalles.append(f"Cookies de seguimiento instaladas antes de aceptar: {', '.join(galletas)}.")
+        return Resultado(Estado.NO_CUMPLE, "La web instala cookies de seguimiento antes de que el visitante acepte.",
+                         detalles, evidencia)
+    if rastreadores and not herramientas:
+        return Resultado(Estado.NO_CUMPLE, "La web carga analítica o publicidad sin herramienta de consentimiento.",
+                         detalles, evidencia)
+    if rastreadores:
+        detalles.append("Comprobar en una ventana privada que nada se carga hasta pulsar «Aceptar» y que rechazar "
+                        "es igual de fácil.")
+        return Resultado(Estado.PARCIAL, "Hay rastreadores con herramienta de consentimiento: falta comprobar que "
+                         "bloquea antes de aceptar.", detalles, evidencia)
+    if _sin_enlaces(cuerpo):
+        return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar las cookies a mano.",
+                         [f"Portada: {url}"], evidencia)
+    return Resultado(Estado.CUMPLE, "No se ven rastreadores de analítica ni de publicidad en la portada.",
+                     detalles, evidencia)
+
+
+COMPROBACIONES = {
+    "aviso_legal": comprobar_aviso_legal,
+    "privacidad": comprobar_privacidad,
+    "cookies": comprobar_cookies,
+}
