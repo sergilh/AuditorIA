@@ -67,6 +67,15 @@ def _cmd_escanear(args) -> int:
         print(f"     {h.resumen}{etiqueta}")
         for d in h.detalles[:8]:
             print(f"     - {d}")
+    if not args.salida:
+        from pathlib import Path
+
+        from auditoria.escaneo.correo_dns import normalizar_dominio
+
+        dominio = normalizar_dominio(args.dominio)
+        base = Path(args.carpeta)
+        _guardar_hallazgos(base / f"{dominio}.escaneo.json", hallazgos)
+        _actualizar_informe(base, dominio)
     return 0
 
 
@@ -97,6 +106,7 @@ def _cmd_entrevistar(args) -> int:
     print(f"\nResultado guardado en {ruta}")
     for h in sesion.hallazgos():
         print(f"{_ICONO[h.estado]}{h.control_id}  {catalogo[h.control_id].titulo}: {h.resumen}")
+    _tras_sesion(ruta)
     return 0
 
 
@@ -158,8 +168,16 @@ def _cmd_informe(args) -> int:
 
     from auditoria.modelos import Hallazgo
 
+    if args.cliente and not (args.escaneo or args.sesion or args.m365 or args.google or args.recolector
+                             or args.agentes):
+        anterior = _leer_json(Path(args.anterior)) if args.anterior else None
+        if _actualizar_informe(Path(args.carpeta), args.cliente, args.empresa, anterior) is None:
+            print(f"No hay nada recogido de {args.cliente} en {args.carpeta}.", file=sys.stderr)
+            return 2
+        return 0
     if not (args.escaneo or args.sesion or args.m365 or args.google or args.recolector or args.agentes):
-        print("Indica al menos --escaneo, --m365, --google, --recolector, --agentes o --sesion.", file=sys.stderr)
+        print("Indica el dominio del cliente (informe DOMINIO) o al menos --escaneo, --m365, --google, "
+              "--recolector, --agentes o --sesion.", file=sys.stderr)
         return 2
     catalogo = cargar_catalogo()
     from auditoria.perfil import Perfil
@@ -195,24 +213,91 @@ def _cmd_informe(args) -> int:
     return 0
 
 
+# Lo que cada paso deja en la carpeta del cliente (DOMINIO.<sufijo>.json). El informe del cliente es uno solo,
+# DOMINIO.html, y se rehace con todo lo que haya cada vez que se añade algo.
+FUENTES_CLIENTE = ("escaneo", "m365", "google", "recolector", "auditoria")
+
+
+def _fuentes_cliente(base, dominio):
+    """Hallazgos guardados de un cliente y su sesión (entrevista, perfil, revisión), si la hay."""
+    from auditoria.entrevista.entrevistador import Sesion
+    from auditoria.modelos import Hallazgo
+
+    fuentes = []
+    for sufijo in FUENTES_CLIENTE:
+        ruta = base / f"{dominio}.{sufijo}.json"
+        if ruta.exists():
+            fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(ruta)])
+    ruta_sesion = base / f"{dominio}.sesion.json"
+    sesion = Sesion.abrir(ruta_sesion, dominio) if ruta_sesion.exists() else None
+    return fuentes, sesion
+
+
+def _empresa_guardada(base, dominio) -> str:
+    ruta = base / f"{dominio}.instantanea.json"
+    if ruta.exists():
+        try:
+            return _leer_json(ruta).get("empresa") or ""
+        except (OSError, ValueError, AttributeError):
+            return ""
+    return ""
+
+
+def _actualizar_informe(base, dominio, empresa=None, anterior=None):
+    """Rehace el informe único del cliente (DOMINIO.md y .html) con todo lo recogido hasta ahora."""
+    from pathlib import Path
+
+    from auditoria.perfil import Perfil
+
+    base = Path(base)
+    try:
+        fuentes, sesion = _fuentes_cliente(base, dominio)
+    except (OSError, ValueError) as exc:
+        print(f"No se pudo actualizar el informe: {exc}", file=sys.stderr)
+        return None
+    perfil = revision = None
+    if sesion is not None:
+        fuentes.append(sesion.hallazgos())
+        perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
+        revision = sesion.revision
+        if sesion.empresa and sesion.empresa != dominio:
+            empresa = empresa or sesion.empresa
+    if not fuentes:
+        return None
+    empresa = empresa or _empresa_guardada(base, dominio) or dominio
+    print("\nInforme del cliente actualizado con todo lo recogido:")
+    return _generar_informe(cargar_catalogo(), fuentes, empresa, dominio, base / f"{dominio}.md", perfil, revision,
+                            anterior)
+
+
+def _cliente_de_sesion(ruta):
+    """Si la sesión es la del cliente en su carpeta (DOMINIO.sesion.json), su carpeta y dominio."""
+    from pathlib import Path
+
+    ruta = Path(ruta)
+    if ruta.name.endswith(".sesion.json"):
+        return ruta.parent, ruta.name[: -len(".sesion.json")]
+    return None, None
+
+
+def _tras_sesion(ruta) -> None:
+    """Tras cambiar la sesión del cliente (entrevista, alta, pruebas), rehace su informe."""
+    base, dominio = _cliente_de_sesion(ruta)
+    if dominio:
+        _actualizar_informe(base, dominio)
+
+
 def _diagnostico_guardado(carpeta, dominio):
     """Fuentes, sesión y perfil de un diagnóstico hecho con `diagnosticar` en esa carpeta."""
     from pathlib import Path
 
-    from auditoria.entrevista.entrevistador import Sesion
-    from auditoria.modelos import Hallazgo
     from auditoria.perfil import Perfil
 
     base = Path(carpeta)
     ruta_sesion = base / f"{dominio}.sesion.json"
     if not ruta_sesion.exists():
         raise ValueError(f"No hay diagnóstico de {dominio} en {base} (falta {ruta_sesion.name}).")
-    sesion = Sesion.abrir(ruta_sesion, dominio)
-    fuentes = []
-    for sufijo in ("escaneo", "m365", "google", "recolector", "auditoria"):
-        ruta = base / f"{dominio}.{sufijo}.json"
-        if ruta.exists():
-            fuentes.append([Hallazgo.model_validate(h) for h in _leer_json(ruta)])
+    fuentes, sesion = _fuentes_cliente(base, dominio)
     fuentes.append(sesion.hallazgos())
     perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
     return base, sesion, fuentes, perfil
@@ -237,6 +322,7 @@ def _cmd_revisar(args) -> int:
         ajustar(sesion.revision, cid, Estado(args.estado), args.nota or "", args.consultor)
         sesion.guardar()
         print(f"{cid} fijado en «{args.estado}». La firma anterior, si la había, queda anulada.")
+        _actualizar_informe(base, args.dominio)
     hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), sesion.revision)
     faltan = pendientes(hallazgos)
     if faltan:
@@ -358,6 +444,7 @@ def _guardar_hallazgos(ruta, hallazgos) -> None:
 
 def _cmd_google(args) -> int:
     import os
+    from pathlib import Path
 
     if args.delegacion:
         from auditoria.conectores.google import instrucciones_delegacion
@@ -379,9 +466,12 @@ def _cmd_google(args) -> int:
     catalogo = cargar_catalogo()
     print(f"Leyendo Google Workspace de {args.google_admin or 'la empresa de demostración'}...")
     hallazgos = _ejecutar_google(args, catalogo)
-    if args.salida:
-        _guardar_hallazgos(args.salida, hallazgos)
-        print(f"Resultado guardado en {args.salida}")
+    salida = args.salida or (Path(args.carpeta) / f"{args.dominio}.google.json" if args.dominio else None)
+    if salida:
+        _guardar_hallazgos(salida, hallazgos)
+        print(f"Resultado guardado en {salida}")
+    if args.dominio and not args.salida:
+        _actualizar_informe(Path(args.carpeta), args.dominio)
     return 0
 
 
@@ -406,11 +496,14 @@ def _cmd_m365(args) -> int:
     print(f"Leyendo Microsoft 365 de {args.m365_tenant or 'la empresa de demostración'}...")
     from pathlib import Path
 
-    crudo = Path(args.salida).with_suffix(".crudo.json") if args.salida else None
+    salida = args.salida or (Path(args.carpeta) / f"{args.dominio}.m365.json" if args.dominio else None)
+    crudo = Path(salida).with_suffix(".crudo.json") if salida else None
     hallazgos = _ejecutar_m365(args, catalogo, crudo)
-    if args.salida:
-        _guardar_hallazgos(args.salida, hallazgos)
-        print(f"Resultado guardado en {args.salida} (datos para los agentes en {crudo})")
+    if salida:
+        _guardar_hallazgos(salida, hallazgos)
+        print(f"Resultado guardado en {salida} (datos para los agentes en {crudo})")
+    if args.dominio and not args.salida:
+        _actualizar_informe(Path(args.carpeta), args.dominio)
     return 0
 
 
@@ -469,6 +562,7 @@ def _cmd_prueba(args) -> int:
         print(f"   Se ve: {veredicto.observado}")
     for alerta in veredicto.alertas:
         print(f"   Alerta: {alerta}")
+    _tras_sesion(args.sesion)
     return 0
 
 
@@ -506,6 +600,7 @@ def _cmd_politica(args) -> int:
         print(f"   Falta: {texto}")
     for texto in incompletos:
         print(f"   Incompleto: {texto}")
+    _tras_sesion(args.sesion)
     return 0
 
 
@@ -544,6 +639,7 @@ def _cmd_alta(args) -> int:
     sesion.perfil = preguntar_perfil(input, print, args.dominio or "").model_dump()
     sesion.guardar()
     print(f"Alta guardada en {ruta}")
+    _tras_sesion(ruta)
     return 0
 
 
@@ -790,6 +886,7 @@ def _cmd_recolector(args) -> int:
               f"{red.datos.get('tarjeta') or '?'}) no encontró ningún dispositivo.")
     print(f"\nInstantánea guardada en {ruta}")
     _mostrar_instantanea(inst)
+    _actualizar_informe(base, args.dominio, args.empresa)
     return 0
 
 
@@ -950,6 +1047,7 @@ def _cmd_auditar(args) -> int:
         resultado.cierre = _cierre_auditoria(base, args.dominio, inst, catalogo, config, previos, resultado)
     resultado.guardar(base / f"{args.dominio}.agentes.json")
     _guardar_hallazgos(base / f"{args.dominio}.auditoria.json", resultado.hallazgos())
+    _actualizar_informe(base, args.dominio, args.empresa)
     print(f"\nGasto total: {resultado.coste:.3f} $ · {len(resultado.hallazgos())} hallazgos con evidencia")
     riesgos = resultado.riesgos()
     if riesgos:
@@ -1015,7 +1113,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sin-subdominios", action="store_true", help="No consultar subdominios en crt.sh")
     p.add_argument("--sin-exposicion", action="store_true",
                    help="No consultar servicios expuestos en Shodan InternetDB")
-    p.add_argument("--salida", help="Guardar también el resultado en este fichero JSON (para el informe)")
+    p.add_argument("--salida", help="Guardar el resultado en este fichero JSON en lugar de en la carpeta del cliente")
+    p.add_argument("--carpeta", default="informes", help="Carpeta del cliente (se guarda y se actualiza su informe)")
     p.set_defaults(func=_cmd_escanear)
     e = sub.add_parser("entrevistar", help="Entrevista guiada por IA sobre los controles no visibles desde fuera")
     e.add_argument("--sesion", required=True, help="Fichero JSON donde se guarda (y desde el que se retoma) la entrevista")
@@ -1025,7 +1124,9 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--sin-ia", action="store_true",
                    help="Sin IA ni créditos: preguntas del catálogo y elección del criterio por número")
     e.set_defaults(func=_cmd_entrevistar)
-    i = sub.add_parser("informe", help="Riesgos, plan de acción e informe a partir del escaneo y la entrevista")
+    i = sub.add_parser("informe", help="Rehace el informe del cliente con todo lo recogido (o con los ficheros que se indiquen)")
+    i.add_argument("cliente", nargs="?", help="Dominio del cliente: junta todo lo guardado en la carpeta en un informe")
+    i.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
     i.add_argument("--escaneo", help="JSON guardado con: escanear DOMINIO --salida RUTA")
     i.add_argument("--m365", help="JSON guardado con: m365 --m365-tenant ... --salida RUTA")
     i.add_argument("--google", help="JSON guardado con: google --google-admin ... --salida RUTA")
@@ -1075,6 +1176,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Leer también equipos y vulnerabilidades de Microsoft Defender (permisos aparte)")
     m.add_argument("--consentimiento", action="store_true", help="Solo muestra el enlace de consentimiento")
     m.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
+    m.add_argument("--dominio", help="Dominio del cliente: guarda en su carpeta y actualiza su informe")
+    m.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
     m.set_defaults(func=_cmd_m365)
     w = sub.add_parser("google", help="Lee Google Workspace del cliente (solo lectura) y verifica controles")
     w.add_argument("--google-admin", help="Cuenta de administrador del cliente (admin@empresa.es)")
@@ -1083,6 +1186,8 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--delegacion", action="store_true",
                    help="Solo muestra lo que el administrador del cliente debe autorizar")
     w.add_argument("--salida", help="Guardar el resultado en este fichero JSON (para el informe)")
+    w.add_argument("--dominio", help="Dominio del cliente: guarda en su carpeta y actualiza su informe")
+    w.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
     w.set_defaults(func=_cmd_google)
     rv = sub.add_parser("revisar", help="Revisión del consultor: lista lo pendiente o fija el estado de un control")
     rv.add_argument("dominio")
