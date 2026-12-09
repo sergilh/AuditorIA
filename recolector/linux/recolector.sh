@@ -175,6 +175,26 @@ fi
 SAMBA=0; activo smbd && SAMBA=1
 NFS=0; activo nfs-server && NFS=1
 
+# --- Registros y hora ---------------------------------------------------------------------------------
+JOURNAL_PERSISTENTE=0
+if [ -d /var/log/journal ] || grep -qsE '^[[:space:]]*Storage[[:space:]]*=[[:space:]]*persistent' /etc/systemd/journald.conf /etc/systemd/journald.conf.d/*.conf; then JOURNAL_PERSISTENTE=1; fi
+AUDITD=0; activo auditd && AUDITD=1
+REENVIO=0
+if grep -qsE '^[^#]*(@@?[A-Za-z0-9\[]|action\(.*type="omfwd")' /etc/rsyslog.conf /etc/rsyslog.d/*.conf /etc/syslog-ng/syslog-ng.conf; then REENVIO=1; fi
+AGENTES_REGISTRO=""
+for par in "filebeat:Filebeat" "elastic-agent:Elastic Agent" "wazuh-agentd:Wazuh" "splunkd:Splunk" "fluent-bit:Fluent Bit" \
+           "td-agent-bit:Fluent Bit" "nxlog:NXLog" "azuremonitoragent:Azure Monitor Agent" "datadog-agent:Datadog" \
+           "ir_agent:Rapid7 Insight" "falcon-sensor:CrowdStrike Falcon" "s1-agent:SentinelOne" "wdavdaemon:Microsoft Defender for Endpoint"; do
+  proceso=${par%%:*}; producto=${par#*:}
+  if printf '%s\n' "$PROCESOS" | grep -qx "$proceso"; then AGENTES_REGISTRO="$AGENTES_REGISTRO$producto"$'\n'; fi
+done
+AGENTES_REGISTRO=$(printf '%s' "$AGENTES_REGISTRO" | sort -u)
+HORA=""
+for s in chronyd chrony systemd-timesyncd ntpd ntp ntpsec; do
+  if activo "$s"; then HORA="$s"; break; fi
+done
+if [ -z "$HORA" ] && hay timedatectl && timedatectl show -p NTPSynchronized --value 2>/dev/null | grep -qx yes; then HORA="ntp"; fi
+
 # --- Copias -------------------------------------------------------------------------------------------
 COPIAS=""
 for par in "restic:restic" "borg:BorgBackup" "borgmatic:borgmatic" "rsnapshot:rsnapshot" "duplicity:Duplicity" \
@@ -231,6 +251,8 @@ generar() {
   printf '"servicios":{"ssh":%s,"ssh_config":{"origen":%s,"permitrootlogin":%s,"passwordauthentication":%s,"puerto":%s},"samba":%s,"nfs":%s,"puertos_escucha":[%s]},\n' \
     "$(jb $SSH_ACTIVO)" "$(js "$ORIGEN_SSH")" "$(js "$RAIZ_SSH")" "$(js "$CLAVE_SSH")" "$(jn "$PUERTO_SSH")" "$(jb $SAMBA)" "$(jb $NFS)" \
     "$(printf '%s\n' "$ESCUCHA" | grep -E '^[0-9]+$' | paste -sd, -)"
+  printf '"registros":{"journal_persistente":%s,"auditd":%s,"reenvio_syslog":%s,"agentes":%s,"hora_origen":%s},\n' \
+    "$(jb $JOURNAL_PERSISTENTE)" "$(jb $AUDITD)" "$(jb $REENVIO)" "$(printf '%s\n' "$AGENTES_REGISTRO" | jl)" "$(js "$HORA")"
   printf '"copias":{"software":%s,"tareas_programadas":%s},\n' "$(printf '%s\n' "$COPIAS" | jl)" "$(jn "$PROGRAMADAS")"
   printf '"software":%s,\n' "$(printf '%s\n' "$PROGRAMAS" | programas_json)"
   printf '"red":null,"directorio":null,"wifi":null,\n'

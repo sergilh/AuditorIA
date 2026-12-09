@@ -15,6 +15,7 @@ from pathlib import Path
 
 from auditoria.conectores.m365 import WINDOWS_COMPILACION_MINIMA
 from auditoria.instantanea import Evidencia, Instantanea, Recogida
+from auditoria.recolector.vigilancia import de_linux, de_windows
 
 FORMATO = "auditoria-recolector"
 FORMATO_SONDA = "auditoria-sonda"  # sonda.json: qué ordenadores intentó leer la sonda y con qué resultado
@@ -61,6 +62,7 @@ class Equipo:
     autoarranque_desactivado: bool | None = None
     servicios_riesgo: list[str] = field(default_factory=list)
     copias: list[str] = field(default_factory=list)
+    edr: list[str] | None = None  # productos de detección y respuesta; None = no se pudo saber
     avisos: dict[str, str] = field(default_factory=dict)
 
 
@@ -219,6 +221,8 @@ def _windows(d: dict, inst: Instantanea) -> Equipo:
         e.copias.append("Historial de archivos de Windows")
     if c.get("onedrive_carpetas"):
         e.copias.append("Carpetas sincronizadas con OneDrive (sincronización, no copia)")
+    vigilancia = de_windows(d.get("registros"))
+    e.edr = vigilancia["edr"] if vigilancia else None
     return e
 
 
@@ -361,6 +365,7 @@ def _linux(d: dict, inst: Instantanea) -> Equipo:
     e.copias = [str(x) for x in _lista(c.get("software"))]
     if _int(c.get("tareas_programadas")):
         e.copias.append(f"{c['tareas_programadas']} tareas programadas de copia (cron o systemd)")
+    e.edr = de_linux(e.antivirus, d.get("registros"))["edr"]
     return e
 
 
@@ -520,7 +525,7 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
     ev("proteccion", "equipos", "equipo_proteccion", {
         "normalizado": {k: norm[k] for k in ("tipo", "antivirus_ok", "antivirus", "cortafuegos_ok", "cifrado_ok",
                                               "bloqueo_segundos", "bloqueo_conocido", "administradores", "macros",
-                                              "usb_controlado", "autoarranque_desactivado")},
+                                              "usb_controlado", "autoarranque_desactivado", "edr")},
         "original": {k: d.get(k) for k in ("antivirus", "cortafuegos", "cifrado", "protecciones", "administradores",
                                             "usuario_actual", "uac", "bloqueo", "macros", "usb", "cuentas") if k in d},
         "avisos": equipo.avisos})
@@ -546,6 +551,11 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         ev("navegadores", "parches", "equipo_navegadores", {"directivas": d.get("navegadores")})
     if d.get("inicios_fallidos") is not None:
         ev("inicios_fallidos", "gobierno", "equipo_inicios_fallidos", d["inicios_fallidos"])
+    if isinstance(d.get("registros"), dict):
+        vigilancia = (de_linux(equipo.antivirus, d["registros"]) if equipo.so == "linux"
+                      else de_windows(d["registros"]))
+        ev("registros", "gobierno", "equipo_registros", {**d["registros"], "vigilancia": vigilancia,
+                                                         "so": equipo.so, "tipo": equipo.tipo})
     return equipo
 
 
@@ -702,7 +712,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         wifi = inst.obtener(f"{base}/wifi")
         ia = inst.obtener(f"{base}/ia")
         extra = {clave: inst.obtener(f"{base}/{clave}") for clave in
-                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos", "internet")}
+                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos", "internet", "registros")}
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -721,6 +731,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "navegadores": extra["navegadores"].datos["directivas"] if extra["navegadores"] else None,
             "inicios_fallidos": extra["inicios_fallidos"].datos if extra["inicios_fallidos"] else None,
             "internet": extra["internet"].datos if extra["internet"] else None,
+            "registros": extra["registros"].datos if extra["registros"] else None,
             "so": (sistema.datos.get("so") if sistema and sistema.datos.get("so") else
                    "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
                    else "windows"),

@@ -64,6 +64,14 @@ for ruta in rutas:
         print(f"  compartidos: {[c.get('nombre') for c in datos.get('compartidos') or []]}")
         print(f"  cuentas locales: {len(datos.get('cuentas_locales') or [])}, laps: {datos.get('laps')}")
         print(f"  inicios fallidos: {(datos.get('inicios_fallidos') or {}).get('total')}")
+        registros = datos.get("registros")
+        if not isinstance(registros, dict) or not registros.get("diarios"):
+            sys.exit(f"{ruta.name}: no se leyeron los registros: {(datos.get('errores') or {}).get('registros')}")
+        print(f"  registros: seguridad {registros.get('dias_seguridad')} días, auditoría "
+              f"{len(registros.get('auditoria') or {})} subcategorías, hora {registros.get('hora_origen')}, "
+              f"servicios {[x.get('nombre') for x in (registros.get('servicios_vigilancia') or [])]}")
+    if datos.get("sistema_operativo") == "linux" and not isinstance(datos.get("registros"), dict):
+        sys.exit(f"{ruta.name}: faltan los registros de Linux")
     if "--internet" in sys.argv:
         internet = datos.get("internet")
         if not isinstance(internet, dict) or internet.get("control_dns") != "resuelve" or not internet.get("dns"):

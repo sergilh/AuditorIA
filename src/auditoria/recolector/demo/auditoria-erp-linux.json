@@ -68,6 +68,13 @@
       8069
     ]
   },
+  "registros": {
+    "journal_persistente": true,
+    "auditd": false,
+    "reenvio_syslog": false,
+    "agentes": [],
+    "hora_origen": "systemd-timesyncd"
+  },
   "copias": {
     "software": [
       "rsnapshot"

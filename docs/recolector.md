@@ -94,6 +94,16 @@ Lo que lee en Linux (solo lectura): distribución y versión (con su fecha de fi
 
 Controles: PRO-13 (servidores Linux bastionados) y los generales de equipos (PAR-01, PAR-03, PRO-01, PRO-02, PRO-10, COP-05). No se buscan CVE por versión de paquete: las distribuciones corrigen fallos sin cambiar la versión, por eso se usan las actualizaciones de seguridad pendientes.
 
+## Registros, EDR y vigilancia (PRO-14, INC-05, INC-06)
+
+El recolector de Windows lee, sin copiar ningún evento: tamaño y antigüedad del registro de seguridad, la directiva de auditoría (con `auditpol /backup` a un fichero temporal que borra al acabar; se compara por GUID, así no depende del idioma), si se registra la línea de comandos y los bloques de PowerShell, si hay reenvío de eventos (WEF), el alta en Defender for Endpoint y los servicios de EDR, SIEM y Sysmon conocidos, y el origen de la hora (`w32tm /query /source`). En Linux: journal persistente, auditd, reenvío de syslog, agentes de registros y sincronización de hora.
+
+- **PRO-14 EDR:** detección y respuesta, no solo antivirus. El servicio Sense de Windows solo cuenta si el equipo está dado de alta en Defender for Endpoint.
+- **INC-05 registros de los equipos:** auditoría de inicio de sesión (aciertos y errores), creación de procesos y cambios de cuentas y grupos; 90 días de registro de seguridad o envío fuera; hora sincronizada.
+- **INC-06 registros centralizados:** los servidores (o, si no hay, los equipos) envían sus registros a un SIEM o servicio de vigilancia.
+
+La lista de productos está en `src/auditoria/recolector/vigilancia.py`: se amplía sin cambiar los scripts.
+
 ## Wifi
 
 La wifi se lee en cada equipo, sin la clave: Windows exporta los perfiles con `netsh wlan export profile` (sin `key=clear`) a una carpeta temporal que se borra al momento; el Mac usa `system_profiler`. Los nombres de red llegan a la IA con seudónimo.
