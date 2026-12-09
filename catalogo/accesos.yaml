@@ -166,3 +166,179 @@
     nis2: ["21.2.i"]
     ens: [op.acc.5, op.acc.6]
     iso27001: [A.5.17, A.8.2]
+
+- id: ACC-08
+  area: accesos
+  titulo: Cuentas de servicio protegidas frente al robo de claves
+  descripcion: "Las cuentas de servicio (las que usan programas y servidores) tienen contraseñas largas que se cambian, y ninguna cuenta permite pedir credenciales sin autenticarse (Kerberoasting y AS-REP roasting) ni guarda la clave de forma reversible."
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Ninguna cuenta de servicio con clave de más de un año, sin preautenticación, con clave reversible o solo DES."
+    parcial: "Cuentas de servicio con clave antigua, pero sin privilegios."
+    no_cumple: "Cuentas de servicio con privilegios y clave antigua, o cuentas sin preautenticación o con clave reversible."
+  recomendacion: "Usar cuentas de servicio administradas (gMSA) o contraseñas de más de 25 caracteres que se cambien cada año; activar la preautenticación Kerberos en todas las cuentas y quitar «clave reversible» y «solo DES»."
+  esfuerzo: medio
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.2", "5.4"]
+    nist_csf: [PR.AA-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17, A.8.5]
+
+- id: ACC-09
+  area: accesos
+  titulo: Sin delegación sin restricciones
+  descripcion: "Ningún equipo ni cuenta que no sea controlador de dominio tiene «delegación sin restricciones», que permite robar las credenciales de cualquiera que se conecte a él, incluidos los administradores."
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Solo los controladores de dominio tienen delegación sin restricciones."
+    parcial: "—"
+    no_cumple: "Algún equipo o cuenta normal tiene delegación sin restricciones."
+  recomendacion: "Quitar la delegación sin restricciones (pestaña Delegación del equipo o la cuenta) y usar delegación restringida solo donde haga falta; marcar las cuentas de administrador como «la cuenta es importante y no se puede delegar»."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.4", "6.8"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2]
+
+- id: ACC-10
+  area: accesos
+  titulo: Clave de krbtgt renovada
+  descripcion: "La clave de la cuenta krbtgt, con la que se firman todos los tickets del dominio, se ha cambiado en los últimos 180 días. Si un atacante la consiguió alguna vez, puede seguir entrando mientras no se cambie (golden ticket)."
+  severidad_si_falla: media
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Cambiada hace menos de 180 días."
+    parcial: "Cambiada hace entre 180 días y 2 años."
+    no_cumple: "Sin cambiar en más de 2 años."
+  recomendacion: "Cambiar la clave de krbtgt dos veces (con al menos 10 horas entre cambios) con el script oficial de Microsoft, y repetirlo cada 6 meses o tras cualquier incidente."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.2"]
+    nist_csf: [PR.AA-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17]
+
+- id: ACC-11
+  area: accesos
+  titulo: Grupos con privilegios ocultos vacíos
+  descripcion: "Los grupos que dan poder sobre el dominio sin llamarse «administradores» (Operadores de cuentas, de servidores, de copia, de impresión, Administradores de esquema, DnsAdmins) están vacíos o solo tienen cuentas justificadas."
+  severidad_si_falla: media
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Todos vacíos."
+    parcial: "Algún miembro justificado en uno de ellos."
+    no_cumple: "Miembros en varios de ellos o en Administradores de esquema de forma permanente."
+  recomendacion: "Vaciar estos grupos y dar los permisos que hagan falta de forma concreta y temporal; revisar su contenido cada trimestre."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.4", "6.8"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2, A.5.15]
+
+- id: ACC-12
+  area: accesos
+  titulo: Plantillas de certificados sin suplantación
+  descripcion: "Si la empresa tiene una entidad de certificación de Windows (AD CS), ninguna plantilla publicada permite que cualquier usuario pida un certificado a nombre de otro (por ejemplo, del administrador). Es una de las vías más usadas para hacerse con un dominio (ESC1)."
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "No hay AD CS o ninguna plantilla publicada lo permite."
+    parcial: "Hay plantillas que lo permiten pero solo a grupos concretos."
+    no_cumple: "Alguna plantilla publicada lo permite a cualquier usuario del dominio."
+  recomendacion: "En la plantilla, quitar «el nombre lo proporciona el solicitante» o exigir aprobación del administrador de certificados, y limitar quién puede pedirla; si no se usa, retirarla de la entidad de certificación."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.1", "6.8"]
+    nist_csf: [PR.AA-05, PR.PS-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4, op.exp.2]
+    iso27001: [A.8.2, A.8.9]
+
+- id: ACC-13
+  area: accesos
+  titulo: Sin contraseñas en las directivas de grupo
+  descripcion: "Las preferencias de directiva de grupo (GPO) no guardan contraseñas: la clave para descifrarlas la publicó Microsoft y cualquier usuario del dominio puede leerlas en SYSVOL (MS14-025)."
+  severidad_si_falla: critica
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Ningún fichero de directivas con contraseña."
+    parcial: "—"
+    no_cumple: "Algún fichero de directivas con contraseña."
+  recomendacion: "Borrar esas preferencias de las GPO, cambiar de inmediato las contraseñas que contenían y usar LAPS para las cuentas de administrador local."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["3.11", "5.2"]
+    nist_csf: [PR.AA-01, PR.DS-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17, A.8.9]
+
+- id: ACC-14
+  area: accesos
+  titulo: Controladores de dominio actualizados
+  descripcion: "Los controladores de dominio tienen un Windows Server con soporte y el dominio funciona en un nivel moderno (2016 o superior)."
+  severidad_si_falla: alta
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Controladores con soporte y nivel funcional 2016 o superior."
+    parcial: "Con soporte, pero nivel funcional antiguo o soporte a punto de acabar."
+    no_cumple: "Algún controlador de dominio sin soporte del fabricante."
+  recomendacion: "Migrar los controladores de dominio a una versión con soporte y subir el nivel funcional cuando ya no quede ninguno antiguo."
+  esfuerzo: alto
+  coste_orientativo: "Licencia de Windows Server y unas horas de técnico"
+  referencias:
+    cis: ["2.2", "7.3"]
+    nist_csf: [PR.PS-02, ID.AM-08]
+    nis2: ["21.2.i"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8, A.8.9]
+
+- id: ACC-15
+  area: accesos
+  titulo: Unir equipos y acceso anónimo restringidos
+  descripcion: "Los usuarios normales no pueden dar de alta equipos en el dominio (cuota en 0) y el grupo de compatibilidad con Windows anterior a 2000 no incluye a anónimos."
+  severidad_si_falla: media
+  metodos: [recolector]
+  pruebas_aceptadas:
+    - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)
+  criterios:
+    cumple: "Cuota en 0 y sin acceso anónimo."
+    parcial: "Una de las dos sin corregir."
+    no_cumple: "Las dos sin corregir."
+  recomendacion: "Poner ms-DS-MachineAccountQuota a 0 y delegar el alta de equipos solo en el personal técnico; quitar Anónimo y Todos del grupo «Acceso compatible con versiones anteriores a Windows 2000»."
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["4.1", "6.8"]
+    nist_csf: [PR.AA-05, PR.PS-01]
+    nis2: ["21.2.i"]
+    ens: [op.acc.4]
+    iso27001: [A.8.2, A.8.9]

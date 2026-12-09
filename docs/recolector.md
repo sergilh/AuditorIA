@@ -130,6 +130,23 @@ El script compara con SHA-256 cada fichero que no ha cambiado desde la fecha de 
 
 Al terminar, borra la carpeta restaurada.
 
+## Directorio Activo a fondo (ACC-08 a ACC-15)
+
+Con `-Dominio` (la sonda lo pone siempre), además de usuarios, equipos, administradores y política de contraseñas, el recolector revisa lo que miran PingCastle o Purple Knight, **solo leyendo LDAP y SYSVOL**, con una cuenta normal del dominio:
+
+| Control | Qué mira |
+|---|---|
+| ACC-08 | Cuentas de servicio con SPN y clave de más de un año (Kerberoasting), cuentas sin preautenticación (AS-REP roasting), clave reversible o solo DES |
+| ACC-09 | Equipos o cuentas que no son controladores con delegación sin restricciones |
+| ACC-10 | Antigüedad de la clave de krbtgt (golden ticket) |
+| ACC-11 | Miembros en Operadores de cuentas, servidores, copia e impresión, Administradores de esquema, Propietarios del creador de directivas y DnsAdmins |
+| ACC-12 | Plantillas de AD CS publicadas en que el solicitante elige el nombre, sin aprobación, válidas para iniciar sesión y que puede pedir cualquiera (ESC1) |
+| ACC-13 | Contraseñas en preferencias de GPO (`cpassword`, MS14-025): solo se anota el fichero, la contraseña no se lee |
+| ACC-14 | Sistema de los controladores de dominio y nivel funcional |
+| ACC-15 | `ms-DS-MachineAccountQuota` y anónimos en el grupo de compatibilidad con Windows anterior a 2000 |
+
+No se pide ningún ticket ni certificado, no se descifra nada y no se cambia nada. Si los equipos revisados no están en un dominio, estos controles quedan como «no aplica».
+
 ## Hojas de identificación (después de la sonda)
 
 Como las *worksheets* de Network Detective: la herramienta ve las cuentas, los equipos y las carpetas, pero no sabe quién sigue en la empresa ni dónde están los datos sensibles. Después de importar la sonda, el consultor lo repasa con el cliente (en la misma sesión remota o por teléfono) y lo marca:

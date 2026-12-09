@@ -492,7 +492,75 @@
         "grupo": "Administradores",
         "miembro": "Admins. del dominio"
       }
-    ]
+    ],
+    "a_fondo": {
+      "errores": {},
+      "niveles": {
+        "dominio": 6,
+        "bosque": 6,
+        "cuota_unir_equipos": 10
+      },
+      "krbtgt": {
+        "clave_cambiada": "2022-02-01T09:05:00Z"
+      },
+      "cuentas_riesgo": [
+        {
+          "cuenta": "svc-backup",
+          "activa": true,
+          "con_spn": true,
+          "sin_preautenticacion": false,
+          "delegacion_total": false,
+          "clave_reversible": false,
+          "solo_des": false,
+          "privilegiada": true,
+          "clave_cambiada": "2020-03-10T10:00:00Z"
+        },
+        {
+          "cuenta": "svc-sql",
+          "activa": true,
+          "con_spn": true,
+          "sin_preautenticacion": false,
+          "delegacion_total": false,
+          "clave_reversible": false,
+          "solo_des": false,
+          "privilegiada": false,
+          "clave_cambiada": "2019-11-05T10:00:00Z"
+        }
+      ],
+      "equipos_delegacion": [],
+      "controladores": [
+        {
+          "nombre": "SERVIDOR",
+          "sistema": "Windows Server 2016 Standard",
+          "version": "10.0 (14393)"
+        }
+      ],
+      "grupos_privilegiados": {
+        "grupos": {
+          "Operadores de copia de seguridad": [
+            "svc-backup"
+          ]
+        },
+        "pre2000_anonimo": false
+      },
+      "laps_en_directorio": {
+        "equipos_con_laps": 1,
+        "equipos": 6
+      },
+      "plantillas_certificado": {
+        "hay_entidad_certificadora": false,
+        "vulnerables": []
+      },
+      "contrasenas_gpo": {
+        "revisado": true,
+        "ficheros": [
+          "{6AC1786C-016F-11D2-945F-00C04FB984F9}\\Machine\\Preferences\\Groups\\Groups.xml"
+        ]
+      },
+      "gpo": {
+        "total": 7
+      }
+    }
   },
   "errores": {},
   "extensiones": [],

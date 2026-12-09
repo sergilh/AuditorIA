@@ -317,6 +317,13 @@ def _sin_nombres(datos: dict, inst: Instantanea) -> dict:
     for a in _lista(directorio.get("administradores")):
         if a.get("miembro"):
             a["miembro"] = inst.seudonimo(a["miembro"])
+    fondo = directorio.get("a_fondo") or {}
+    for u in _lista(fondo.get("cuentas_riesgo")):
+        if u.get("cuenta"):
+            u["cuenta"] = inst.seudonimo(u["cuenta"])
+    privilegiados = (fondo.get("grupos_privilegiados") or {}).get("grupos") or {}
+    for grupo, miembros in list(privilegiados.items()):
+        privilegiados[grupo] = [inst.seudonimo(m) for m in _lista(miembros) if m]
     for c in _lista(d.get("compartidos")):
         for p in _lista(c.get("permisos")) + _lista(c.get("ntfs")):
             if p.get("cuenta") and not es_sid_generico(p.get("sid")):
