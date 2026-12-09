@@ -8,7 +8,7 @@ Diseño completo: [AuditorIA: diseño del diagnóstico de ciberseguridad para py
 
 Primera versión (fase 1 del MVP):
 
-- **Catálogo de controles** (`catalogo/*.yaml`): 101 controles en 18 áreas que cubren las diez medidas del art. 21.2 de NIS2: gobierno, inventario, MFA, contraseñas, altas y bajas, copias, protección de equipos (incluidas macros y USB), teletrabajo, actualizaciones, red y wifi, correo, DNS, web, exposición externa, formación, incidentes, proveedores, protección de datos y uso de inteligencia artificial (Reglamento europeo de IA e ISO/IEC 42001). 15 se comprueban automáticamente desde fuera, 15 con los datos de Microsoft 365 y Defender, 40 con el recolector de equipos y red, y el resto en la entrevista o con pruebas. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
+- **Catálogo de controles** (`catalogo/*.yaml`): 101 controles en 18 áreas que cubren las diez medidas del art. 21.2 de NIS2: gobierno, inventario, MFA, contraseñas, altas y bajas, copias, protección de equipos (incluidas macros y USB), teletrabajo, actualizaciones, red y wifi, correo, DNS, web, exposición externa, formación, incidentes, proveedores, protección de datos y uso de inteligencia artificial (Reglamento europeo de IA e ISO/IEC 42001). 15 se comprueban automáticamente desde fuera, 15 con los datos de Microsoft 365 y Defender, 41 con el recolector de equipos y red, y el resto en la entrevista o con pruebas. Cada control lleva preguntas para la entrevista, criterios de cumple / parcial / no cumple, recomendación y correspondencias con CIS Controls v8.1, NIST CSF 2.0, NIS2 (art. 21), RGPD (art. 32), ENS e ISO/IEC 27001:2022.
 - **Escaneo externo pasivo** (`src/auditoria/escaneo/`):
   - Correo y DNS: SPF, DMARC (RFC 9989), DKIM, MTA-STS, TLS-RPT, MX, DNSSEC y CAA.
   - Web: HTTPS y redirección, certificado (validez y caducidad) y cabeceras de seguridad. Visita solo la portada, como un navegador.
@@ -103,6 +103,10 @@ auditoria documento acta empresa.es   # acta de cierre: cobertura, limitaciones,
 ```
 
 El consultor tiene la última palabra sobre cada control. No se puede firmar mientras quede algo revisado por IA sin confirmar, y cualquier cambio posterior (un ajuste o una prueba nueva) anula la firma. Cada informe guarda una instantánea `.hallazgos.json`; pasándola con `--anterior` el informe del año siguiente incluye la evolución por área y los controles que mejoran o empeoran.
+
+### Hojas de identificación
+
+Después de la sonda, el consultor marca con el cliente quién es cada cuenta (empleado, proveedor, ya no trabaja aquí, servicio), qué equipos y carpetas tienen datos sensibles y qué equipos ya no se usan (`auditoria fichas DOMINIO` o en el panel). Con eso se comprueban ACC-01, ACC-02, DAT-04, PRO-03 y PRO-10. Ver [docs/recolector.md](docs/recolector.md#hojas-de-identificación-después-de-la-sonda).
 
 ### Riesgos e informe
 

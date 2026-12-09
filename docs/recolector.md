@@ -130,6 +130,25 @@ El script compara con SHA-256 cada fichero que no ha cambiado desde la fecha de 
 
 Al terminar, borra la carpeta restaurada.
 
+## Hojas de identificación (después de la sonda)
+
+Como las *worksheets* de Network Detective: la herramienta ve las cuentas, los equipos y las carpetas, pero no sabe quién sigue en la empresa ni dónde están los datos sensibles. Después de importar la sonda, el consultor lo repasa con el cliente (en la misma sesión remota o por teléfono) y lo marca:
+
+- **Usuarios** (Directorio Activo, cuentas locales de cada PC y Microsoft 365): empleado, proveedor o externo, *ya no trabaja aquí*, cuenta de servicio.
+- **Equipos** (los revisados y los del Directorio Activo): datos sensibles, uso normal, *ya no se usa*.
+- **Carpetas compartidas**: con datos sensibles o no.
+
+En el panel: ficha del cliente → *Hojas de identificación*. En la terminal: `auditoria fichas DOMINIO --consultor NOMBRE` (pregunta uno a uno; `--ver` enseña lo marcado). Se guarda en `informes/DOMINIO.fichas.json` con los nombres reales; a la instantánea y a los agentes llega con seudónimos.
+
+Al guardar se vuelven a comprobar y se actualiza el informe:
+
+- **ACC-01**: cuentas activas de personas que ya no trabajan aquí → no cumple; cuentas sin identificar → parcial; también lista las cuentas activas de proveedores.
+- **ACC-02**: equipos que ya no se usan y siguen activos en el dominio.
+- **DAT-04**: carpetas con datos sensibles abiertas a todos → no cumple, aunque solo sea lectura.
+- **PRO-03 / PRO-10**: equipos con datos sensibles sin cifrar → no cumple.
+
+Las excepciones y falsos positivos (la otra hoja de Network Detective) se hacen como hasta ahora: en la ficha del cliente, *Confirmar/Cambiar* el estado del control con una nota.
+
 ## Incorporar los ficheros
 
 ```powershell

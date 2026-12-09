@@ -82,12 +82,13 @@ def cortafuegos(eqs, _inst):
                      "tienen el cortafuegos activado", "Cortafuegos desactivado")
 
 
-def cifrado(eqs, _inst):
+def cifrado(eqs, inst):
     portatiles = [e for e in eqs if e["tipo"] == "portatil"]
     if not portatiles:
         return None
-    return _agregado([(e["nombre"], e["cifrado_ok"]) for e in portatiles], "cifrado",
-                     "portátiles tienen el disco cifrado", "Portátil sin cifrar")
+    return _con_sensibles(_agregado([(e["nombre"], e["cifrado_ok"]) for e in portatiles], "cifrado",
+                                    "portátiles tienen el disco cifrado", "Portátil sin cifrar"),
+                          portatiles, inst, lambda e: e["cifrado_ok"] is False)
 
 
 def bloqueo(eqs, _inst):
@@ -201,6 +202,19 @@ def politica_contrasenas(_eqs, inst):
 
 
 def cuentas_inactivas(_eqs, inst):
+    res = _cuentas_inactivas(inst)
+    retirados = _equipos_retirados(inst)
+    if res is None or not retirados:
+        return res
+    res.detalles.append(f"Equipos que ya no se usan y siguen activos en el dominio: {', '.join(retirados)}")
+    res.evidencia["equipos_retirados_activos"] = len(retirados)
+    if res.estado == Estado.CUMPLE:
+        res.estado = Estado.PARCIAL
+        res.resumen += f" Pero {_cuantos(len(retirados), 'equipo retirado sigue', 'equipos retirados siguen')} activo en el dominio."
+    return res
+
+
+def _cuentas_inactivas(inst):
     ev = _directorio(inst)
     if ev is None or not ev.datos.get("usuarios"):
         return None
@@ -342,6 +356,74 @@ def snmp_publico(_eqs, inst):
                      [], evidencia)
 
 
+# --- Hojas de identificación del consultor (fichas) ---------------------------------------------------
+
+def _fichas(inst) -> dict:
+    from auditoria.fichas import de_instantanea
+
+    return (de_instantanea(inst) or {}) if inst is not None else {}
+
+
+def _sensibles(inst, hoja: str) -> set[str]:
+    return {k.lower() for k, v in (_fichas(inst).get(hoja) or {}).items() if v == "sensible"}
+
+
+def bajas_identificadas(_eqs, inst):
+    """ACC-01: cuentas activas de personas que el cliente identifica como que ya no trabajan aquí."""
+    from auditoria.fichas import candidatos
+
+    marcados = _fichas(inst).get("usuarios") or {}
+    if not marcados:
+        return None
+    usuarios = [(u, marcados.get(inst.seudonimo(u["clave"]))) for u in candidatos(inst)["usuarios"]]
+    antiguos = [u for u, t in usuarios if t == "antiguo"]
+    activos = [u for u in antiguos if u["activa"]]
+    sin_marcar = [u for u, t in usuarios if t is None]
+    proveedores = [u for u, t in usuarios if t == "proveedor" and u["activa"]]
+
+    def nombres(lista):
+        return ", ".join(f"{inst.seudonimo(u['clave'])} ({', '.join(u['origenes'])})" for u in lista[:20])
+
+    detalles = [f"Ya no trabajan aquí y su cuenta sigue activa: {nombres(activos)}"] if activos else []
+    if proveedores:
+        detalles.append(f"Cuentas activas de proveedores o externos (confirmar que siguen haciendo falta): "
+                        f"{nombres(proveedores)}")
+    if sin_marcar:
+        detalles.append(f"{len(sin_marcar)} cuentas sin identificar en las hojas del consultor.")
+    evidencia = {"identificadas": len(usuarios) - len(sin_marcar), "sin_identificar": len(sin_marcar),
+                 "antiguos": len(antiguos), "antiguos_activos": len(activos)}
+    if activos:
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(activos), 'cuenta activa', 'cuentas activas')} de "
+                         f"{'alguien que ya no trabaja' if len(activos) == 1 else 'personas que ya no trabajan'} "
+                         "en la empresa.", detalles, evidencia)
+    if sin_marcar:
+        return Resultado(Estado.PARCIAL, "Las cuentas identificadas con el cliente no son de antiguos empleados, "
+                         f"pero quedan {len(sin_marcar)} sin identificar.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Identificadas con el cliente todas las cuentas: ninguna activa es de alguien "
+                     "que ya no trabaja en la empresa.", detalles, evidencia)
+
+
+def _con_sensibles(res, eqs, inst, sin_proteger) -> object:
+    """Si algún equipo marcado con datos sensibles está mal, lo dice y el control no cumple."""
+    if res is None:
+        return res
+    sensibles = _sensibles(inst, "equipos")
+    malos = [e["nombre"] for e in eqs if e["nombre"].lower() in sensibles and sin_proteger(e)]
+    if malos:
+        res.estado = Estado.NO_CUMPLE
+        res.detalles.insert(0, f"Con datos sensibles y sin cifrar: {', '.join(malos)}")
+        res.evidencia["sensibles_sin_proteger"] = len(malos)
+    return res
+
+
+def _equipos_retirados(inst) -> list[str]:
+    """Equipos que el cliente dice que ya no se usan y siguen activos en el dominio."""
+    retirados = {k.upper() for k, v in (_fichas(inst).get("equipos") or {}).items() if v == "retirado"}
+    ev = _directorio(inst)
+    return [e["nombre"] for e in ((ev.datos.get("equipos") or []) if ev else [])
+            if str(e.get("nombre", "")).upper() in retirados and e.get("activo")]
+
+
 ESTADOS_SONDA = {"sin_respuesta": "no responde", "sin_credencial": "sin cuenta de administrador",
                  "sin_permiso": "la cuenta no es administradora", "wmi_bloqueado": "WMI bloqueado",
                  "sin_admin_share": "Admin$ no accesible", "error": "error"}
@@ -456,12 +538,13 @@ def protecciones_mac(eqs, _inst):
     return r
 
 
-def cifrado_fijos(eqs, _inst):
+def cifrado_fijos(eqs, inst):
     fijos = [e for e in eqs if e["tipo"] != "portatil"]
     if not fijos:
         return None
-    return _agregado([(e["nombre"], e["cifrado_ok"]) for e in fijos], "cifrado",
-                     "(sobremesas y servidores) tienen el disco cifrado", "Sobremesa o servidor sin cifrar")
+    return _con_sensibles(_agregado([(e["nombre"], e["cifrado_ok"]) for e in fijos], "cifrado",
+                                    "(sobremesas y servidores) tienen el disco cifrado", "Sobremesa o servidor sin cifrar"),
+                          fijos, inst, lambda e: e["cifrado_ok"] is False)
 
 
 # --- Copias -------------------------------------------------------------------------------------------
@@ -887,17 +970,21 @@ def _nombres_amplios(c: dict) -> str:
     return ", ".join(nombres)
 
 
-def carpetas_compartidas(eqs, _inst):
+def carpetas_compartidas(eqs, inst):
     con_dato = [e for e in eqs if e.get("compartidos") is not None]
     if not con_dato:
         return None
-    escritura, lectura, total = [], [], 0
+    sensibles = _sensibles(inst, "compartidos")
+    escritura, lectura, sensible_abierta, total = [], [], [], 0
     for e in con_dato:
         for c in e["compartidos"]:
             total += 1
             recurso, ntfs = _nivel_recurso(c.get("permisos") or []), _nivel_ntfs(c.get("ntfs"))
             nivel = recurso if ntfs is None else min(recurso, ntfs)
-            texto = f"{e['nombre']}: «{c.get('nombre')}» ({_nombres_amplios(c)})"
+            es_sensible = f"{e['nombre']}\\{c.get('nombre')}".lower() in sensibles
+            texto = f"{e['nombre']}: «{c.get('nombre')}»{' [datos sensibles]' if es_sensible else ''} ({_nombres_amplios(c)})"
+            if nivel and es_sensible:
+                sensible_abierta.append(texto)
             if nivel == 2:
                 escritura.append(texto)
             elif nivel == 1:
@@ -908,7 +995,11 @@ def carpetas_compartidas(eqs, _inst):
                          "comparte carpetas.", [nota], {"compartidas": 0})
     detalles = ([f"Cualquier usuario puede modificar: {x}" for x in escritura] +
                 [f"Cualquier usuario puede leer: {x}" for x in lectura] + [nota])
-    evidencia = {"compartidas": total, "escritura_todos": len(escritura), "lectura_todos": len(lectura)}
+    evidencia = {"compartidas": total, "escritura_todos": len(escritura), "lectura_todos": len(lectura),
+                 "sensibles_abiertas": len(sensible_abierta)}
+    if sensible_abierta and not escritura:
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(sensible_abierta), 'carpeta', 'carpetas')} con datos "
+                         "sensibles que cualquier usuario puede leer.", detalles, evidencia)
     if escritura:
         return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(escritura), 'carpeta compartida', 'carpetas compartidas')} "
                          f"que cualquier usuario puede modificar o borrar: un ransomware en un solo equipo "
@@ -1183,6 +1274,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-13": (filtrado_dns, ("salida_internet",)),
     "RED-14": (salida_internet, ("salida_internet",)),
     "RED-15": (snmp_publico, ("descubrimiento_red",)),
+    "ACC-01": (bajas_identificadas, ("fichas_consultor", "directorio_activo", "equipo_cuentas_locales")),
 }
 
 
@@ -1193,7 +1285,7 @@ def evaluar_recolector(inst: Instantanea, catalogo: dict[str, Control]) -> list[
         res = funcion(eqs, inst)
         if res is None:
             continue
-        citas = sorted(e.id for t in tipos for e in inst.buscar(tipo=t, fuente="recolector"))
+        citas = sorted(e.id for t in tipos for e in inst.buscar(tipo=t) if e.fuente in ("recolector", "declaracion"))
         detalles = [inst.revelar(d) for d in res.detalles]
         if "usuarios_admin" in res.evidencia:
             res.evidencia["usuarios_admin"] = [inst.revelar(u) for u in res.evidencia["usuarios_admin"]]

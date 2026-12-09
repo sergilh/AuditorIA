@@ -764,6 +764,10 @@ def _construir_instantanea(base, dominio, empresa="", escaneo=None, m365=None, g
         demo = (carpeta / ".demo").exists()
         equipos = importar(inst, ficheros, demostracion=demo)
         mostrar(f"  {'recolector':<10} {len(equipos)} equipos de {carpeta}{' (DEMOSTRACIÓN)' if demo else ''}")
+    from auditoria import fichas
+
+    if fichas.a_evidencia(inst, fichas.cargar(fichas.ruta(base, dominio))):
+        mostrar(f"  {'fichas':<10} lo identificado por el consultor ({fichas.ruta(base, dominio).name})")
     return inst
 
 
@@ -887,6 +891,72 @@ def _cmd_recolector(args) -> int:
     print(f"\nInstantánea guardada en {ruta}")
     _mostrar_instantanea(inst)
     _actualizar_informe(base, args.dominio, args.empresa)
+    return 0
+
+
+def _reevaluar_cliente(base, dominio, empresa=None):
+    """Rehace instantánea y comprobaciones del recolector (p. ej. tras rellenar las fichas) y el informe."""
+    from auditoria.recolector.reglas import evaluar_recolector
+
+    inst = _construir_instantanea(base, dominio, empresa or _empresa_guardada(base, dominio), mostrar=lambda *_: None)
+    inst.guardar(base / f"{dominio}.instantanea.json")
+    if (base / "recolector" / dominio).exists() or (base / f"{dominio}.recolector.json").exists():
+        _guardar_hallazgos(base / f"{dominio}.recolector.json", evaluar_recolector(inst, cargar_catalogo()))
+    _actualizar_informe(base, dominio, empresa)
+    return inst
+
+
+def _cmd_fichas(args) -> int:
+    """Hojas de identificación: el consultor marca con el cliente usuarios, equipos y carpetas."""
+    from pathlib import Path
+
+    from auditoria import fichas
+
+    base = Path(args.carpeta)
+    inst = _construir_instantanea(base, args.dominio, mostrar=lambda *_: None)
+    cand = fichas.candidatos(inst)
+    if not any(cand.values()):
+        print(f"No hay usuarios, equipos ni carpetas de {args.dominio} en {base}. Pasa antes la sonda o conecta "
+              "Microsoft 365.", file=sys.stderr)
+        return 2
+    ruta = fichas.ruta(base, args.dominio)
+    marcadas = fichas.cargar(ruta)
+    titulos = {"usuarios": "USUARIOS: ¿quién es cada cuenta?",
+               "equipos": "EQUIPOS: ¿cuáles guardan datos sensibles y cuáles ya no se usan?",
+               "compartidos": "CARPETAS COMPARTIDAS: ¿cuáles tienen datos sensibles?"}
+    if args.ver:
+        for hoja, tipos in fichas.HOJAS.items():
+            print(f"\n{titulos[hoja]}")
+            for x in cand[hoja]:
+                t = marcadas[hoja].get(x["clave"])
+                print(f"  {x['nombre'] if hoja != 'compartidos' else x['clave']:<40} {tipos.get(t, '(sin marcar)')}")
+        return 0
+    print("Marca cada elemento con el número de su tipo (Enter = dejar como está, 'fin' = guardar y salir).")
+    for hoja, tipos in fichas.HOJAS.items():
+        if not cand[hoja]:
+            continue
+        opciones = list(tipos)
+        print(f"\n{titulos[hoja]}")
+        print("  " + " · ".join(f"{i}) {tipos[o]}" for i, o in enumerate(opciones, 1)))
+        for x in cand[hoja]:
+            actual = marcadas[hoja].get(x["clave"])
+            if hoja == "usuarios":
+                info = f"{x['nombre']} [{', '.join(x['origenes'])}{'' if x['activa'] is not False else ', desactivada'}]"
+            elif hoja == "equipos":
+                info = f"{x['nombre']} [{', '.join(x['origenes'])}]"
+            else:
+                info = f"{x['equipo']}: «{x['nombre']}» {x.get('ruta') or ''}{' [abierta a todos]' if x['todos'] else ''}"
+            r = input(f"  {info} ({tipos.get(actual, 'sin marcar')}): ").strip().lower()
+            if r == "fin":
+                break
+            if r.isdigit() and 1 <= int(r) <= len(opciones):
+                marcadas[hoja][x["clave"]] = opciones[int(r) - 1]
+        else:
+            continue
+        break
+    fichas.guardar(ruta, marcadas, args.consultor)
+    print(f"\nGuardado en {ruta}.")
+    _reevaluar_cliente(base, args.dominio)
     return 0
 
 
@@ -1240,6 +1310,12 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--sin-vulnerabilidades", action="store_true",
                     help="No consultar NVD/CISA las vulnerabilidades de los dispositivos de la red")
     rc.set_defaults(func=_cmd_recolector)
+    fc = sub.add_parser("fichas", help="Hojas de identificación: marcar con el cliente usuarios, equipos y carpetas")
+    fc.add_argument("dominio")
+    fc.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
+    fc.add_argument("--consultor", help="Quién lo marca")
+    fc.add_argument("--ver", action="store_true", help="Solo enseñar lo marcado")
+    fc.set_defaults(func=_cmd_fichas)
     do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar) o plantilla de "
                                           "normas de uso de la IA para el cliente")
     do.add_argument("tipo", choices=["plan", "acta", "normas-ia"])

@@ -4,7 +4,7 @@
   titulo: Bajas de personal sin accesos pendientes
   descripcion: Cuando alguien deja la empresa se desactivan el mismo día sus cuentas, se recuperan sus equipos y se cambian las claves que conocía.
   severidad_si_falla: alta
-  metodos: [conector, prueba, entrevista]
+  metodos: [conector, recolector, prueba, entrevista]
   preguntas:
     - Cuando alguien se va de la empresa, ¿qué se hace con su correo, sus cuentas y las contraseñas que conocía? ¿En cuánto tiempo?
     - ¿Hay una lista de pasos o se hace sobre la marcha?

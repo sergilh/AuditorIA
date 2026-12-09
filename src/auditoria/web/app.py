@@ -474,6 +474,39 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                       datos=datos, citado=citado, recogida=next((r for r in inst.recogidas
                                                                  if r.fuente == evidencia.fuente), None))
 
+    @app.get("/clientes/{dominio}/fichas", response_class=HTMLResponse)
+    def ver_fichas(request: Request, dominio: str):
+        from auditoria import fichas
+
+        exigir(dominio)
+        inst = rehacer_instantanea(dominio)
+        return pagina(request, "fichas.html", dominio=dominio, candidatos=fichas.candidatos(inst),
+                      marcadas=fichas.cargar(fichas.ruta(almacen.carpeta, dominio)), tipos=fichas.HOJAS,
+                      titulos={"usuarios": "Usuarios: ¿quién es cada cuenta?",
+                               "equipos": "Equipos: datos sensibles y equipos que ya no se usan",
+                               "compartidos": "Carpetas compartidas: ¿tienen datos sensibles?"})
+
+    @app.post("/clientes/{dominio}/fichas")
+    async def guardar_fichas(request: Request, dominio: str):
+        from auditoria import fichas
+
+        exigir(dominio)
+        formulario = await request.form()
+        consultor = str(formulario.get("consultor") or "").strip()
+        if not consultor:
+            raise HTTPException(400, "Falta el nombre del consultor")
+        marcadas = fichas.vacia()
+        for clave, valor in formulario.items():
+            hoja, _, elemento = str(clave).partition("::")
+            if hoja in fichas.HOJAS and valor in fichas.HOJAS[hoja] and elemento:
+                marcadas[hoja][elemento[:300]] = valor
+        fichas.guardar(fichas.ruta(almacen.carpeta, dominio), marcadas, consultor[:100])
+        if carpeta_recolector(dominio).exists():
+            evaluar_equipos(dominio)
+        else:
+            rehacer_instantanea(dominio)
+        return RedirectResponse(f"/clientes/{dominio}#tecnica", status_code=303)
+
     @app.get("/clientes/{dominio}/evidencias", response_class=HTMLResponse)
     def lista_evidencias(request: Request, dominio: str, agente: str = ""):
         from auditoria.instantanea import AGENTES

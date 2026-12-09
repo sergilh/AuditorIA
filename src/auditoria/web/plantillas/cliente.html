@@ -21,7 +21,8 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 
 <div class="tarjeta" id="tecnica"><h2>Revisión técnica (equipos, red y agentes por área)</h2>
 <p class="suave">Equipos del recolector: {% if tecnica.equipos %}{{ tecnica.equipos|length }}{% if tecnica.demo %} <span class="etiqueta">demostración</span>{% endif %}{% else %}ninguno{% endif %}
-· Evidencias reunidas: {% if tecnica.evidencias %}<a href="/clientes/{{ dominio }}/evidencias">{{ tecnica.evidencias }}</a>{% else %}0{% endif %}</p>
+· Evidencias reunidas: {% if tecnica.evidencias %}<a href="/clientes/{{ dominio }}/evidencias">{{ tecnica.evidencias }}</a>{% else %}0{% endif %}
+{% if tecnica.evidencias %}· <a href="/clientes/{{ dominio }}/fichas">Hojas de identificación</a> (quién es cada cuenta, datos sensibles, equipos retirados){% endif %}</p>
 <div class="fila" style="align-items:end">
 <form method="post" action="/clientes/{{ dominio }}/recolector" enctype="multipart/form-data">
 <label>Resultado de la sonda (.zip o .zip.cifrado) o ficheros del recolector<input type="file" name="ficheros" accept=".json,.zip,.cifrado" multiple required></label>
