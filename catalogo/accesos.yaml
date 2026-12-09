@@ -286,6 +286,7 @@
   titulo: Sin contraseñas en las directivas de grupo
   descripcion: "Las preferencias de directiva de grupo (GPO) no guardan contraseñas: la clave para descifrarlas la publicó Microsoft y cualquier usuario del dominio puede leerlas en SYSVOL (MS14-025)."
   severidad_si_falla: critica
+  critico: true
   metodos: [recolector]
   pruebas_aceptadas:
     - Fichero del recolector del servidor con la opción -Dominio (o de la sonda)

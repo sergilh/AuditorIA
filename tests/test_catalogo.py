@@ -67,3 +67,12 @@ def test_todas_las_areas_tienen_nombre_y_orden(catalogo):
 def test_todas_las_letras_nis2_cubiertas(catalogo):
     letras = {r.rsplit(".", 1)[1] for c in catalogo.values() for r in c.referencias.nis2 if r.startswith("21.2.")}
     assert letras == set("abcdefghij")
+
+
+def test_criticos_coherentes_con_su_severidad():
+    """Un control crítico es el que tiene severidad crítica, y al revés: así puntuación, riesgos y plan coinciden."""
+    from auditoria.catalogo import cargar_catalogo
+    from auditoria.modelos import Severidad
+
+    for c in cargar_catalogo().values():
+        assert c.critico == (c.severidad_si_falla == Severidad.CRITICA), c.id

@@ -11,6 +11,7 @@ import re
 
 from auditoria.escaneo.contexto import Contexto
 from auditoria.escaneo.correo_dns import Resultado
+from auditoria.escaneo.resolutor import ErrorDNS
 from auditoria.modelos import Estado
 
 MAX_SUBDOMINIOS_REVISADOS = 100
@@ -35,11 +36,22 @@ _SERVICIOS_RECLAMABLES = (
 )
 
 
+def _existe(ctx: Contexto, nombre: str) -> bool:
+    try:
+        return any(ctx.resolutor.registros(nombre, tipo) for tipo in ("A", "AAAA", "CNAME"))
+    except ErrorDNS:
+        return True  # ante la duda, se cuenta
+
+
 def comprobar_subdominios(ctx: Contexto, dominio: str) -> Resultado:
     subdominios = ctx.subdominios(dominio)
     etiqueta = lambda s: s[: -len(dominio) - 1]  # noqa: E731
-    delicados = [s for s in subdominios if _NOMBRES_DELICADOS.search(etiqueta(s))]
-    evidencia = {"total": len(subdominios), "subdominios": subdominios, "delicados": delicados}
+    candidatos = [s for s in subdominios if _NOMBRES_DELICADOS.search(etiqueta(s))]
+    # Los registros de certificados guardan nombres de hace años: solo preocupan los que siguen en el DNS.
+    delicados = [s for s in candidatos[:MAX_SUBDOMINIOS_REVISADOS] if _existe(ctx, s)]
+    retirados = [s for s in candidatos[:MAX_SUBDOMINIOS_REVISADOS] if s not in delicados]
+    evidencia = {"total": len(subdominios), "subdominios": subdominios, "delicados": delicados,
+                 "delicados_retirados": retirados}
     if not subdominios:
         return Resultado(Estado.CUMPLE, "No aparecen subdominios en los registros públicos de certificados.",
                          evidencia=evidencia)
@@ -48,7 +60,8 @@ def comprobar_subdominios(ctx: Contexto, dominio: str) -> Resultado:
             Estado.PARCIAL,
             f"{len(subdominios)} subdominios públicos; {len(delicados)} con nombre de servicio delicado.",
             ["Revisar si siguen en uso y si deben estar en internet: " + ", ".join(delicados[:15])
-             + (" y más" if len(delicados) > 15 else "")],
+             + (" y más" if len(delicados) > 15 else "")]
+            + ([f"{len(retirados)} nombres delicados antiguos ya no están en el DNS."] if retirados else []),
             evidencia,
         )
     return Resultado(Estado.CUMPLE, f"{len(subdominios)} subdominios públicos, ninguno con nombre delicado.",
@@ -76,6 +89,8 @@ def comprobar_huerfanos(ctx: Contexto, dominio: str) -> Resultado:
     evidencia = {"revisados": len(revisados), "huerfanos": huerfanos}
     if len(subdominios) > MAX_SUBDOMINIOS_REVISADOS:
         detalles.append(f"Solo se han revisado {MAX_SUBDOMINIOS_REVISADOS} de {len(subdominios)} subdominios.")
+    detalles.append("Se detectan los CNAME a servicios borrados que ya no resuelven (Azure y similares). En "
+                    "GitHub Pages, Heroku o Shopify el nombre puede seguir resolviendo: revisarlos a mano.")
     if huerfanos:
         return Resultado(Estado.NO_CUMPLE,
                          f"{len(huerfanos)} subdominio(s) apuntan a servicios dados de baja y podrían ser suplantados.",

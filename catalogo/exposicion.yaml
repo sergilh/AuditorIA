@@ -45,7 +45,7 @@
   area: exposicion
   titulo: Sin servicios delicados abiertos a internet
   descripcion: Las IP del dominio no exponen servicios de administración o bases de datos (escritorio remoto, SMB, bases de datos, VNC…) ni constan vulnerabilidades conocidas según fuentes públicas.
-  severidad_si_falla: alta
+  severidad_si_falla: critica
   critico: true
   metodos: [escaneo, entrevista]
   comprobacion: servicios

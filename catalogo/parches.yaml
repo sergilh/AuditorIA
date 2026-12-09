@@ -3,7 +3,8 @@
   area: parches
   titulo: Actualizaciones automáticas del sistema operativo
   descripcion: Los equipos y servidores instalan las actualizaciones de seguridad del sistema operativo de forma automática.
-  severidad_si_falla: alta
+  severidad_si_falla: critica
+  critico: true
   metodos: [conector, prueba, entrevista]
   preguntas:
     - ¿Los ordenadores se actualizan solos o alguien lo hace a mano?
@@ -50,7 +51,8 @@
   area: parches
   titulo: Sin sistemas fuera de soporte
   descripcion: No hay sistemas operativos ni aplicaciones sin actualizaciones de seguridad del fabricante (por ejemplo, Windows 10 sin ESU).
-  severidad_si_falla: alta
+  severidad_si_falla: critica
+  critico: true
   metodos: [conector, prueba, entrevista]
   preguntas:
     - ¿Qué versión de Windows o macOS tienen los equipos?

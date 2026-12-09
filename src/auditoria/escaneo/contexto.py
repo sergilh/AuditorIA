@@ -38,6 +38,9 @@ class ClienteWeb(Protocol):
     def certificado(self, host: str) -> Certificado:
         """Certificado TLS del puerto 443. Lanza ErrorFuente si no hay conexión."""
 
+    def protocolos_antiguos(self, host: str) -> list[str] | None:
+        """Versiones obsoletas de TLS (1.0, 1.1) que acepta el puerto 443; None si no se pueden probar desde aquí."""
+
 
 class FuenteCT(Protocol):
     def nombres(self, dominio: str) -> list[str]:
@@ -47,6 +50,9 @@ class FuenteCT(Protocol):
 class FuenteRDAP(Protocol):
     def caducidad(self, dominio: str) -> datetime | None:
         """Fecha de caducidad del registro del dominio, o None si el registro no la publica. Lanza ErrorFuente."""
+
+    def estados(self, dominio: str) -> list[str] | None:
+        """Estados EPP del dominio («client transfer prohibited»...), o None si el registro no publica RDAP."""
 
 
 class FuenteExposicion(Protocol):

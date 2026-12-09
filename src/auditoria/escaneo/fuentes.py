@@ -71,6 +71,30 @@ class ClienteWebReal:
         return Certificado(valido=True, dias_restantes=dias, emisor=emisor)
 
 
+    def protocolos_antiguos(self, host: str) -> list[str] | None:
+        """Intenta un saludo TLS 1.0 y otro 1.1, como haría un navegador antiguo. No envía nada más."""
+        aceptados = []
+        for nombre, version in (("TLS 1.0", "TLSv1"), ("TLS 1.1", "TLSv1_1")):
+            try:
+                contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                contexto.check_hostname = False
+                contexto.verify_mode = ssl.CERT_NONE
+                contexto.minimum_version = contexto.maximum_version = getattr(ssl.TLSVersion, version)
+                contexto.set_ciphers("ALL:@SECLEVEL=0")
+            except (ValueError, ssl.SSLError, AttributeError):
+                return None  # este Python u OpenSSL ya no sabe hablar esas versiones: no se puede probar
+            try:
+                with socket.create_connection((host, 443), timeout=self.tiempo_limite) as sock:
+                    with contexto.wrap_socket(sock, server_hostname=host):
+                        aceptados.append(nombre)
+            except ssl.SSLError as exc:
+                if "NO_PROTOCOLS_AVAILABLE" in str(exc) or "NO_CIPHERS_AVAILABLE" in str(exc):
+                    return None
+            except OSError as exc:
+                raise ErrorFuente(f"No se pudo conectar a {host}:443: {exc}") from exc
+        return aceptados
+
+
 class FuenteCrtSh:
     """Consulta crt.sh, un buscador público de los registros de transparencia de certificados."""
 
@@ -109,6 +133,7 @@ class FuenteRDAP:
     def __init__(self, tiempo_limite: float = 20.0):
         self.tiempo_limite = tiempo_limite
         self._servidores: dict[str, str] | None = None
+        self._cache: dict[str, dict | None] = {}
 
     def _json(self, url: str) -> dict:
         peticion = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Accept": "application/rdap+json"})
@@ -118,16 +143,28 @@ class FuenteRDAP:
         except (OSError, urllib.error.URLError, json.JSONDecodeError) as exc:
             raise ErrorFuente(f"RDAP no respondió ({url}): {exc}") from exc
 
-    def caducidad(self, dominio: str):
+    def _dominio(self, dominio: str) -> dict | None:
+        if dominio in self._cache:
+            return self._cache[dominio]
         if self._servidores is None:
             self._servidores = {}
             for tlds, urls in self._json(self.DIRECTORIO).get("services", []):
                 for tld in tlds:
                     self._servidores[tld.lower()] = next((u for u in urls if u.startswith("https://")), urls[0])
         base = self._servidores.get(dominio.rsplit(".", 1)[-1])
-        if not base:
-            return None  # el registro (por ejemplo .es) no ofrece RDAP
-        datos = self._json(base.rstrip("/") + "/domain/" + urllib.parse.quote(dominio))
+        # Sin servidor, el registro (por ejemplo .es) no ofrece RDAP.
+        datos = self._json(base.rstrip("/") + "/domain/" + urllib.parse.quote(dominio)) if base else None
+        self._cache[dominio] = datos
+        return datos
+
+    def estados(self, dominio: str) -> list[str] | None:
+        datos = self._dominio(dominio)
+        return None if datos is None else [str(s).lower() for s in datos.get("status", [])]
+
+    def caducidad(self, dominio: str):
+        datos = self._dominio(dominio)
+        if datos is None:
+            return None
         for evento in datos.get("events", []):
             if evento.get("eventAction") == "expiration":
                 return datetime.fromisoformat(evento["eventDate"].replace("Z", "+00:00"))

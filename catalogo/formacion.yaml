@@ -47,3 +47,27 @@
     nis2: ["21.2.b", "21.2.g"]
     ens: [mp.per.3]
     iso27001: [A.6.8]
+
+- id: FOR-03
+  area: formacion
+  titulo: Simulacros de phishing
+  descripcion: Se envían de vez en cuando correos de phishing simulados para medir quién cae y reforzar la formación donde hace falta.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Se ha hecho alguna vez un simulacro de correo falso para ver cuántas personas hacen clic? ¿Con qué resultado?
+  pruebas_aceptadas:
+    - Informe del simulacro con el porcentaje de clics y de avisos
+  criterios:
+    cumple: Al menos un simulacro en los últimos 12 meses, con formación posterior a quien cayó.
+    parcial: Se hizo uno hace más de un año o sin seguimiento.
+    no_cumple: Nunca se ha hecho.
+  recomendacion: Hacer dos simulacros al año (hay plataformas para pymes y el propio Microsoft Defender para Office 365 P2 los incluye) y repasar con quien caiga, sin castigos.
+  esfuerzo: bajo
+  coste_orientativo: "0–2 €/usuario/mes"
+  referencias:
+    cis: ["14.2"]
+    nist_csf: [PR.AT-01]
+    nis2: ["21.2.g"]
+    ens: [mp.per.3]
+    iso27001: [A.6.3]

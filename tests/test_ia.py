@@ -11,7 +11,7 @@ def test_area_y_agente(catalogo):
     assert [c.id for c in ia] == [f"IA-0{i}" for i in range(1, 8)]
     assert AGENTES["ia"][1] == ["ia"]
     assert "50" in catalogo["IA-06"].referencias.ai_act and "4" in catalogo["IA-04"].referencias.ai_act
-    assert catalogo["IA-02"].critico
+    assert not catalogo["IA-02"].critico and catalogo["IA-02"].severidad_si_falla.value == "alta"
 
 
 def test_detectar():

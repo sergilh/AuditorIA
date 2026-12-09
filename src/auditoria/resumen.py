@@ -23,6 +23,12 @@ def _clase(p: int | None) -> str:
     return "ok" if p >= 80 else ("medio" if p >= 50 else "mal")
 
 
+def _primera_frase(texto: str) -> str:
+    """Para dirección basta la primera frase de la recomendación; el detalle está en el informe completo."""
+    corte = texto.find(". ")
+    return texto if corte < 0 else texto[:corte + 1]
+
+
 def _grafico(filas: list[list], maximo: int = 100) -> str:
     return "<!-- grafico " + json.dumps({"filas": filas, "max": maximo}, ensure_ascii=False) + " -->"
 
@@ -101,7 +107,7 @@ def generar_resumen(d: DatosInforme) -> str:
         w("| Acción | Esfuerzo | Coste orientativo |")
         w("|---|---|---|")
         for a in urgentes[:3]:
-            w(f"| {a.descripcion.replace('|', '/')} | {_ESFUERZO.get(a.esfuerzo, a.esfuerzo)} | "
+            w(f"| {_primera_frase(a.descripcion).replace('|', '/')} | {_ESFUERZO.get(a.esfuerzo, a.esfuerzo)} | "
               f"{a.coste or 'Sin coste de licencias'} |")
         w("")
     if d.acciones:

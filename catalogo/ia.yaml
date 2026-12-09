@@ -31,7 +31,6 @@
   area: ia
   titulo: IA de empresa que no aprende de los datos
   descripcion: Para trabajar se usan versiones de empresa de las herramientas de IA, con contrato o condiciones que impiden entrenar con los datos y con garantías de protección de datos (encargado del tratamiento, servidores en la UE o transferencias con garantías).
-  critico: true
   severidad_si_falla: alta
   metodos: [recolector, prueba, entrevista]
   preguntas:

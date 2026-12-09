@@ -108,6 +108,12 @@ def comprobar_cabeceras(ctx: Contexto, dominio: str) -> Resultado:
         if valor and re.search(r"\d", valor):
             detalles.append(f"La cabecera {nombre} revela versión: {valor!r}. Conviene ocultarla.")
 
+    for galleta in (resp.cabecera("set-cookie") or "").split("\n"):
+        nombre = galleta.split("=", 1)[0].strip()
+        if nombre and re.search(r"sess|auth|token|login|^jsessionid|^asp\.net", nombre, re.I):
+            sin = [f for f in ("Secure", "HttpOnly") if not re.search(rf";\s*{f}\b", galleta, re.I)]
+            if sin:
+                detalles.append(f"La cookie de sesión {nombre} no lleva {' ni '.join(sin)}.")
     evidencia = {"host": host, "presentes": presentes, "faltan": faltan}
     detalles = [f"Falta: {f}" for f in faltan] + detalles
     if not faltan:
@@ -117,8 +123,28 @@ def comprobar_cabeceras(ctx: Contexto, dominio: str) -> Resultado:
     return Resultado(Estado.NO_CUMPLE, "La web no tiene casi ninguna cabecera de seguridad.", detalles, evidencia)
 
 
+def comprobar_tls(ctx: Contexto, dominio: str) -> Resultado:
+    _web(ctx)  # sin cliente web, el control queda sin evaluar
+    try:
+        host, _ = _host_web(ctx, dominio)
+    except ErrorFuente as exc:
+        return Resultado(Estado.NO_APLICA, "No hay web por HTTPS que comprobar.", [str(exc)])
+    probar = getattr(_web(ctx), "protocolos_antiguos", None)
+    antiguos = probar(host) if probar else None
+    if antiguos is None:
+        return Resultado(Estado.NO_EVALUADO, "No se han podido probar las versiones antiguas de TLS desde este "
+                         "equipo.", ["Probarlo con una herramienta externa (por ejemplo, SSL Labs)."], {"host": host})
+    evidencia = {"host": host, "acepta": antiguos}
+    if antiguos:
+        return Resultado(Estado.NO_CUMPLE, f"La web acepta {' y '.join(antiguos)}, versiones de cifrado retiradas "
+                         "(RFC 8996).", ["Dejar solo TLS 1.2 y 1.3 en el servidor o en el panel del alojamiento."],
+                         evidencia)
+    return Resultado(Estado.CUMPLE, "La web no acepta TLS 1.0 ni 1.1.", [], evidencia)
+
+
 COMPROBACIONES = {
     "https": comprobar_https,
     "certificado": comprobar_certificado,
     "cabeceras": comprobar_cabeceras,
+    "tls": comprobar_tls,
 }

@@ -234,3 +234,28 @@
     nist_csf: [GV.OC-03]
     rgpd: ["13"]
     leyes: [rgpd, lopdgdd_laboral]
+
+- id: DAT-11
+  area: datos
+  titulo: Plazos de conservación y borrado de datos
+  descripcion: Está decidido cuánto tiempo se guarda cada tipo de dato personal (clientes, currículos, nóminas, grabaciones) y se borra cuando vence el plazo.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Cuánto tiempo guardáis los currículos, los datos de antiguos clientes o los correos? ¿Alguien los borra cuando ya no hacen falta?
+  pruebas_aceptadas:
+    - Tabla de plazos de conservación (puede formar parte del registro de actividades)
+  criterios:
+    cumple: Plazos definidos para cada tratamiento y borrado o bloqueo aplicado al menos una vez al año.
+    parcial: Hay plazos escritos pero no se aplican, o solo para algunos datos.
+    no_cumple: Se guarda todo sin límite.
+  recomendacion: Fijar los plazos en el registro de actividades (por ejemplo, currículos 1 año, datos fiscales 6 años) y programar una limpieza anual. Menos datos guardados es menos daño si hay una brecha.
+  esfuerzo: medio
+  coste_orientativo: "0 € (trabajo interno)"
+  referencias:
+    cis: ["3.1", "3.4"]
+    nist_csf: [ID.AM-07, PR.DS-01]
+    rgpd: ["5.1.e", "30.1.f"]
+    ens: [mp.info.6]
+    iso27001: [A.5.33, A.8.10]
+    leyes: [rgpd]

@@ -21,6 +21,7 @@ DIAS_PARCHE = 45
 DIAS_INACTIVIDAD = 45
 DIAS_CLAVE_ADMIN = 365
 DIAS_ADMIN_INTEGRADO = 30
+COBERTURA_MINIMA = 0.8  # para dar un «cumple» hace falta el dato de al menos el 80 % de los equipos
 
 
 def _cuantos(n: int, uno: str, varios: str, todos: bool = False) -> str:
@@ -42,7 +43,7 @@ def _ninguno(n: int, uno: str, varios: str) -> str:
 def _singular(frase: str) -> str:
     """Pasa a singular los verbos habituales de las frases de los equipos ("tienen" → "tiene")."""
     for pl, sg in (("tienen", "tiene"), ("se actualizan", "se actualiza"), ("están", "está"), ("usan", "usa"),
-                   ("cifran", "cifra"), ("bloquean", "bloquea"), ("piden", "pide"), ("hacen", "hace"), ("bloquean", "bloquea"), ("solos", "solo")):
+                   ("cifran", "cifra"), ("bloquean", "bloquea"), ("piden", "pide"), ("hacen", "hace"), ("solos", "solo")):
         frase = re.sub(rf"\b{pl}\b", sg, frase)
     return frase
 
@@ -62,6 +63,10 @@ def _agregado(pares: list[tuple[str, bool | None]], que: str, bien: str, mal: st
     if sin_dato:
         detalles.append(f"{sin_dato} equipos sin dato de {que}.")
     evidencia = {"equipos": len(pares), "con_dato": len(conocidos), "con_problemas": len(malos)}
+    if not malos and len(conocidos) < COBERTURA_MINIMA * len(pares):
+        # Que estén bien los pocos equipos que se pudieron leer no prueba que lo estén todos.
+        return Resultado(Estado.PARCIAL, f"Solo se pudo comprobar en {len(conocidos)} de {len(pares)} equipos "
+                         f"(y en esos está bien): faltan datos de {que}.", detalles, evidencia)
     if not malos:
         if len(conocidos) == 1:
             return Resultado(Estado.CUMPLE, f"El único equipo revisado {_singular(bien)}.", detalles, evidencia)
@@ -1003,7 +1008,8 @@ def _version(texto: str) -> tuple[int, ...]:
 
 
 FUERA_DE_SOPORTE: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\bOffice\b.*\b(2007|2010|2013|2016|2019)\b", re.I), "sin soporte de Microsoft (2016 y 2019 desde el 14-10-2025)"),
+    (re.compile(r"\bOffice\b.*\b(2007|2010|2013|2016|2019|2021)\b", re.I),
+     "sin soporte de Microsoft (2016 y 2019 desde el 14-10-2025; 2021 desde el 13-10-2026)"),
     (re.compile(r"Flash Player", re.I), "sin soporte desde el 31-12-2020"),
     (re.compile(r"Silverlight", re.I), "sin soporte desde el 12-10-2021"),
     (re.compile(r"QuickTime", re.I), "sin soporte en Windows desde 2016"),

@@ -74,3 +74,24 @@
     nist_csf: [ID.AM-02, GV.SC-07]
     nis2: ["21.2.c"]
     iso27001: [A.5.9]
+
+- id: DNS-05
+  area: dns
+  titulo: Dominio bloqueado contra transferencias
+  descripcion: El dominio tiene activado en el registrador el bloqueo de transferencia, para que nadie pueda llevárselo a otro registrador con un correo falso o una cuenta robada.
+  severidad_si_falla: media
+  metodos: [escaneo, entrevista]
+  comprobacion: bloqueo_dominio
+  preguntas:
+    - ¿La cuenta del registrador del dominio tiene MFA y el bloqueo de transferencia activado?
+  criterios:
+    cumple: Bloqueo de transferencia activo (clientTransferProhibited).
+    parcial: Tiene otros bloqueos, pero no el de transferencia.
+    no_cumple: Sin bloqueo de transferencia.
+  recomendacion: Activar el bloqueo de transferencia en el panel del registrador y poner MFA en esa cuenta. Para dominios muy importantes, valorar el Registry Lock.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (opción del registrador)"
+  referencias:
+    nist_csf: [PR.AA-05, ID.AM-02]
+    nis2: ["21.2.i"]
+    iso27001: [A.5.9, A.8.20]
