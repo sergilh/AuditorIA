@@ -392,6 +392,11 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         "soportado": equipo.soportado, "dias_ultimo_parche": equipo.dias_ultimo_parche,
         "actualizaciones_auto": equipo.actualizaciones_auto})
     ev("software", "parches", "software_instalado", {"software": _lista(d.get("software"))})
+    if d.get("software") is not None:
+        from auditoria.recolector.ia import detectar
+
+        ev("ia", "ia", "equipo_ia", {"herramientas": detectar(_lista(d.get("software"))),
+                                     "nota": "Solo programas instalados; el uso desde el navegador no se ve."})
     ev("proteccion", "equipos", "equipo_proteccion", {
         "normalizado": {k: norm[k] for k in ("tipo", "antivirus_ok", "antivirus", "cortafuegos_ok", "cifrado_ok",
                                               "bloqueo_segundos", "bloqueo_conocido", "administradores", "macros",
@@ -559,6 +564,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         copias = inst.obtener(f"{base}/copias")
         software = inst.obtener(f"{base}/software")
         wifi = inst.obtener(f"{base}/wifi")
+        ia = inst.obtener(f"{base}/ia")
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -571,6 +577,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "original": ev.datos.get("original") or {},
             "software": software.datos.get("software", []) if software else [],
             "wifi": wifi.datos if wifi else None,
+            "ia": ia.datos.get("herramientas", []) if ia else None,
             "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
                   else "windows",
         })

@@ -191,3 +191,13 @@
   controles: [DAT-01, DAT-02, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01]
   ajustes:
     datos_sensibles: {probabilidad: 1, impacto: 1}
+
+- id: R21
+  nombre: Fuga de datos o daño por uso de IA sin control
+  descripcion: El personal mete datos de clientes o confidenciales en una IA gratuita que los guarda o aprende de ellos, o una automatización con IA envía, cambia o decide algo erróneo sin que nadie lo revise.
+  probabilidad_base: 4
+  impacto: 3
+  dimensiones: [confidencialidad, integridad]
+  controles: [IA-01, IA-02, IA-03, IA-04, IA-05, IA-06, DAT-01, GOB-02]
+  ajustes:
+    datos_sensibles: {impacto: 1}

@@ -1,0 +1,155 @@
+# Área: uso de inteligencia artificial
+# Referencias: Reglamento (UE) 2024/1689 de IA (AI Act), modificado por el Digital Omnibus sobre IA (en vigor desde
+# el 27-jul-2026): art. 4 (alfabetización en IA, desde 2-feb-2025), art. 26 (responsables del despliegue) y art. 50
+# (transparencia, desde 2-ago-2026). ISO/IEC 42001:2023 (sistema de gestión de IA), anexo A.
+- id: IA-01
+  area: ia
+  titulo: Herramientas de IA conocidas y aprobadas
+  descripcion: La empresa sabe qué herramientas de IA usa su personal (chats, asistentes, extensiones, automatizaciones) y cuáles están aprobadas para trabajar.
+  severidad_si_falla: media
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Qué herramientas de inteligencia artificial usáis en el trabajo (ChatGPT, Copilot, Gemini, Claude, traductores, transcripción de reuniones...)? ¿Quién las usa?
+    - ¿Hay una lista de las que están permitidas, o cada persona usa la que quiere?
+  pruebas_aceptadas:
+    - Lista de herramientas de IA aprobadas, con responsable y para qué se usan
+  criterios:
+    cumple: Lista de herramientas de IA aprobadas, al día, y lo que hay instalado en los equipos coincide con ella.
+    parcial: Se sabe más o menos qué se usa pero no hay lista, o hay herramientas instaladas fuera de la lista.
+    no_cumple: Nadie sabe qué herramientas de IA se usan ni con qué datos.
+  recomendacion: Hacer una lista corta de las herramientas de IA permitidas (para qué y quién), revisarla cada seis meses e incluirla en el inventario de software.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["2.1", "2.3"]
+    nist_csf: [ID.AM-02, GV.OC-03]
+    iso27001: [A.5.9]
+    ai_act: ["26"]
+    iso42001: [A.4.2, A.4.4]
+
+- id: IA-02
+  area: ia
+  titulo: IA de empresa que no aprende de los datos
+  descripcion: Para trabajar se usan versiones de empresa de las herramientas de IA, con contrato o condiciones que impiden entrenar con los datos y con garantías de protección de datos (encargado del tratamiento, servidores en la UE o transferencias con garantías).
+  critico: true
+  severidad_si_falla: alta
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - Las herramientas de IA que usáis, ¿son cuentas gratuitas o personales, o versiones de empresa (por ejemplo, Copilot con la cuenta de Microsoft 365, ChatGPT Team o Enterprise, Gemini en Google Workspace)?
+    - ¿Habéis comprobado que el proveedor no usa lo que escribís para entrenar sus modelos?
+  pruebas_aceptadas:
+    - Captura de la suscripción de empresa y de la opción de no entrenar con los datos
+    - Contrato o condiciones de encargado del tratamiento del proveedor de IA
+  criterios:
+    cumple: Solo versiones de empresa con condiciones de encargado del tratamiento y sin entrenamiento con los datos.
+    parcial: Versión de empresa para parte del personal, o cuentas gratuitas con el entrenamiento desactivado.
+    no_cumple: Cuentas gratuitas o personales para trabajar, o proveedores sin garantías de protección de datos.
+  recomendacion: Dar al personal una herramienta de IA de empresa (Copilot con Microsoft 365, Gemini con Google Workspace u otra con contrato de encargado), desactivar el entrenamiento con los datos y prohibir las cuentas personales para trabajar.
+  esfuerzo: medio
+  coste_orientativo: "0 € si ya está incluida en Microsoft 365 o Google Workspace; 20-30 €/usuario/mes en versiones de pago"
+  referencias:
+    cis: ["3.3"]
+    nist_csf: [PR.DS-01, GV.SC-05]
+    nis2: ["21.2.d"]
+    rgpd: ["28", "32.1", "44"]
+    iso27001: [A.5.19, A.5.23, A.5.34]
+    iso42001: [A.10.3]
+
+- id: IA-03
+  area: ia
+  titulo: Normas de uso de la IA
+  descripcion: Hay unas normas escritas que dicen qué datos no se pueden meter en una IA (personales, de salud, de clientes, confidenciales), que lo que produce se revisa antes de usarlo y quién decide qué herramientas se usan.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Hay alguna norma escrita sobre qué se puede y qué no se puede meter en una IA (datos de clientes, de pacientes, contratos...)?
+    - ¿El personal la conoce y la ha aceptado?
+  pruebas_aceptadas:
+    - Política o normas de uso de la IA firmadas o aceptadas por el personal
+  criterios:
+    cumple: Normas escritas, aceptadas por el personal y revisadas en los últimos 12 meses.
+    parcial: Hay indicaciones pero no por escrito, o no las conoce todo el mundo.
+    no_cumple: No hay ninguna norma.
+  recomendacion: Escribir una página de normas de uso de la IA (datos prohibidos, revisión humana de lo que produce, herramientas permitidas, a quién preguntar) y que la acepte todo el personal; incluirla en las normas generales de uso.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    nist_csf: [GV.PO-01]
+    rgpd: ["5.1.f", "32.4"]
+    iso27001: [A.5.10]
+    ai_act: ["26"]
+    iso42001: [A.2.2, A.9.2]
+
+- id: IA-04
+  area: ia
+  titulo: Formación del personal en el uso de la IA
+  descripcion: Quien usa herramientas de IA ha recibido formación sobre cómo funcionan, sus errores habituales y sus riesgos (datos, información inventada, sesgos), y queda constancia.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿El personal que usa IA ha recibido alguna formación sobre cómo usarla bien y sus riesgos? ¿Queda registro?
+  pruebas_aceptadas:
+    - Registro de asistencia o materiales de la formación en IA
+  criterios:
+    cumple: Formación documentada para todo el personal que usa IA, en los últimos 12 meses.
+    parcial: Formación solo para parte del personal o sin registro.
+    no_cumple: Ninguna formación.
+  recomendacion: Hacer una sesión breve sobre el uso seguro de la IA (qué datos no meter, revisar siempre lo que produce, inventa datos) y guardar el registro de asistencia. El Reglamento de IA (art. 4) pide medidas de alfabetización en IA y documentarlas.
+  esfuerzo: bajo
+  coste_orientativo: "0-300 € (formación interna o externa)"
+  referencias:
+    cis: ["14.1"]
+    nist_csf: [PR.AT-01]
+    iso27001: [A.6.3]
+    ai_act: ["4"]
+    iso42001: [A.4.6]
+
+- id: IA-05
+  area: ia
+  titulo: Supervisión humana de lo que hace la IA
+  descripcion: Las automatizaciones y agentes de IA que envían correos, cambian datos, contestan a clientes o toman decisiones tienen los permisos justos y una persona aprueba las acciones importantes.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Alguna IA o automatización hace cosas por su cuenta (enviar correos, contestar a clientes, cambiar datos, pagar, decidir sobre personas)?
+    - En ese caso, ¿qué permisos tiene y qué acciones necesitan que una persona las apruebe antes?
+  pruebas_aceptadas:
+    - Descripción del flujo con sus permisos y los pasos que aprueba una persona
+    - Captura de la configuración de la automatización (permisos y aprobaciones)
+  criterios:
+    cumple: Cada automatización con IA está descrita, con permisos mínimos, registro de lo que hace y aprobación humana de las acciones importantes; o no hay ninguna.
+    parcial: Hay automatizaciones con aprobación humana pero sin permisos acotados o sin registro.
+    no_cumple: La IA actúa sola sobre correos, datos o decisiones sin que nadie lo revise.
+  recomendacion: Para cada automatización con IA, apuntar qué datos usa, quién tiene acceso y qué acciones hace; quitarle los permisos que no necesite y exigir la aprobación de una persona antes de enviar, pagar, borrar o decidir sobre personas.
+  esfuerzo: medio
+  coste_orientativo: "0 € (configuración)"
+  referencias:
+    nist_csf: [PR.AA-05, GV.RR-02]
+    rgpd: ["22", "25.2"]
+    iso27001: [A.8.2, A.8.15]
+    ai_act: ["14", "26"]
+    iso42001: [A.6.2.6, A.9.3]
+
+- id: IA-06
+  area: ia
+  titulo: Avisar cuando se habla con una IA o el contenido es generado
+  descripcion: Si la empresa usa chatbots o asistentes que hablan con clientes, se les avisa de que es una IA; y los textos, imágenes o audios generados que se publican se identifican como tales cuando la ley lo pide.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis algún chatbot, asistente de voz o respuesta automática con IA que hable con clientes? ¿Se les avisa de que es una IA?
+    - ¿Publicáis imágenes, vídeos o audios hechos con IA que puedan parecer reales?
+  pruebas_aceptadas:
+    - Captura del aviso del chatbot o del contenido marcado
+  criterios:
+    cumple: Avisos claros en todos los casos, o no se usa IA de cara al público.
+    parcial: Aviso en algunos canales pero no en todos.
+    no_cumple: Chatbots o contenido realista generado con IA sin ningún aviso.
+  recomendacion: Poner un aviso visible al empezar cualquier conversación con un chatbot («Estás hablando con un asistente automático») y etiquetar las imágenes, vídeos o audios realistas hechos con IA. Es obligatorio desde el 2 de agosto de 2026 (art. 50 del Reglamento de IA).
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    nist_csf: [GV.OC-03]
+    rgpd: ["13"]
+    ai_act: ["50"]
+    iso42001: [A.8.2]

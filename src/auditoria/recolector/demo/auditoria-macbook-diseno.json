@@ -90,6 +90,11 @@
       "nombre": "Google Chrome",
       "version": "142.0.7444.60",
       "editor": "com.google.Chrome"
+    },
+    {
+      "nombre": "Claude",
+      "version": "1.6.0",
+      "editor": "com.anthropic.claudefordesktop"
     }
   ],
   "red": null,

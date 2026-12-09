@@ -71,6 +71,15 @@ La wifi se lee en cada equipo, sin la clave: Windows exporta los perfiles con `n
 - **RED-01**: seguridad de la red a la que estaban conectados los equipos (abierta o WEP: no cumple; WPA o TKIP: parcial; WPA2, WPA3 o empresarial: cumple). La robustez de la clave no se comprueba, porque exigiría probarla.
 - **RED-12**: portátiles con redes abiertas o WEP guardadas con conexión automática (riesgo de red falsa con el mismo nombre). Solo en Windows: macOS no indica la seguridad de las redes guardadas.
 
+## Herramientas de IA (área 18)
+
+Con la lista de programas instalados se detectan herramientas de IA (ChatGPT, Claude, Gemini, Perplexity, DeepSeek, Ollama, LM Studio...) en `src/auditoria/recolector/ia.py`:
+
+- **IA-01**: si hay alguna, queda *parcial* hasta confirmar que está aprobada y con qué datos se usa. Si no hay ninguna, no se concluye nada, porque el uso desde el navegador no se ve.
+- **IA-02**: proveedores que tratan los datos fuera de la UE sin garantías del RGPD (DeepSeek, Doubao, Kimi, Qwen) → *no cumple*. Del resto no se sabe desde el equipo si la cuenta es gratuita o de empresa: se pide prueba.
+
+Las normas de uso de la IA (IA-03) se revisan con el modelo `uso_ia` de `politicas/modelos.yaml`; formación (IA-04), supervisión humana (IA-05) y avisos del art. 50 del Reglamento de IA (IA-06), con pruebas o entrevista.
+
 ## Routers de operadora
 
 Para identificar el router, la página web de cada dispositivo se lee igual que la vería un navegador: título, cabecera `Server`, realm y un trozo del texto visible. Si redirige a su página de acceso, se sigue la redirección una vez, solo dentro del mismo dispositivo. Nunca se envían contraseñas.

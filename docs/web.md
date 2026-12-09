@@ -21,7 +21,7 @@ Usa la misma carpeta `informes/` que la línea de órdenes, así que un diagnós
 ### Revisión técnica (equipos, red y agentes por área)
 
 - **Ficheros del recolector**: se suben todos a la vez (uno por equipo). Se validan antes de guardar ninguno, se copian a `informes/recolector/<dominio>/` y se comprueban los controles de equipos (antivirus, cifrado, parches...). «Equipos de demostración» carga la gestoría ficticia.
-- **Auditoría por áreas**: rehace la instantánea con todo lo recogido (escaneo, M365 y su detalle en bruto, Google, recolector) y lanza los nueve agentes. Con `web --ia` y clave de la API, con IA y el cierre (riesgos, resumen y revisión de calidad); si no, cada área se queda con las comprobaciones automáticas. Guarda `DOMINIO.agentes.json` y `DOMINIO.auditoria.json`, igual que `auditoria auditar`.
+- **Auditoría por áreas**: rehace la instantánea con todo lo recogido (escaneo, M365 y su detalle en bruto, Google, recolector) y lanza los diez agentes. Con `web --ia` y clave de la API, con IA y el cierre (riesgos, resumen y revisión de calidad); si no, cada área se queda con las comprobaciones automáticas. Guarda `DOMINIO.agentes.json` y `DOMINIO.auditoria.json`, igual que `auditoria auditar`.
 - Tabla por área: estado, evidencias, hallazgos, riesgos y gasto. Debajo, los riesgos concretos (con sus evidencias) y la información que falta.
 - **Evidencias**: cada hallazgo enlaza las evidencias que cita. La ficha de una evidencia enseña los datos con los nombres reales (la IA los recibe con seudónimos) y los hallazgos que la citan. `/clientes/<dominio>/evidencias` las lista por área.
 

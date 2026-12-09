@@ -79,7 +79,7 @@ def informe_equipos(citas):
 
 def test_config_por_defecto(config):
     assert set(config.agentes) == {"identidad", "equipos", "parches", "red", "correo", "exposicion", "copias",
-                                   "datos", "gobierno"}
+                                   "datos", "gobierno", "ia"}
     assert config.agentes["equipos"].modelo == "claude-haiku-5-5" and config.presupuesto > 0
 
 
@@ -143,7 +143,7 @@ def test_error_fatal_se_propaga(demo, catalogo, config):
 def test_coordinador_sin_ia(demo, catalogo, config):
     previos = evaluar_recolector(demo, catalogo)
     res = auditar(demo, catalogo, config, None, previos)
-    assert len(res.informes) == 9 and res.coste == 0
+    assert len(res.informes) == 10 and res.coste == 0
     assert {i.estado for i in res.informes} == {"sin_ia"}
     assert len(res.hallazgos()) == len(previos)
 
@@ -158,7 +158,7 @@ def test_cli_auditar_sin_ia_e_informe(tmp_path):
     assert main(["recolector", "gestoria-demo.es", "--demo", "--carpeta", str(tmp_path)]) == 0
     assert main(["auditar", "gestoria-demo.es", "--carpeta", str(tmp_path), "--sin-ia"]) == 0
     datos = json.loads((tmp_path / "gestoria-demo.es.agentes.json").read_text(encoding="utf-8"))
-    assert len(datos["agentes"]) == 9
+    assert len(datos["agentes"]) == 10
     assert main(["informe", "--agentes", str(tmp_path / "gestoria-demo.es.auditoria.json"),
                  "--dominio", "gestoria-demo.es", "--salida", str(tmp_path / "i.md")]) == 0
     assert main(["auditar", "gestoria-demo.es", "--carpeta", str(tmp_path), "--sin-ia",

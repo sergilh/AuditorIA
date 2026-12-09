@@ -317,7 +317,8 @@ def generar_informe(d: DatosInforme) -> str:
     w("### Otras normas")
     w("")
     for etiqueta, attr in (("RGPD art. 32", "rgpd"), ("ENS (RD 311/2022)", "ens"),
-                           ("ISO/IEC 27001:2022 anexo A", "iso27001"), ("CIS Controls v8.1", "cis")):
+                           ("ISO/IEC 27001:2022 anexo A", "iso27001"), ("CIS Controls v8.1", "cis"),
+                           ("Reglamento europeo de IA", "ai_act"), ("ISO/IEC 42001:2023 (gestión de la IA)", "iso42001")):
         ids = [c.id for c in controles if getattr(c.referencias, attr)]
         w(f"- **{etiqueta}:** {len(ids)} controles relacionados; {_situacion(ids, estado, d.catalogo).lower()}.")
     w("")
@@ -346,7 +347,8 @@ def generar_informe(d: DatosInforme) -> str:
         refs = c.referencias
         partes = [f"{n} {', '.join(v)}" for n, v in (("CIS", refs.cis), ("NIST CSF", refs.nist_csf),
                                                      ("NIS2", refs.nis2), ("RGPD", refs.rgpd), ("ENS", refs.ens),
-                                                     ("ISO 27001", refs.iso27001)) if v]
+                                                     ("ISO 27001", refs.iso27001), ("Reglamento de IA, art.", refs.ai_act),
+                                                     ("ISO 42001", refs.iso42001)) if v]
         w(f"\n*Referencias: {' · '.join(partes)}*")
         w("")
 
