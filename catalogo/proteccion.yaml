@@ -220,6 +220,7 @@
 
 - id: PRO-10
   area: proteccion
+  nivel: avanzado
   titulo: Cifrado del disco en sobremesas y servidores
   descripcion: Los ordenadores de sobremesa y los servidores también tienen el disco cifrado, por si se roban o se desechan sin borrar.
   severidad_si_falla: media
@@ -313,6 +314,7 @@
 
 - id: PRO-14
   area: proteccion
+  nivel: avanzado
   titulo: EDR en equipos y servidores
   descripcion: Además del antivirus, los equipos y servidores tienen una herramienta de detección y respuesta (EDR) que vigila el comportamiento, avisa de ataques en curso y permite aislar un equipo a distancia.
   severidad_si_falla: media

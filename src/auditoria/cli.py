@@ -139,7 +139,7 @@ def _generar_informe(catalogo, fuentes, empresa, dominio, salida, perfil=None, r
 
     hallazgos = aplicar_revision(catalogo, combinar_hallazgos(catalogo, *fuentes), revision)
     riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
-    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos, basico_primero=not (perfil and perfil.es_mediana()))
     nombre = empresa or dominio or "Empresa"
     evolucion = comparar(catalogo, anterior, hallazgos) if anterior else None
     firma = firma_vigente(revision, hallazgos)
@@ -1158,7 +1158,7 @@ def _cierre_auditoria(base, dominio, inst, catalogo, config, previos, resultado,
         perfil = Perfil.model_validate(sesion.perfil) if sesion.perfil else None
     hallazgos = combinar_hallazgos(catalogo, *fuentes)
     riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
-    acciones = plan_de_accion(catalogo, hallazgos, riesgos)
+    acciones = plan_de_accion(catalogo, hallazgos, riesgos, basico_primero=not (perfil and perfil.es_mediana()))
     if modelos is None:
         from auditoria.entrevista.modelo import ModeloClaude
 

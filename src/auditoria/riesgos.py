@@ -165,8 +165,12 @@ def _plazo(control: Control, h: Hallazgo, en_riesgo_alto: bool) -> int:
     return 180
 
 
-def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo], riesgos: list[Riesgo]) -> list[Accion]:
-    """Medidas en tres plazos; dentro de cada plazo, primero las que más riesgo quitan con menos esfuerzo."""
+def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo], riesgos: list[Riesgo],
+                   basico_primero: bool = False) -> list[Accion]:
+    """Medidas en tres plazos; dentro de cada plazo, primero las que más riesgo quitan con menos esfuerzo.
+
+    Con `basico_primero` (empresas pequeñas), las medidas avanzadas (CIS IG2) que no son críticas van a 180 días.
+    """
     riesgos_por_control: dict[str, list[Riesgo]] = {}
     for r in riesgos:
         for cid in r.escenario.controles:
@@ -179,8 +183,11 @@ def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo],
         ids_riesgo = [r.escenario.id for r in relacionados]
         comun = {"riesgos": ids_riesgo, "reduccion": _reduccion(cid, catalogo, relacionados, h)}
         if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL):
+            plazo = _plazo(control, h, en_riesgo_alto)
+            if basico_primero and control.nivel == "avanzado" and not control.critico:
+                plazo = 180
             acciones.append(Accion(
-                control_id=cid, descripcion=control.recomendacion, plazo_dias=_plazo(control, h, en_riesgo_alto),
+                control_id=cid, descripcion=control.recomendacion, plazo_dias=plazo,
                 responsable="proveedor_it" if control.area in _AREAS_TECNICAS else "empresa", motivo=h.resumen,
                 esfuerzo=control.esfuerzo, coste=control.coste_orientativo, **comun))
         elif h.estado == Estado.CUMPLE and h.respaldo == Respaldo.DECLARADO and control.pruebas_aceptadas:

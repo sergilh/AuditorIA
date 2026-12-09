@@ -348,6 +348,7 @@
 
 - id: RED-16
   area: red
+  nivel: avanzado
   titulo: Redes separadas entre sí
   descripcion: La red de los puestos de oficina está separada de la de servidores, otras sedes, invitados o aparatos de red, de modo que desde un ordenador infectado no se pueden administrar los equipos de las otras redes.
   severidad_si_falla: alta
