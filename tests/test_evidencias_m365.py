@@ -28,7 +28,7 @@ def test_recoger_estandar_anota_lo_que_falta():
 def test_a_evidencias_seudonimiza():
     crudo = evidencias_m365.recoger(ClienteGraphDemo("premium"), ClienteDefenderDemo())
     inst = Instantanea(dominio="talleresdemo.es")
-    assert evidencias_m365.a_evidencias(inst, crudo) == 13
+    assert evidencias_m365.a_evidencias(inst, crudo) == 14  # 13 + licencias de Copilot
     texto = json.dumps(inst.para_agentes(), ensure_ascii=False)
     assert "marta.gerente@talleresdemo.es" not in texto and "jordi.taller" not in texto
     roles = inst.obtener("m365/identidad/roles").datos["roles"]

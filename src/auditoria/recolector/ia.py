@@ -26,6 +26,10 @@ HERRAMIENTAS = {
     "DeepL": (r"^DeepL\b", "nube"),
     "Otter": (r"^Otter\b", "nube"),
     "Fireflies": (r"Fireflies", "nube"),
+    "Microsoft Copilot": (r"^(Microsoft )?Copilot\b", "nube"),
+    "Comet (Perplexity)": (r"^Comet(\.app)?$|Perplexity Comet", "nube"),  # navegadores con agente de IA: leen y actúan en las webs
+    "Dia": (r"^Dia(\.app)?$", "nube"),
+    "Granola": (r"^Granola\b", "nube"),
     "DeepSeek": (r"DeepSeek", "sin_garantias"),
     "Doubao": (r"Doubao", "sin_garantias"),
     "Kimi": (r"^Kimi\b", "sin_garantias"),

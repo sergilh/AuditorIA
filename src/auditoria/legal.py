@@ -83,7 +83,9 @@ LEYES = [
         "integridad de los registros", nota="Aplazado: Hacienda anunció octubre de 2028, pendiente de BOE."),
     Ley("secretos", "Ley 1/2019 de secretos empresariales", "Medidas razonables de confidencialidad para que la "
         "información de la empresa esté protegida por la ley"),
-    Ley("ia", "Reglamento europeo de IA", "Formación del personal que usa IA y avisar cuando se habla con una IA",
+    Ley("ia", "Reglamento europeo de IA", "Formación del personal que usa IA, ningún uso prohibido, avisar cuando "
+        "se habla con una IA y, desde el 2-12-2027, obligaciones en usos de alto riesgo como la selección de "
+        "personal",
         referencia="ai_act"),
 ]
 

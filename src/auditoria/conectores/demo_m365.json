@@ -1891,5 +1891,28 @@
   "/deviceAppManagement/managedAppPolicies": {
     "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#deviceAppManagement/managedAppPolicies",
     "value": []
-  }
+  },
+  "/subscribedSkus": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#subscribedSkus",
+      "value": [
+        {
+          "skuPartNumber": "SPB",
+          "skuId": "cbdc14ab-d96c-4c30-b9f4-6ada7cdc1d46",
+          "consumedUnits": 12,
+          "prepaidUnits": {
+            "enabled": 15
+          }
+        },
+        {
+          "skuPartNumber": "Microsoft_365_Copilot",
+          "skuId": "639dec6b-bb19-468b-871c-c5c441c4b0cb",
+          "consumedUnits": 3,
+          "prepaidUnits": {
+            "enabled": 3
+          }
+        }
+      ]
+    }
+  ]
 }

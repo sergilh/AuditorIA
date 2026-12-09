@@ -8,6 +8,7 @@ pasarlo a la instantánea los usuarios se cambian por seudónimos.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,7 @@ _CONSULTAS = {
                 "complianceState,lastSyncDateTime,userPrincipalName,managedDeviceOwnerType,model",
                 True, "Falta DeviceManagementManagedDevices.Read.All o la licencia de Intune."),
     "sharepoint": ("/admin/sharepoint/settings", False, "Falta SharePointTenantSettings.Read.All."),
+    "licencias": ("/subscribedSkus", True, "Falta Directory.Read.All."),
     "puntuacion_seguridad": ("/security/secureScores?$top=1", False, "Falta SecurityEvents.Read.All."),
 }
 
@@ -151,6 +153,10 @@ def a_evidencias(inst: Instantanea, crudo: dict, demostracion: bool = False) -> 
            {k: sp.get(k) for k in ("sharingCapability", "sharingDomainRestrictionMode", "sharingAllowedDomainList",
                                     "sharingBlockedDomainList", "isResharingByExternalUsersEnabled",
                                     "idleSessionSignOut", "isUnmanagedSyncAppForTenantRestricted")})
+    if crudo.get("licencias") is not None:
+        ev("ia/copilot", "ia", "licencias_ia", "inquilino",
+           {"copilot": _licencias_copilot(crudo), "sharingCapability": (crudo.get("sharepoint") or {}).get(
+               "sharingCapability")})
     if crudo.get("puntuacion_seguridad"):
         p = (crudo["puntuacion_seguridad"].get("value") or [crudo["puntuacion_seguridad"]])[0]
         ev("gobierno/puntuacion", "gobierno", "puntuacion_seguridad", "inquilino",
@@ -301,12 +307,41 @@ def compartir_externo(crudo: dict) -> Resultado | None:
                                                   "restriccion_dominios": sp.get("sharingDomainRestrictionMode")})
 
 
+def _licencias_copilot(crudo: dict) -> list[dict]:
+    """Licencias de Microsoft 365 Copilot en uso (Copilot Studio y Copilot Chat incluidos si tienen licencia)."""
+    return [{"licencia": s.get("skuPartNumber"), "asignadas": (s.get("consumedUnits") or 0)}
+            for s in crudo.get("licencias") or []
+            if re.search(r"copilot", str(s.get("skuPartNumber") or ""), re.I) and (s.get("consumedUnits") or 0) > 0]
+
+
+def copilot(crudo: dict) -> Resultado | None:
+    """IA-11: Copilot encuentra todo lo que cada usuario puede abrir; si hay licencias, hay que revisar permisos."""
+    if crudo.get("licencias") is None:
+        return None
+    licencias = _licencias_copilot(crudo)
+    evidencia = {"copilot": licencias}
+    if not licencias:
+        return Resultado(Estado.NO_APLICA, "No hay licencias de Microsoft 365 Copilot asignadas: ningún asistente de "
+                         "IA de Microsoft busca en el correo y los documentos de la empresa.", [], evidencia)
+    usuarios = sum(x["asignadas"] for x in licencias)
+    lista = ", ".join(f"{x['licencia']} ({x['asignadas']})" for x in licencias)
+    detalles = [f"Licencias: {lista}.",
+                "Copilot responde con todo lo que cada usuario puede abrir: revisar los sitios y carpetas abiertos a "
+                "toda la empresa y aplicar etiquetas de confidencialidad (pedir el informe de sobrecompartición)."]
+    if (crudo.get("sharepoint") or {}).get("sharingCapability") == "externalUserAndGuestSharing":
+        detalles.append("Además están permitidos los enlaces que abre cualquiera sin iniciar sesión.")
+    return Resultado(Estado.PARCIAL, f"Microsoft 365 Copilot está activo para {usuarios} "
+                     f"{'usuario' if usuarios == 1 else 'usuarios'}: falta comprobar que no ve lo que no debe.",
+                     detalles, evidencia)
+
+
 # control → (comprobación, evidencias que cita, fuente)
 COMPROBACIONES_CRUDO = {
     "PAR-02": (vulnerabilidades, ["m365/defender/vulnerabilidades"], "Microsoft Defender"),
     "PRO-11": (cobertura_defender, ["m365/defender/equipos"], "Microsoft Defender"),
     "ACC-06": (administradores_globales, ["m365/identidad/roles"], "Microsoft 365"),
     "DAT-03": (compartir_externo, ["m365/datos/compartir"], "Microsoft 365"),
+    "IA-11": (copilot, ["m365/ia/copilot"], "Microsoft 365"),
 }
 
 
