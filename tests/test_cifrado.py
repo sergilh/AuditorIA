@@ -104,7 +104,7 @@ def test_web_con_cifrado(tmp_path, catalogo, con_clave):
     from fastapi.testclient import TestClient
 
     from auditoria.web.app import crear_app
-    from tests.test_web import PNG, escaneo_falso
+    from test_web import PNG, escaneo_falso
 
     cliente = TestClient(crear_app(tmp_path, escanear=escaneo_falso, catalogo=catalogo))
     cliente.post("/clientes", data={"empresa": "Pyme X", "dominio": "pyme.es", "sector": "Asesoría",
@@ -127,7 +127,7 @@ def test_web_sin_contrasena_avisa(tmp_path, catalogo, con_clave, monkeypatch):
     from fastapi.testclient import TestClient
 
     from auditoria.web.app import crear_app
-    from tests.test_web import escaneo_falso
+    from test_web import escaneo_falso
 
     cliente = TestClient(crear_app(tmp_path, escanear=escaneo_falso, catalogo=catalogo))
     cliente.post("/clientes", data={"empresa": "Pyme X", "dominio": "pyme.es", "sector": "Asesoría",
