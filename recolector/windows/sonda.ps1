@@ -48,6 +48,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 $VERSION_FORMATO = 1
+# Con "powershell -File", una lista separada por comas llega como un solo texto: se separa aquí.
+$Equipos = @($Equipos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$Rangos = @($Rangos | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
 if (-not (Test-Path $recolector)) { throw "Falta recolector.ps1 junto a la sonda." }
