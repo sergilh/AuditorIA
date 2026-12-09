@@ -37,7 +37,7 @@ REGISTROS = [
     (r"Splunk", "Splunk Universal Forwarder"),
     (r"Wazuh|OSSEC", "Wazuh"),
     (r"Azure Monitor|AzureMonitorAgent", "Azure Monitor Agent (Sentinel)"),
-    (r"(^|\s)HealthService(\s|$)|Microsoft Monitoring Agent", "Microsoft Monitoring Agent")  # no SecurityHealthService,
+    (r"(^|\s)HealthService(\s|$)|Microsoft Monitoring Agent", "Microsoft Monitoring Agent"),  # no SecurityHealthService
     (r"fluent-?bit|td-agent", "Fluent Bit"),
     (r"Graylog", "Graylog Sidecar"),
     (r"Datadog", "Datadog"),
