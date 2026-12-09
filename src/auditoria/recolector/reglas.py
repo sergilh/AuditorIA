@@ -356,6 +356,209 @@ def snmp_publico(_eqs, inst):
                      [], evidencia)
 
 
+# --- Directorio Activo a fondo (ACC-08 a ACC-15), solo lectura de LDAP y SYSVOL ------------------------
+
+DIAS_CLAVE_SERVICIO = 365
+DIAS_KRBTGT = 180
+NIVEL_FUNCIONAL_MODERNO = 7  # Windows Server 2016
+DC_SIN_SOPORTE = re.compile(r"200[038]|2012", re.IGNORECASE)
+DC_SOPORTE_ACABA = re.compile(r"2016", re.IGNORECASE)  # soporte extendido hasta el 12-ene-2027
+
+
+def _sin_dominio(inst) -> bool:
+    """Se revisaron equipos Windows y ninguno está en un dominio (no hay Directorio Activo que revisar)."""
+    if _directorio(inst) is not None:
+        return False
+    windows = [ev.datos.get("equipo") or {} for ev in inst.buscar(tipo="equipo_sistema")
+               if (ev.datos.get("equipo") or {}).get("unido_a_dominio") is not None]
+    return bool(windows) and not any(e.get("unido_a_dominio") for e in windows)
+
+
+def _solo_con_dominio(fn):
+    def envoltura(eqs, inst):
+        r = fn(eqs, inst)
+        if r is None and _sin_dominio(inst):
+            return Resultado(Estado.NO_APLICA, "No hay Directorio Activo: los equipos revisados no están en un "
+                             "dominio.", [], {})
+        return r
+    envoltura.__name__ = fn.__name__
+    return envoltura
+
+
+def _fondo(inst, parte: str):
+    ev = _directorio(inst)
+    fondo = (ev.datos.get("a_fondo") or {}) if ev else {}
+    return fondo.get(parte), ev
+
+
+def _dias_desde(fecha: str | None, ev) -> int | None:
+    if not fecha:
+        return None
+    ahora = ev.recogida if ev.recogida.tzinfo else ev.recogida.replace(tzinfo=timezone.utc)
+    return (ahora - datetime.fromisoformat(fecha.replace("Z", "+00:00"))).days
+
+
+def cuentas_servicio(_eqs, inst):
+    cuentas, ev = _fondo(inst, "cuentas_riesgo")
+    if cuentas is None:
+        return None
+    activas = [c for c in _lista_ps(cuentas) if isinstance(c, dict) and c.get("activa")]
+    viejas = [c for c in activas if c.get("con_spn") and (_dias_desde(c.get("clave_cambiada"), ev) or 99999) > DIAS_CLAVE_SERVICIO]
+    graves = [c for c in viejas if c.get("privilegiada")]
+    sin_preaut = [c for c in activas if c.get("sin_preautenticacion")]
+    reversibles = [c for c in activas if c.get("clave_reversible") or c.get("solo_des")]
+    detalles = []
+    if viejas:
+        detalles.append(f"Cuentas de servicio con la clave sin cambiar en más de un año: "
+                        f"{', '.join(c['cuenta'] + (' (privilegiada)' if c.get('privilegiada') else '') for c in viejas[:20])}")
+    if sin_preaut:
+        detalles.append(f"Sin preautenticación Kerberos: {', '.join(c['cuenta'] for c in sin_preaut[:20])}")
+    if reversibles:
+        detalles.append(f"Con clave reversible o solo DES: {', '.join(c['cuenta'] for c in reversibles[:20])}")
+    evidencia = {"cuentas_servicio": sum(1 for c in activas if c.get("con_spn")), "clave_antigua": len(viejas),
+                 "privilegiadas_clave_antigua": len(graves), "sin_preautenticacion": len(sin_preaut),
+                 "clave_reversible_o_des": len(reversibles)}
+    if graves or sin_preaut or reversibles:
+        return Resultado(Estado.NO_CUMPLE, "Hay cuentas cuyas credenciales cualquier usuario del dominio puede "
+                         "intentar descifrar sin hacer ruido (Kerberoasting o AS-REP roasting) o que guardan la "
+                         "clave de forma débil.", detalles, evidencia)
+    if viejas:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(viejas), 'cuenta de servicio', 'cuentas de servicio')} "
+                         "con la clave sin cambiar en más de un año.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Ninguna cuenta expuesta a Kerberoasting o AS-REP roasting ni con clave débil.",
+                     detalles, evidencia)
+
+
+def delegacion_total(_eqs, inst):
+    equipos, _ = _fondo(inst, "equipos_delegacion")
+    cuentas, _ = _fondo(inst, "cuentas_riesgo")
+    if equipos is None and cuentas is None:
+        return None
+    usuarios = [c["cuenta"] for c in _lista_ps(cuentas) if isinstance(c, dict) and c.get("activa") and c.get("delegacion_total")]
+    malos = list(_lista_ps(equipos)) + usuarios
+    if not malos:
+        return Resultado(Estado.CUMPLE, "Solo los controladores de dominio tienen delegación sin restricciones.",
+                         [], {"con_delegacion": 0})
+    return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(malos), 'equipo o cuenta', 'equipos o cuentas')} con "
+                     "delegación sin restricciones: quien lo controle puede quedarse con las credenciales de los "
+                     "administradores que se conecten.", [f"Delegación sin restricciones: {', '.join(malos[:20])}"],
+                     {"con_delegacion": len(malos)})
+
+
+def _lista_ps(v) -> list:
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def clave_krbtgt(_eqs, inst):
+    k, ev = _fondo(inst, "krbtgt")
+    dias = _dias_desde((k or {}).get("clave_cambiada"), ev) if k else None
+    if dias is None:
+        return None
+    evidencia = {"dias_desde_cambio": dias}
+    texto = f"La clave de krbtgt se cambió hace {dias} días."
+    if dias <= DIAS_KRBTGT:
+        return Resultado(Estado.CUMPLE, texto, [], evidencia)
+    return Resultado(Estado.PARCIAL if dias <= 730 else Estado.NO_CUMPLE,
+                     texto + (" Si alguien la robó, aún puede fabricarse acceso de administrador." if dias > 730 else ""),
+                     [], evidencia)
+
+
+def grupos_ocultos(_eqs, inst):
+    datos, _ = _fondo(inst, "grupos_privilegiados")
+    if datos is None:
+        return None
+    con_miembros = {g: _lista_ps(m) for g, m in (datos.get("grupos") or {}).items() if _lista_ps(m)}
+    detalles = [f"{g}: {', '.join(m[:10])}" for g, m in con_miembros.items()]
+    evidencia = {"grupos_con_miembros": len(con_miembros)}
+    if not con_miembros:
+        return Resultado(Estado.CUMPLE, "Los grupos con privilegios ocultos están vacíos.", detalles, evidencia)
+    if len(con_miembros) == 1 and "Administradores de esquema" not in con_miembros:
+        return Resultado(Estado.PARCIAL, f"Hay miembros en «{next(iter(con_miembros))}», que da poder sobre el "
+                         "dominio sin llamarse administradores.", detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"Hay miembros en {len(con_miembros)} grupos que dan poder sobre el dominio "
+                     "sin llamarse administradores.", detalles, evidencia)
+
+
+def plantillas_certificado(_eqs, inst):
+    datos, _ = _fondo(inst, "plantillas_certificado")
+    if datos is None:
+        return None
+    vulnerables = _lista_ps(datos.get("vulnerables"))
+    if not datos.get("hay_entidad_certificadora"):
+        return Resultado(Estado.CUMPLE, "No hay entidad de certificación de Windows (AD CS) en el dominio.", [],
+                         {"plantillas_vulnerables": 0})
+    abiertas = [v["plantilla"] for v in vulnerables if v.get("cualquiera_puede_pedirla")]
+    otras = [v["plantilla"] for v in vulnerables if not v.get("cualquiera_puede_pedirla")]
+    detalles = ([f"Cualquier usuario puede pedir un certificado a nombre de otro: {', '.join(abiertas)}"] if abiertas else []) + \
+               ([f"El solicitante elige el nombre (revisar quién puede pedirla): {', '.join(otras)}"] if otras else [])
+    evidencia = {"plantillas_vulnerables": len(vulnerables), "abiertas_a_todos": len(abiertas)}
+    if abiertas:
+        return Resultado(Estado.NO_CUMPLE, "Cualquier usuario del dominio puede pedir un certificado a nombre del "
+                         "administrador y entrar como él (ESC1).", detalles, evidencia)
+    if otras:
+        return Resultado(Estado.PARCIAL, "Hay plantillas de certificado en las que el solicitante elige a nombre de "
+                         "quién se emiten.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Ninguna plantilla de certificado publicada permite suplantar a otro usuario.",
+                     detalles, evidencia)
+
+
+def contrasenas_gpo(_eqs, inst):
+    datos, _ = _fondo(inst, "contrasenas_gpo")
+    if not datos or not datos.get("revisado"):
+        return None
+    ficheros = _lista_ps(datos.get("ficheros"))
+    if not ficheros:
+        return Resultado(Estado.CUMPLE, "Ninguna directiva de grupo guarda contraseñas.", [], {"ficheros": 0})
+    return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(ficheros), 'fichero', 'ficheros')} de directivas de grupo "
+                     "con una contraseña que cualquier usuario del dominio puede leer y descifrar.",
+                     [f"En SYSVOL\\Policies: {', '.join(ficheros[:10])}"], {"ficheros": len(ficheros)})
+
+
+def controladores(_eqs, inst):
+    dcs, _ = _fondo(inst, "controladores")
+    niveles, _ = _fondo(inst, "niveles")
+    dcs = _lista_ps(dcs)
+    if not dcs and not niveles:
+        return None
+    sin_soporte = [f"{d.get('nombre')} ({d.get('sistema')})" for d in dcs if DC_SIN_SOPORTE.search(str(d.get("sistema") or ""))]
+    acaba = [f"{d.get('nombre')} ({d.get('sistema')})" for d in dcs if DC_SOPORTE_ACABA.search(str(d.get("sistema") or ""))]
+    nivel = (niveles or {}).get("dominio")
+    detalles = ([f"Sin soporte: {', '.join(sin_soporte)}"] if sin_soporte else []) + \
+               ([f"Soporte hasta el 12-ene-2027: {', '.join(acaba)}"] if acaba else [])
+    if nivel is not None and nivel < NIVEL_FUNCIONAL_MODERNO:
+        detalles.append(f"Nivel funcional del dominio antiguo ({nivel}; 2016 es el 7).")
+    evidencia = {"controladores": len(dcs), "sin_soporte": len(sin_soporte), "nivel_funcional": nivel}
+    if sin_soporte:
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(sin_soporte), 'controlador de dominio', 'controladores de dominio')} "
+                         "sin soporte del fabricante.", detalles, evidencia)
+    if acaba or (nivel is not None and nivel < NIVEL_FUNCIONAL_MODERNO):
+        return Resultado(Estado.PARCIAL, "Controladores con soporte, pero el soporte acaba pronto o el nivel "
+                         "funcional es antiguo.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Controladores de dominio con soporte y nivel funcional moderno.", detalles,
+                     evidencia)
+
+
+def unir_y_anonimo(_eqs, inst):
+    niveles, _ = _fondo(inst, "niveles")
+    grupos, _ = _fondo(inst, "grupos_privilegiados")
+    cuota = (niveles or {}).get("cuota_unir_equipos")
+    anonimo = (grupos or {}).get("pre2000_anonimo")
+    if cuota is None and anonimo is None:
+        return None
+    malos = []
+    if cuota:
+        malos.append(f"Cualquier usuario puede dar de alta hasta {cuota} equipos en el dominio.")
+    if anonimo:
+        malos.append("El grupo de compatibilidad con Windows anterior a 2000 incluye a anónimos.")
+    evidencia = {"cuota_unir_equipos": cuota, "pre2000_anonimo": anonimo}
+    if not malos:
+        return Resultado(Estado.CUMPLE, "Solo el personal técnico puede unir equipos y no hay acceso anónimo.", [],
+                         evidencia)
+    return Resultado(Estado.PARCIAL if len(malos) == 1 else Estado.NO_CUMPLE, " ".join(malos), malos, evidencia)
+
+
 # --- Hojas de identificación del consultor (fichas) ---------------------------------------------------
 
 def _fichas(inst) -> dict:
@@ -1275,6 +1478,14 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-14": (salida_internet, ("salida_internet",)),
     "RED-15": (snmp_publico, ("descubrimiento_red",)),
     "ACC-01": (bajas_identificadas, ("fichas_consultor", "directorio_activo", "equipo_cuentas_locales")),
+    "ACC-08": (_solo_con_dominio(cuentas_servicio), ("directorio_activo",)),
+    "ACC-09": (_solo_con_dominio(delegacion_total), ("directorio_activo",)),
+    "ACC-10": (_solo_con_dominio(clave_krbtgt), ("directorio_activo",)),
+    "ACC-11": (_solo_con_dominio(grupos_ocultos), ("directorio_activo",)),
+    "ACC-12": (_solo_con_dominio(plantillas_certificado), ("directorio_activo",)),
+    "ACC-13": (_solo_con_dominio(contrasenas_gpo), ("directorio_activo",)),
+    "ACC-14": (_solo_con_dominio(controladores), ("directorio_activo",)),
+    "ACC-15": (_solo_con_dominio(unir_y_anonimo), ("directorio_activo",)),
 }
 
 

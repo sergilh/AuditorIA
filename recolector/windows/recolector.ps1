@@ -752,12 +752,126 @@ if ($Dominio) {
             $g = Buscar "(objectSid=$sid)" @("member", "name")
             foreach ($r in $g) { foreach ($m in $r.Properties["member"]) { $admins += [ordered]@{ grupo = Valor $r "name"; miembro = ($m -split ",")[0] -replace "^CN=", "" } } }
         }
+        # Revisión a fondo (como PingCastle o Purple Knight, solo lectura de LDAP y SYSVOL). Cada parte por separado:
+        # si una falla (permisos, dominio antiguo), las demás siguen.
+        $fondo = [ordered]@{ errores = [ordered]@{} }
+        function Parte([string]$nombre, [scriptblock]$bloque) {
+            try { $fondo[$nombre] = & $bloque } catch { $fondo.errores[$nombre] = $_.Exception.Message }
+        }
+        Parte "niveles" {
+            [ordered]@{ dominio = [int]("" + $raiz.domainFunctionality); bosque = [int]("" + $raiz.forestFunctionality)
+                        cuota_unir_equipos = Valor (Buscar "(objectClass=domainDNS)" @("ms-DS-MachineAccountQuota"))[0] "ms-ds-machineaccountquota" }
+        }
+        Parte "krbtgt" {
+            $k = (Buscar "(&(objectCategory=person)(objectClass=user)(sAMAccountName=krbtgt))" @("pwdLastSet"))[0]
+            [ordered]@{ clave_cambiada = DesdeFileTime (Valor $k "pwdlastset") }
+        }
+        Parte "cuentas_riesgo" {
+            # UAC: 0x80 clave reversible, 0x80000 delegación sin restricciones, 0x200000 solo DES,
+            # 0x400000 sin preautenticación Kerberos; SPN en una cuenta de usuario = cuenta de servicio.
+            $lista = @()
+            foreach ($u in Buscar "(&(objectCategory=person)(objectClass=user)(|(servicePrincipalName=*)(userAccountControl:1.2.840.113556.1.4.804:=6815872)))" @("sAMAccountName", "userAccountControl", "servicePrincipalName", "pwdLastSet", "adminCount")) {
+                $ctl = [int](Valor $u "useraccountcontrol")
+                if ((Valor $u "samaccountname") -eq "krbtgt") { continue }
+                $lista += [ordered]@{
+                    cuenta             = Valor $u "samaccountname"
+                    activa             = -not ($ctl -band 2)
+                    con_spn            = [bool]$u.Properties["serviceprincipalname"].Count
+                    sin_preautenticacion = [bool]($ctl -band 0x400000)
+                    delegacion_total   = [bool]($ctl -band 0x80000)
+                    clave_reversible   = [bool]($ctl -band 0x80)
+                    solo_des           = [bool]($ctl -band 0x200000)
+                    privilegiada       = (Valor $u "admincount") -eq 1
+                    clave_cambiada     = DesdeFileTime (Valor $u "pwdlastset")
+                }
+            }
+            , $lista
+        }
+        Parte "equipos_delegacion" {
+            # Equipos con delegación sin restricciones que no son controladores de dominio (0x2000).
+            , @(foreach ($e in Buscar "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=524288))" @("name", "userAccountControl")) {
+                if (-not (([int](Valor $e "useraccountcontrol")) -band 0x2000)) { Valor $e "name" } })
+        }
+        Parte "controladores" {
+            , @(foreach ($e in Buscar "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=8192))" @("name", "operatingSystem", "operatingSystemVersion")) {
+                [ordered]@{ nombre = Valor $e "name"; sistema = Valor $e "operatingsystem"; version = Valor $e "operatingsystemversion" } })
+        }
+        Parte "grupos_privilegiados" {
+            # Grupos con poder sobre el dominio que deberían estar vacíos o casi.
+            $grupos = [ordered]@{}
+            foreach ($par in @(@("S-1-5-32-548", "Operadores de cuentas"), @("S-1-5-32-549", "Operadores de servidores"),
+                               @("S-1-5-32-550", "Operadores de impresión"), @("S-1-5-32-551", "Operadores de copia de seguridad"),
+                               @("$sidDominio-518", "Administradores de esquema"), @("$sidDominio-520", "Propietarios del creador de directivas de grupo"))) {
+                $g = (Buscar "(objectSid=$($par[0]))" @("member"))
+                if ($g.Count) { $grupos[$par[1]] = @($g[0].Properties["member"] | ForEach-Object { ($_ -split ",")[0] -replace "^CN=", "" }) }
+            }
+            $dns = Buscar "(&(objectCategory=group)(sAMAccountName=DnsAdmins))" @("member")
+            if ($dns.Count) { $grupos["DnsAdmins"] = @($dns[0].Properties["member"] | ForEach-Object { ($_ -split ",")[0] -replace "^CN=", "" }) }
+            $pre = Buscar "(objectSid=S-1-5-32-554)" @("member")
+            $anonimo = $false
+            if ($pre.Count) { $anonimo = [bool](@($pre[0].Properties["member"]) -match "S-1-5-7|S-1-1-0|^CN=(Anonymous|ANONYMOUS LOGON|Everyone|Todos|INICIO DE SESI)") }
+            [ordered]@{ grupos = $grupos; pre2000_anonimo = $anonimo }
+        }
+        Parte "laps_en_directorio" {
+            # Solo si existe el atributo de caducidad de LAPS (nunca se lee la contraseña).
+            $conLaps = @(Buscar "(&(objectCategory=computer)(|(ms-Mcs-AdmPwdExpirationTime=*)(msLAPS-PasswordExpirationTime=*)))" @("name")).Count
+            [ordered]@{ equipos_con_laps = $conLaps; equipos = $equipos.Count }
+        }
+        Parte "plantillas_certificado" {
+            # AD CS: plantillas publicadas en que quien pide el certificado elige a nombre de quién (ESC1).
+            $config = "LDAP://CN=Public Key Services,CN=Services," + $raiz.configurationNamingContext
+            $pki = [ADSI]$config
+            $s1 = New-Object DirectoryServices.DirectorySearcher($pki, "(objectClass=pKIEnrollmentService)", @("name", "certificateTemplates"))
+            $publicadas = @{}
+            foreach ($ca in $s1.FindAll()) { foreach ($t in $ca.Properties["certificatetemplates"]) { $publicadas["$t"] = $true } }
+            function Numero($r, [string]$p) { if ($r.Properties[$p].Count) { return [int64]$r.Properties[$p][0] } return [int64]0 }
+            $lista = @()
+            if ($publicadas.Count) {
+                $s2 = New-Object DirectoryServices.DirectorySearcher($pki, "(objectClass=pKICertificateTemplate)",
+                    @("name", "msPKI-Certificate-Name-Flag", "msPKI-Enrollment-Flag", "msPKI-RA-Signature", "pKIExtendedKeyUsage"))
+                foreach ($t in $s2.FindAll()) {
+                    $nombre = "" + $t.Properties["name"][0]
+                    if (-not $publicadas.ContainsKey($nombre)) { continue }
+                    $eku = @($t.Properties["pkiextendedkeyusage"] | ForEach-Object { "$_" })
+                    $autentica = (-not $eku.Count) -or [bool]($eku | Where-Object { $_ -in "1.3.6.1.5.5.7.3.2", "1.3.6.1.4.1.311.20.2.2", "1.3.6.1.5.2.3.4", "2.5.29.37.0" })
+                    $eligeNombre = ((Numero $t "mspki-certificate-name-flag") -band 1) -eq 1
+                    $aprobacion = ((Numero $t "mspki-enrollment-flag") -band 2) -eq 2
+                    $firmas = Numero $t "mspki-ra-signature"
+                    if (-not ($autentica -and $eligeNombre -and -not $aprobacion -and $firmas -eq 0)) { continue }
+                    # ¿Puede pedirlo cualquiera? Derecho «Enroll» para Usuarios del dominio, Usuarios autenticados o Todos.
+                    $abierta = $null
+                    try {
+                        $reglas = $t.GetDirectoryEntry().ObjectSecurity.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+                        $abierta = [bool]($reglas | Where-Object { $_.AccessControlType -eq "Allow" -and
+                            ("" + $_.ObjectType) -in "0e10c968-78fb-11d2-90d4-00c04f79dc55", "00000000-0000-0000-0000-000000000000" -and
+                            ($_.IdentityReference.Value -in "S-1-1-0", "S-1-5-11", "$sidDominio-513", "$sidDominio-515") })
+                    } catch { }
+                    $lista += [ordered]@{ plantilla = $nombre; cualquiera_puede_pedirla = $abierta }
+                }
+            }
+            [ordered]@{ hay_entidad_certificadora = [bool]$publicadas.Count; vulnerables = $lista }
+        }
+        Parte "contrasenas_gpo" {
+            # Contraseñas en Preferencias de directiva de grupo (MS14-025): solo se anota en qué fichero hay
+            # una; la contraseña no se lee ni se guarda.
+            $sysvol = "\\$($cs.Domain)\SYSVOL\$($cs.Domain)\Policies"
+            $hallados = @()
+            foreach ($f in @(Get-ChildItem -Path $sysvol -Recurse -Include Groups.xml, Services.xml, ScheduledTasks.xml, DataSources.xml, Drives.xml, Printers.xml -ErrorAction SilentlyContinue | Select-Object -First 500)) {
+                if (Select-String -LiteralPath $f.FullName -Pattern 'cpassword="[^"]+' -Quiet -ErrorAction SilentlyContinue) {
+                    $hallados += ($f.FullName.Substring($sysvol.Length).TrimStart("\"))
+                }
+            }
+            [ordered]@{ revisado = (Test-Path $sysvol); ficheros = $hallados }
+        }
+        Parte "gpo" { [ordered]@{ total = @(Buscar "(objectClass=groupPolicyContainer)" @("name")).Count } }
+
         [ordered]@{
             dominio       = $cs.Domain
             politica      = $politica
             usuarios      = $usuarios
             equipos       = $equipos
             administradores = $admins
+            a_fondo       = $fondo
         }
     }
 }
