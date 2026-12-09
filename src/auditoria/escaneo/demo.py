@@ -3,7 +3,8 @@
 Sirve para enseñar la herramienta (`auditoria demo`) con una pyme típica: correo con SPF blando y DMARC
 sin aplicar, web con cabeceras incompletas y versión antigua a la vista, un subdominio huérfano en Azure,
 acceso remoto expuesto, el dominio a punto de caducar y una web con Google Analytics sin consentimiento
-de cookies y un aviso legal sin NIF.
+de cookies un aviso legal sin NIF, WordPress
+antiguo, TLS 1.0 activo y el dominio sin bloqueo de transferencia.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class ResolutorDemo:
 
 # Web de la empresa ficticia: tiene aviso legal (sin NIF) y privacidad, pero carga Google Analytics sin
 # herramienta de consentimiento y deja la cookie _ga antes de aceptar.
-_PORTADA_DEMO = """<!doctype html><html lang="es"><head><title>Gestoría</title>
+_PORTADA_DEMO = """<!doctype html><html lang="es"><head><title>Gestoría</title><meta name="generator" content="WordPress 5.9.3">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DEMO0000"></script></head><body>
 <nav><a href="/">Inicio</a> <a href="/servicios">Servicios</a> <a href="/contacto">Contacto</a></nav>
 <h1>Asesoría fiscal, laboral y contable</h1>
@@ -75,6 +76,9 @@ class WebDemo:
     def certificado(self, host: str) -> Certificado:
         return Certificado(valido=True, dias_restantes=41, emisor="R11 (Let's Encrypt)")
 
+    def protocolos_antiguos(self, host: str) -> list[str]:
+        return ["TLS 1.0", "TLS 1.1"]  # alojamiento antiguo sin actualizar
+
 
 class CTDemo:
     def __init__(self, dominio: str):
@@ -87,6 +91,9 @@ class CTDemo:
 class RDAPDemo:
     def caducidad(self, dominio: str):
         return datetime.now(timezone.utc) + timedelta(days=23)
+
+    def estados(self, dominio: str) -> list[str]:
+        return ["active"]  # sin bloqueo de transferencia
 
 
 class ExposicionDemo:

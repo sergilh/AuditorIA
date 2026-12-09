@@ -11,7 +11,7 @@
   probabilidad_base: 4
   impacto: 5
   dimensiones: [disponibilidad, confidencialidad]
-  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02, PRO-06, PRO-07, RED-06, RED-07, PAR-05, PAR-06, CON-04, COP-05, PRO-11, DAT-04, ACC-07, PAR-07, RED-13, RED-14, ACC-13, ACC-12, PRO-13, PRO-14, INC-06, COP-06, EXT-04]
+  controles: [COP-01, COP-02, COP-03, COP-04, PAR-01, PAR-02, PAR-03, MFA-03, COR-05, CON-02, PRO-01, PRO-05, RED-03, FOR-01, INC-02, PRO-06, PRO-07, RED-06, RED-07, PAR-05, PAR-06, CON-04, COP-05, PRO-11, DAT-04, ACC-07, PAR-07, RED-13, RED-14, ACC-13, ACC-12, PRO-13, PRO-14, INC-06, COP-06, EXT-04, COP-07, COP-08]
 
 - id: R02
   nombre: Fraude por suplantación de correo
@@ -19,7 +19,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [integridad, autenticidad]
-  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05, RED-13]
+  controles: [COR-01, COR-02, COR-03, COR-05, COR-06, MFA-01, MFA-04, FOR-01, GOB-02, MFA-05, RED-13, FOR-03]
   ajustes:
     pagos_frecuentes: {impacto: 1, probabilidad: 1}
 
@@ -29,7 +29,7 @@
   probabilidad_base: 4
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03, MFA-05, CON-04, CON-05, ACC-06, RED-12, INC-04, CON-07]
+  controles: [MFA-01, MFA-02, MFA-04, CON-01, CON-02, CON-03, COR-05, FOR-01, ACC-01, INC-03, MFA-05, CON-04, CON-05, ACC-06, RED-12, INC-04, CON-07, FOR-03]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -39,7 +39,7 @@
   probabilidad_base: 3
   impacto: 5
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, EXT-03, RED-01, RED-02, RED-03, GOB-04, RED-04, RED-05, RED-06, RED-10, PAR-06, EXT-04]
+  controles: [MFA-03, MFA-02, PAR-04, CON-02, EXT-01, EXT-03, RED-01, RED-02, RED-03, GOB-04, RED-04, RED-05, RED-06, RED-10, PAR-06, EXT-04, PRV-03]
   ajustes:
     teletrabajo: {probabilidad: 1}
 
@@ -57,7 +57,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [disponibilidad, confidencialidad]
-  controles: [COP-01, COP-02, COP-03, COP-04, PRO-03, INV-03, COP-05, COP-06]
+  controles: [COP-01, COP-02, COP-03, COP-04, PRO-03, INV-03, COP-05, COP-06, COP-07]
 
 - id: R07
   nombre: Compromiso o suplantación de la web y los subdominios
@@ -65,7 +65,7 @@
   probabilidad_base: 3
   impacto: 3
   dimensiones: [integridad, autenticidad]
-  controles: [WEB-01, WEB-02, WEB-03, WEB-04, EXT-01, EXT-02, DNS-02, DNS-03, DNS-04]
+  controles: [WEB-01, WEB-02, WEB-03, WEB-04, EXT-01, EXT-02, DNS-02, DNS-03, DNS-04, WEB-05]
   ajustes:
     venta_online: {impacto: 1}
 
@@ -83,7 +83,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad]
-  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06, PRO-07, DAT-03, PRO-10, DAT-04, PRO-12, DAT-05]
+  controles: [ACC-03, PRO-03, DAT-01, DAT-02, INC-02, PRV-02, FOR-01, INV-03, COR-06, PRO-07, DAT-03, PRO-10, DAT-04, PRO-12, DAT-05, DAT-11]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -93,7 +93,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PRV-01, PRV-02, MFA-03, ACC-01, ACC-02, INC-01, COP-02]
+  controles: [PRV-01, PRV-02, MFA-03, ACC-01, ACC-02, INC-01, COP-02, PRV-03]
   ajustes:
     proveedor_nis2: {impacto: 1}
 
@@ -103,7 +103,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [disponibilidad]
-  controles: [COP-01, COP-02, COP-03, PRV-01, INC-01, INV-02, DNS-04]
+  controles: [COP-01, COP-02, COP-03, PRV-01, INC-01, INV-02, DNS-04, COP-08]
   ajustes:
     venta_online: {impacto: 1}
 
@@ -124,7 +124,7 @@
   probabilidad_base: 4
   impacto: 3
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [FOR-01, GOB-02, COP-01, COP-03, ACC-03, PRO-05]
+  controles: [FOR-01, GOB-02, COP-01, COP-03, ACC-03, PRO-05, COP-07, FOR-02]
   ajustes:
     datos_sensibles: {impacto: 1}
 
@@ -170,7 +170,7 @@
   probabilidad_base: 2
   impacto: 5
   dimensiones: [disponibilidad, autenticidad]
-  controles: [DNS-04, DNS-02, DNS-03, EXT-02, MFA-02, PRV-01, INV-02]
+  controles: [DNS-04, DNS-02, DNS-03, EXT-02, MFA-02, PRV-01, INV-02, DNS-05]
   ajustes:
     venta_online: {impacto: 1}
 
@@ -188,7 +188,7 @@
   probabilidad_base: 2
   impacto: 4
   dimensiones: [confidencialidad, integridad]
-  controles: [DAT-01, DAT-02, DAT-06, DAT-07, DAT-08, DAT-09, DAT-10, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01, LEG-01, LEG-02, LEG-03, LEG-04, LEG-05, LEG-06, LEG-07, LEG-08]
+  controles: [DAT-01, DAT-02, DAT-06, DAT-07, DAT-08, DAT-09, DAT-10, PRV-02, INC-01, INC-02, INC-03, GOB-01, GOB-02, GOB-03, FOR-01, LEG-01, LEG-02, LEG-03, LEG-04, LEG-05, LEG-06, LEG-07, LEG-08, DAT-11]
   ajustes:
     datos_sensibles: {probabilidad: 1, impacto: 1}
 

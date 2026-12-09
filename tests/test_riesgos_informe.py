@@ -88,7 +88,7 @@ def test_plan_de_accion(catalogo, escenarios):
     riesgos = evaluar_riesgos(escenarios, catalogo, hallazgos)
     acciones = {a.control_id: a for a in plan_de_accion(catalogo, hallazgos, riesgos)}
     assert set(acciones) == {"MFA-01", "DNS-02", "COR-03", "COP-01", "MFA-03"}
-    assert acciones["MFA-01"].plazo_dias == 30 and acciones["MFA-01"].responsable == "empresa"
+    assert acciones["MFA-01"].plazo_dias == 30 and acciones["MFA-01"].responsable == "proveedor_it"
     assert acciones["DNS-02"].plazo_dias == 180 and acciones["DNS-02"].responsable == "proveedor_it"
     assert acciones["COP-01"].responsable == "consultor" and "prueba" in acciones["COP-01"].descripcion.lower()
     assert acciones["MFA-03"].responsable == "consultor"

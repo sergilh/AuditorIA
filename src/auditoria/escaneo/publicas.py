@@ -3,6 +3,7 @@ y servicios expuestos según datos ya recogidos por terceros (Shodan InternetDB)
 
 from __future__ import annotations
 
+import html
 import re
 from datetime import datetime, timezone
 
@@ -30,7 +31,14 @@ _OBSOLETAS = [
     (re.compile(r"apache/2\.[0-2]\.", re.I), "Apache 2.2 o anterior"),
     (re.compile(r"microsoft-iis/[5-8]\.", re.I), "IIS 8.5 o anterior (Windows Server sin soporte)"),
     (re.compile(r"nginx/1\.(\d|1\d)\.", re.I), "nginx anterior a 1.20"),
+    (re.compile(r"wordpress [1-5]\.", re.I), "WordPress 5 o anterior"),
+    (re.compile(r"joomla!? [1-3]\.", re.I), "Joomla 3 o anterior"),
+    (re.compile(r"drupal [1-9]\b(?!\d)", re.I), "Drupal 9 o anterior"),
 ]
+
+
+_GENERADOR = re.compile(r"<meta[^>]+name=[\"']generator[\"'][^>]+content=[\"']([^\"']{1,80})", re.I)
+_GENERADOR_INVERSO = re.compile(r"<meta[^>]+content=[\"']([^\"']{1,80})[\"'][^>]+name=[\"']generator[\"']", re.I)
 
 
 def comprobar_caducidad(ctx: Contexto, dominio: str) -> Resultado:
@@ -50,6 +58,31 @@ def comprobar_caducidad(ctx: Contexto, dominio: str) -> Resultado:
     return Resultado(Estado.CUMPLE, f"El dominio caduca el {caduca:%d/%m/%Y} ({dias} días).", [], evidencia)
 
 
+_BLOQUEO_TRANSFERENCIA = "client transfer prohibited"
+
+
+def comprobar_bloqueo(ctx: Contexto, dominio: str) -> Resultado:
+    """Bloqueo de transferencia del registrador (RFC 8056): evita que alguien se lleve el dominio a otro registrador."""
+    if ctx.rdap is None or not hasattr(ctx.rdap, "estados"):
+        raise ErrorFuente("No hay fuente RDAP configurada.")
+    estados = ctx.rdap.estados(dominio)
+    if estados is None:
+        return Resultado(Estado.NO_EVALUADO, "El registro de este dominio no publica su estado por RDAP; hay que "
+                         "comprobar el bloqueo en el panel del registrador.", [])
+    evidencia = {"estados": estados}
+    bloqueos = [s for s in estados if s.endswith("prohibited")]
+    if _BLOQUEO_TRANSFERENCIA in estados:
+        detalles = [f"Estados: {', '.join(estados)}."]
+        if "server transfer prohibited" in estados or "server update prohibited" in estados:
+            detalles.append("Además tiene bloqueo del registro (Registry Lock).")
+        return Resultado(Estado.CUMPLE, "El dominio tiene el bloqueo de transferencia activado.", detalles, evidencia)
+    if bloqueos:
+        return Resultado(Estado.PARCIAL, "El dominio tiene algunos bloqueos, pero no el de transferencia.",
+                         [f"Estados: {', '.join(estados)}."], evidencia)
+    return Resultado(Estado.NO_CUMPLE, "El dominio no tiene el bloqueo de transferencia del registrador.",
+                     [f"Estados: {', '.join(estados) or 'ninguno'}."], evidencia)
+
+
 def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
     host, resp = _host_web(ctx, dominio)
     reveladas = {}
@@ -57,6 +90,10 @@ def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
         valor = resp.cabecera(nombre)
         if valor and re.search(r"\d", valor):
             reveladas[nombre] = valor
+    # Gestor de contenidos que se anuncia en la propia página (<meta name="generator" content="WordPress 6.4.2">).
+    m = _GENERADOR.search(resp.cuerpo or "") or _GENERADOR_INVERSO.search(resp.cuerpo or "")
+    if m and re.search(r"\d", m.group(1)):
+        reveladas["meta generator"] = html.unescape(m.group(1)).strip()
     obsoletas = [f"{texto} ({v})" for v in reveladas.values() for patron, texto in _OBSOLETAS if patron.search(v)]
     detalles = [f"{k}: {v}" for k, v in reveladas.items()]
     evidencia = {"host": host, "cabeceras": reveladas}
@@ -72,6 +109,15 @@ def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
 def _ips(ctx: Contexto, dominio: str) -> dict[str, str]:
     """IP -> nombre, del dominio, www y los subdominios conocidos (si ya se consultaron)."""
     nombres = [dominio, f"www.{dominio}"]
+    try:
+        # Servidores de correo propios (un Exchange en la oficina es de lo más atacado); los de Microsoft o
+        # Google no se miran porque no son del cliente.
+        for mx in ctx.resolutor.registros(dominio, "MX"):
+            host = mx.split()[-1].rstrip(".").lower()
+            if host == dominio or host.endswith("." + dominio):
+                nombres.append(host)
+    except ErrorDNS:
+        pass
     try:
         if ctx.ct is not None:
             nombres += ctx.subdominios(dominio)
@@ -123,6 +169,7 @@ def comprobar_servicios(ctx: Contexto, dominio: str) -> Resultado:
 
 COMPROBACIONES = {
     "caducidad": comprobar_caducidad,
+    "bloqueo_dominio": comprobar_bloqueo,
     "versiones": comprobar_versiones,
     "servicios": comprobar_servicios,
 }

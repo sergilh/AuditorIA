@@ -3,7 +3,8 @@
   area: proteccion
   titulo: Antivirus o EDR en todos los equipos
   descripcion: Todos los ordenadores y servidores tienen una protección contra malware activa, actualizada y vigilada.
-  severidad_si_falla: alta
+  severidad_si_falla: critica
+  critico: true
   metodos: [conector, prueba, entrevista]
   preguntas:
     - ¿Qué antivirus o protección usan en los ordenadores (Microsoft Defender, otro)?

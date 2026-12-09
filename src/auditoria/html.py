@@ -297,7 +297,7 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False, cabecer
 .cierre b { font-size: 17px; } table { margin: 6px 0; } td, th { padding-top: 6px; padding-bottom: 6px; }
 @media print { body { font-size: 10.5px; } .portada.compacta h1 { font-size: 28px; } h2, .eyebrow { break-after: avoid; }
   td, th { padding-top: 3px; padding-bottom: 3px; } .cierre { margin-top: 10px; padding: 10px 18px; }
-  p.pie, .cierre p { display: none; }
+  p.pie, .cierre { display: none; }  /* la marca ya va en la portada y en el pie de cada página */
   .grafico { break-inside: avoid; } }
 """
     cuerpo = "\n".join(salida)

@@ -154,3 +154,54 @@
     rgpd: ["32.1.c"]
     ens: [mp.info.6, op.cont.2]
     iso27001: [A.8.13]
+
+- id: COP-07
+  area: copias
+  titulo: Copia del correo y los archivos de Microsoft 365 o Google
+  descripcion: El correo, OneDrive, SharePoint, Teams o Google Drive tienen una copia propia fuera del servicio, porque la papelera y el historial del proveedor no protegen de un borrado, un ransomware en la nube ni del cierre de una cuenta.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Tenéis una copia del correo y los archivos de Microsoft 365 o Google en otro sitio, o se confía en que «está en la nube»?
+    - ¿Cuánto tiempo se guardan esas copias y se ha recuperado alguna vez un buzón o una carpeta?
+  pruebas_aceptadas:
+    - Captura de la herramienta de copia (Veeam, Acronis, Keepit, Microsoft 365 Backup, Google Vault...) con los buzones y sitios incluidos
+  criterios:
+    cumple: Copia diaria de correo y archivos en un servicio independiente, con retención de al menos 30 días y una recuperación probada.
+    parcial: Solo se usa la retención del propio servicio (papelera, Vault, retención) o la copia no incluye todo.
+    no_cumple: No hay copia; se da por hecho que el proveedor la hace.
+  recomendacion: Contratar una copia de Microsoft 365 o Google Workspace en un servicio independiente con retención de 30 días o más y probar una recuperación al año.
+  esfuerzo: bajo
+  coste_orientativo: "2–4 €/usuario/mes"
+  referencias:
+    cis: ["11.2", "11.4"]
+    nist_csf: [PR.DS-11, RC.RP-03]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.c"]
+    ens: [mp.info.6]
+    iso27001: [A.8.13]
+
+- id: COP-08
+  area: copias
+  titulo: Plan para seguir trabajando si caen los sistemas
+  descripcion: Está escrito qué es lo imprescindible, en cuánto tiempo hay que recuperarlo y cómo se trabaja mientras tanto (teléfonos, facturar, atender clientes), y se ha ensayado al menos una vez.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si mañana no funcionan los ordenadores ni el correo, ¿sabéis qué recuperar primero, en cuánto tiempo y cómo seguir atendiendo a los clientes mientras tanto?
+  pruebas_aceptadas:
+    - Plan de continuidad o de recuperación, aunque sea de una página, con los tiempos de recuperación
+  criterios:
+    cumple: Plan escrito con prioridades y tiempos de recuperación, contactos y forma de trabajar sin sistemas, revisado o ensayado en el último año.
+    parcial: Se sabe de palabra qué hacer o el plan existe pero no se ha revisado ni ensayado.
+    no_cumple: No hay plan.
+  recomendacion: Escribir un plan de una o dos páginas con lo imprescindible, el tiempo máximo sin ello, quién lo recupera y cómo trabajar mientras tanto, y ensayarlo una vez al año junto con la prueba de restauración.
+  esfuerzo: medio
+  coste_orientativo: "0 € (trabajo interno) o unas horas de consultoría"
+  referencias:
+    cis: ["11.1"]
+    nist_csf: [RC.RP-01, ID.IM-04]
+    nis2: ["21.2.c"]
+    rgpd: ["32.1.c"]
+    ens: [op.cont.1, op.cont.2, op.cont.3]
+    iso27001: [A.5.29, A.5.30]

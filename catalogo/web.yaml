@@ -81,3 +81,25 @@
     nist_csf: [ID.RA-01, PR.PS-02]
     nis2: ["21.2.e"]
     iso27001: [A.8.8, A.8.9]
+
+- id: WEB-05
+  area: web
+  titulo: Sin versiones antiguas de cifrado en la web
+  descripcion: La web solo acepta TLS 1.2 y 1.3; TLS 1.0 y 1.1 están retirados (RFC 8996) y tienen debilidades conocidas.
+  severidad_si_falla: media
+  metodos: [escaneo]
+  comprobacion: tls
+  criterios:
+    cumple: No acepta TLS 1.0 ni TLS 1.1.
+    parcial: No se usa (el resultado es cumple o no cumple).
+    no_cumple: Acepta TLS 1.0 o TLS 1.1.
+  recomendacion: Desactivar TLS 1.0 y 1.1 en el servidor web o en el panel del alojamiento y dejar solo TLS 1.2 y 1.3.
+  esfuerzo: bajo
+  coste_orientativo: "0–100 € (hora del proveedor web)"
+  referencias:
+    cis: ["3.10"]
+    nist_csf: [PR.DS-02]
+    nis2: ["21.2.h"]
+    rgpd: ["32.1.a"]
+    ens: [mp.com.2]
+    iso27001: [A.8.24]

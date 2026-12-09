@@ -48,3 +48,28 @@
     rgpd: ["28"]
     ens: [op.ext.1, op.ext.2]
     iso27001: [A.5.20]
+
+- id: PRV-03
+  area: proveedores
+  titulo: Accesos remotos de proveedores controlados
+  descripcion: El proveedor informático y otros externos entran con cuentas propias y nominativas, con MFA, solo cuando hace falta y dejando registro; nada de contraseñas compartidas ni accesos remotos siempre abiertos.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Cómo entra vuestro proveedor informático a los equipos (TeamViewer, AnyDesk, VPN...)? ¿Con una cuenta suya con MFA o con una contraseña compartida? ¿El acceso está siempre abierto?
+  pruebas_aceptadas:
+    - Captura de la consola de acceso remoto con las cuentas del proveedor y el registro de sesiones
+  criterios:
+    cumple: Cuentas nominativas con MFA, acceso solo cuando se solicita o con aprobación, y registro de las sesiones.
+    parcial: Cuentas propias con MFA pero el acceso está siempre abierto, o sin registro.
+    no_cumple: Contraseñas compartidas, cuentas genéricas o acceso sin MFA.
+  recomendacion: Pedir al proveedor cuentas nominativas con MFA, desactivar el acceso desatendido cuando no haga falta y conservar el registro de sesiones. Es la vía de entrada de muchos ataques a pymes a través de su proveedor.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración de la herramienta)"
+  referencias:
+    cis: ["6.3", "6.4", "15.4"]
+    nist_csf: [GV.SC-05, PR.AA-05]
+    nis2: ["21.2.d", "21.2.j"]
+    rgpd: ["28.3", "32.1.b"]
+    ens: [op.ext.1, op.acc.6]
+    iso27001: [A.5.19, A.5.20, A.8.5]

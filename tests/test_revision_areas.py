@@ -1,0 +1,128 @@
+"""Comprobaciones y reglas añadidas o corregidas en la revisión de áreas y metodología."""
+
+from auditoria.catalogo import cargar_catalogo
+from auditoria.escaneo import publicas, web
+from auditoria.escaneo.contexto import Certificado, Contexto, ErrorFuente, RespuestaHTTP
+from auditoria.modelos import Estado, Hallazgo, Respaldo, Severidad
+from auditoria.recolector.reglas import _agregado
+from auditoria.riesgos import cargar_escenarios, evaluar_riesgos, plan_de_accion, responsable
+
+D = "empresa.es"
+
+
+class Web:
+    def __init__(self, antiguos=None, cuerpo="", cabeceras=None):
+        self.antiguos, self.cuerpo, self.cabeceras = antiguos, cuerpo, cabeceras or {}
+
+    def obtener(self, url):
+        if url.startswith("http://"):
+            return RespuestaHTTP(301, {"location": "https://" + url[7:]})
+        return RespuestaHTTP(200, self.cabeceras, self.cuerpo)
+
+    def certificado(self, host):
+        return Certificado(valido=True, dias_restantes=90)
+
+    def protocolos_antiguos(self, host):
+        return self.antiguos
+
+
+class RDAP:
+    def __init__(self, estados):
+        self._estados = estados
+
+    def caducidad(self, dominio):
+        return None
+
+    def estados(self, dominio):
+        return self._estados
+
+
+def test_tls_antiguo(falso):
+    assert web.comprobar_tls(Contexto(falso({}), web=Web(["TLS 1.0"])), D).estado == Estado.NO_CUMPLE
+    assert web.comprobar_tls(Contexto(falso({}), web=Web([])), D).estado == Estado.CUMPLE
+    # Si este Python no sabe hablar TLS 1.0, no se inventa el resultado.
+    assert web.comprobar_tls(Contexto(falso({}), web=Web(None)), D).estado == Estado.NO_EVALUADO
+
+
+def test_bloqueo_del_dominio(falso):
+    def estado(estados):
+        return publicas.comprobar_bloqueo(Contexto(falso({}), rdap=RDAP(estados)), D).estado
+
+    assert estado(["client transfer prohibited", "client delete prohibited"]) == Estado.CUMPLE
+    assert estado(["client delete prohibited"]) == Estado.PARCIAL
+    assert estado(["active"]) == Estado.NO_CUMPLE
+    assert estado(None) == Estado.NO_EVALUADO  # .es y otros registros sin RDAP
+
+
+def test_gestor_de_contenidos_antiguo(falso):
+    cuerpo = '<html><head><meta name="generator" content="WordPress 5.8.1"></head></html>'
+    res = publicas.comprobar_versiones(Contexto(falso({}), web=Web(cuerpo=cuerpo)), D)
+    assert res.estado == Estado.NO_CUMPLE and "WordPress" in res.resumen
+
+
+def test_cookie_de_sesion_sin_atributos(falso):
+    cab = {"set-cookie": "PHPSESSID=abc; path=/\n_ga=1; Secure", "strict-transport-security": "max-age=31536000"}
+    res = web.comprobar_cabeceras(Contexto(falso({}), web=Web(cabeceras=cab)), D)
+    assert any("PHPSESSID" in d and "Secure" in d and "HttpOnly" in d for d in res.detalles)
+
+
+def test_exposicion_incluye_servidor_de_correo_propio(falso):
+    zona = {(D, "MX"): ["10 correo.empresa.es.", "20 empresa-es.mail.protection.outlook.com."],
+            ("correo.empresa.es", "A"): ["203.0.113.9"]}
+
+    class Expo:
+        def host(self, ip):
+            return {"ports": [443, 3389]} if ip == "203.0.113.9" else None
+
+    res = publicas.comprobar_servicios(Contexto(falso(zona), exposicion=Expo()), D)
+    assert res.estado == Estado.NO_CUMPLE and "correo.empresa.es" in res.detalles[0]
+
+
+def test_cumple_exige_datos_de_casi_todos_los_equipos():
+    pocos = _agregado([("A", True), ("B", None), ("C", None), ("D", None)], "antivirus", "tienen antivirus", "Sin")
+    assert pocos.estado == Estado.PARCIAL and "1 de 4" in pocos.resumen
+    casi = _agregado([("A", True)] * 4 + [("E", None)], "antivirus", "tienen antivirus", "Sin")
+    assert casi.estado == Estado.CUMPLE
+
+
+def test_riesgo_pesa_mas_lo_grave():
+    """Con el mismo número de controles fallando, fallar en copias sube más el ransomware que fallar en algo leve."""
+    catalogo = cargar_catalogo()
+    escenarios = [e for e in cargar_escenarios(catalogo) if e.id == "R01"]
+
+    def nivel(malo):
+        hallazgos = {c: Hallazgo(control_id=c, estado=Estado.CUMPLE, respaldo=Respaldo.VERIFICADO,
+                                 severidad=Severidad.BAJA, resumen="") for c in escenarios[0].controles}
+        hallazgos[malo] = hallazgos[malo].model_copy(update={"estado": Estado.NO_CUMPLE})
+        return evaluar_riesgos(escenarios, catalogo, hallazgos)[0].cobertura
+
+    assert nivel("COP-02") < nivel("PRO-07")
+
+
+def test_reduccion_ignora_lo_que_no_aplica():
+    catalogo = cargar_catalogo()
+    escenarios = cargar_escenarios(catalogo)
+    base = {"MFA-01": Hallazgo(control_id="MFA-01", estado=Estado.NO_CUMPLE, respaldo=Respaldo.VERIFICADO,
+                               severidad=Severidad.CRITICA, resumen="")}
+    con_na = dict(base, **{c: Hallazgo(control_id=c, estado=Estado.NO_APLICA, respaldo=Respaldo.DECLARADO,
+                                       severidad=Severidad.BAJA, resumen="") for c in ("MFA-03", "MFA-04")})
+
+    def reduccion(h):
+        acciones = plan_de_accion(catalogo, h, evaluar_riesgos(escenarios, catalogo, h))
+        return next(a.reduccion for a in acciones if a.control_id == "MFA-01")
+
+    assert reduccion(con_na) > reduccion(base)
+
+
+def test_responsables():
+    c = cargar_catalogo()
+    assert responsable(c["RED-07"]) == "proveedor_it" and responsable(c["ACC-08"]) == "proveedor_it"
+    assert responsable(c["ACC-01"]) == "proveedor_it"  # se comprueba en los sistemas
+    assert responsable(c["LEG-05"]) == "empresa" and responsable(c["FOR-03"]) == "empresa"
+
+
+def test_office_2021_sin_soporte():
+    from auditoria.recolector.reglas import _problema_software
+
+    assert _problema_software({"nombre": "Microsoft Office LTSC Professional Plus 2021", "version": "16.0"})
+    assert _problema_software({"nombre": "Microsoft Office Hogar y Empresas 2024", "version": "16.0"}) is None

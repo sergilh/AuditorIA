@@ -20,7 +20,7 @@ def respuestas_para(control, opcion):
 
 def test_todas_las_preguntas_y_eleccion(catalogo):
     controles = controles_de_entrevista(catalogo, ["copias"])
-    opciones = ["3", "1", "4", "0", "2"][:len(controles)]
+    opciones = (["3", "1", "4", "0", "2"] * 3)[:len(controles)]
     respuestas = [r for c, o in zip(controles, opciones) for r in respuestas_para(c, o)]
     sesion, salida = correr(catalogo, respuestas, ["copias"])
     assert salida[0] == AVISO_SIN_IA

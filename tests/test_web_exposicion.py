@@ -137,10 +137,14 @@ def test_subdominios_limpia_y_cachea(falso):
 
 
 def test_subdominios_delicados(falso):
-    ctx = Contexto(falso({}), ct=CTFalsa(["www.empresa.es", "vpn.empresa.es", "test-tienda.empresa.es", "contestar.empresa.es"]))
+    zona = {("vpn.empresa.es", "A"): ["203.0.113.5"], ("test-tienda.empresa.es", "CNAME"): ["x.example.net."]}
+    ctx = Contexto(falso(zona), ct=CTFalsa(["www.empresa.es", "vpn.empresa.es", "test-tienda.empresa.es",
+                                             "contestar.empresa.es", "old.empresa.es"]))
     res = exposicion.comprobar_subdominios(ctx, D)
     assert res.estado == Estado.PARCIAL
     assert res.evidencia["delicados"] == ["test-tienda.empresa.es", "vpn.empresa.es"]  # 'contestar' no cuenta
+    # «old» salió en un certificado antiguo pero ya no está en el DNS: no se da como riesgo.
+    assert res.evidencia["delicados_retirados"] == ["old.empresa.es"]
 
 
 def test_subdominios_ninguno(falso):

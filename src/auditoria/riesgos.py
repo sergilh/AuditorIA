@@ -22,6 +22,19 @@ _MITIGACION = {Estado.CUMPLE: 1.0, Estado.PARCIAL: 0.5, Estado.NO_CUMPLE: 0.0, E
                Estado.NO_APLICA: 1.0}
 _MITIGACION_DECLARADA = 0.75  # un "cumple" solo declarado no vale lo mismo que uno verificado
 
+# Peso de cada salvaguarda dentro de un escenario según lo grave que es que falle: así unas copias que no
+# funcionan pesan más en el ransomware que, por ejemplo, el bloqueo automático de la pantalla.
+_PESO_SEVERIDAD = {Severidad.CRITICA: 3.0, Severidad.ALTA: 2.0, Severidad.MEDIA: 1.0, Severidad.BAJA: 0.5}
+
+
+def peso_control(control: Control) -> float:
+    return max(_PESO_SEVERIDAD[control.severidad_si_falla], 3.0 if control.critico else 0.0)
+
+
+def _redondear(x: float) -> int:
+    """Redondeo comercial (2,5 → 3); round() de Python redondea al par y bajaba algunos riesgos."""
+    return int(x + 0.5)
+
 
 class Escenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -102,7 +115,7 @@ def evaluar_riesgos(escenarios: list[Escenario], catalogo: dict[str, Control],
             estado = h.estado if h else Estado.NO_EVALUADO
             if estado == Estado.NO_APLICA:
                 continue
-            peso = 2.0 if catalogo[cid].critico else 1.0
+            peso = peso_control(catalogo[cid])
             peso_total += peso
             cubierto += peso * (_mitigacion(h) if h else 0.0)
             if estado in (Estado.NO_CUMPLE, Estado.PARCIAL):
@@ -111,7 +124,7 @@ def evaluar_riesgos(escenarios: list[Escenario], catalogo: dict[str, Control],
                 sin_evaluar.append(cid)
         cobertura = cubierto / peso_total if peso_total else 1.0
         # Con cobertura total la probabilidad baja a 1; sin cobertura se queda en la base.
-        probabilidad = max(1, round(base - (base - 1) * cobertura))
+        probabilidad = max(1, _redondear(base - (base - 1) * cobertura))
         partes = [f"Salvaguardas eficaces al {cobertura:.0%}."]
         if motivos:
             partes.append("Ajustado por el perfil: " + ", ".join(motivos) + ".")
@@ -136,17 +149,33 @@ class Accion:
     reduccion: float = 0.0  # puntos de riesgo (P×I) que se eliminarían al cerrar el control
 
 
-_AREAS_TECNICAS = {"correo", "dns", "web", "exposicion", "parches"}
+_AREAS_TECNICAS = {"correo", "dns", "web", "exposicion", "parches", "red", "proteccion", "copias", "mfa"}
+_AREAS_DE_LA_EMPRESA = {"gobierno", "formacion", "incidentes", "proveedores", "datos", "legal", "ia"}
+
+
+def responsable(control: Control) -> str:
+    """Quién suele ejecutar la medida: lo técnico, el proveedor informático; lo organizativo, la empresa."""
+    if control.area in _AREAS_TECNICAS:
+        return "proveedor_it"
+    if control.area in _AREAS_DE_LA_EMPRESA:
+        return "empresa"
+    # Inventario, contraseñas y accesos: técnico si se comprueba en los sistemas, de la empresa si no.
+    tecnico = {m.value for m in control.metodos} & {"recolector", "conector", "escaneo"}
+    return "proveedor_it" if tecnico else "empresa"
 
 
 _ORDEN_ESFUERZO = {"bajo": 0, "medio": 1, "alto": 2}
 
 
-def _reduccion(cid: str, catalogo: dict[str, Control], relacionados: list[Riesgo], hallazgo: Hallazgo | None) -> float:
+def _reduccion(cid: str, catalogo: dict[str, Control], relacionados: list[Riesgo], hallazgo: Hallazgo | None,
+               hallazgos: dict[str, Hallazgo] | None = None) -> float:
     """Cuánto bajaría el riesgo total (suma de P×I) si este control pasara a cumplir."""
+    hallazgos = hallazgos or {}
     total = 0.0
     for r in relacionados:
-        pesos = {c: (2.0 if catalogo[c].critico else 1.0) for c in r.escenario.controles}
+        # Mismos pesos que evaluar_riesgos, sin los controles que no aplican (allí tampoco cuentan).
+        pesos = {c: peso_control(catalogo[c]) for c in r.escenario.controles
+                 if c == cid or (hallazgos.get(c) is None or hallazgos[c].estado != Estado.NO_APLICA)}
         cuota = pesos[cid] / sum(pesos.values())
         mitigado = _mitigacion(hallazgo) if hallazgo else 0.0
         # La probabilidad baja en proporción a la cuota del control en el escenario (misma fórmula que evaluar_riesgos).
@@ -181,14 +210,14 @@ def plan_de_accion(catalogo: dict[str, Control], hallazgos: dict[str, Hallazgo],
         relacionados = riesgos_por_control.get(cid, [])
         en_riesgo_alto = any(r.nivel >= 10 for r in relacionados)
         ids_riesgo = [r.escenario.id for r in relacionados]
-        comun = {"riesgos": ids_riesgo, "reduccion": _reduccion(cid, catalogo, relacionados, h)}
+        comun = {"riesgos": ids_riesgo, "reduccion": _reduccion(cid, catalogo, relacionados, h, hallazgos)}
         if h.estado in (Estado.NO_CUMPLE, Estado.PARCIAL):
             plazo = _plazo(control, h, en_riesgo_alto)
             if basico_primero and control.nivel == "avanzado" and not control.critico:
                 plazo = 180
             acciones.append(Accion(
                 control_id=cid, descripcion=control.recomendacion, plazo_dias=plazo,
-                responsable="proveedor_it" if control.area in _AREAS_TECNICAS else "empresa", motivo=h.resumen,
+                responsable=responsable(control), motivo=h.resumen,
                 esfuerzo=control.esfuerzo, coste=control.coste_orientativo, **comun))
         elif h.estado == Estado.CUMPLE and h.respaldo == Respaldo.DECLARADO and control.pruebas_aceptadas:
             if control.critico:
