@@ -215,7 +215,7 @@ def _cmd_informe(args) -> int:
 
 # Lo que cada paso deja en la carpeta del cliente (DOMINIO.<sufijo>.json). El informe del cliente es uno solo,
 # DOMINIO.html, y se rehace con todo lo que haya cada vez que se añade algo.
-FUENTES_CLIENTE = ("escaneo", "m365", "google", "recolector", "auditoria")
+FUENTES_CLIENTE = ("escaneo", "filtraciones", "m365", "azure", "google", "recolector", "auditoria")
 
 
 def _fuentes_cliente(base, dominio):
@@ -504,6 +504,74 @@ def _cmd_m365(args) -> int:
         print(f"Resultado guardado en {salida} (datos para los agentes en {crudo})")
     if args.dominio and not args.salida:
         _actualizar_informe(Path(args.carpeta), args.dominio)
+    return 0
+
+
+def _cmd_azure(args) -> int:
+    """Lee Azure del cliente (rol Lector) con la misma aplicación que Microsoft 365."""
+    import os
+    from pathlib import Path
+
+    from auditoria.conectores.azure import ClienteAzureReal, evaluar_azure
+
+    catalogo = cargar_catalogo()
+    if args.demo:
+        from auditoria.conectores.demo import ClienteAzureDemo
+
+        print("Leyendo Azure de la empresa de demostración...\n    (DEMOSTRACIÓN: suscripción ficticia, no es real)")
+        arm = ClienteAzureDemo()
+    else:
+        if not args.tenant:
+            print("Indica --tenant (empresa.onmicrosoft.com o id) o --demo.", file=sys.stderr)
+            return 2
+        client_id = args.app or os.environ.get("AUDITORIA_M365_APP")
+        secreto = os.environ.get("AUDITORIA_M365_SECRETO")
+        if not client_id or not secreto:
+            print("Faltan AUDITORIA_M365_APP (o --app) y AUDITORIA_M365_SECRETO. Ver docs/azure.md.", file=sys.stderr)
+            return 2
+        print(f"Leyendo Azure de {args.tenant}...")
+        arm = ClienteAzureReal(args.tenant, client_id, secreto)
+    hallazgos, faltan = evaluar_azure(arm, catalogo)
+    _mostrar_conector(hallazgos, faltan)
+    salida = args.salida or (Path(args.carpeta) / f"{args.dominio}.azure.json" if args.dominio else None)
+    if salida:
+        _guardar_hallazgos(salida, hallazgos)
+        print(f"Resultado guardado en {salida}")
+    if args.dominio and not args.salida:
+        _actualizar_informe(Path(args.carpeta), args.dominio)
+    return 0
+
+
+def _cmd_filtraciones(args) -> int:
+    """Cuentas del dominio en filtraciones conocidas (Have I Been Pwned)."""
+    import os
+    from pathlib import Path
+
+    from auditoria.escaneo.filtraciones import ClienteHibpDemo, ClienteHibpReal, ErrorFiltraciones, hallazgo
+
+    catalogo = cargar_catalogo()
+    if args.demo:
+        print("    (DEMOSTRACIÓN: filtraciones ficticias, no son datos reales del dominio)")
+        cliente = ClienteHibpDemo()
+    else:
+        clave = os.environ.get("AUDITORIA_HIBP_CLAVE")
+        if not clave:
+            print("Falta la variable AUDITORIA_HIBP_CLAVE (clave de Have I Been Pwned con el dominio verificado). "
+                  "Ver docs/filtraciones.md.", file=sys.stderr)
+            return 2
+        cliente = ClienteHibpReal(clave)
+    print(f"Buscando cuentas de @{args.dominio} en filtraciones conocidas...")
+    try:
+        h = hallazgo(cliente, args.dominio, catalogo, demostracion=args.demo)
+    except ErrorFiltraciones as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    _mostrar_conector([h], {})
+    ruta = Path(args.carpeta) / f"{args.dominio}.filtraciones.json"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    _guardar_hallazgos(ruta, [h])
+    print(f"Resultado guardado en {ruta}")
+    _actualizar_informe(Path(args.carpeta), args.dominio)
     return 0
 
 
@@ -1256,6 +1324,19 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--dominio", help="Dominio del cliente: guarda en su carpeta y actualiza su informe")
     m.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
     m.set_defaults(func=_cmd_m365)
+    az = sub.add_parser("azure", help="Lee Azure del cliente (rol Lector) y verifica controles de la nube")
+    az.add_argument("--tenant", help="Dominio (empresa.onmicrosoft.com) o id del tenant")
+    az.add_argument("--demo", action="store_true", help="Suscripción ficticia con respuestas reales de Azure")
+    az.add_argument("--app", help="Id de la aplicación de AuditorIA en Entra (o AUDITORIA_M365_APP)")
+    az.add_argument("--salida", help="Guardar el resultado en este fichero JSON")
+    az.add_argument("--dominio", help="Dominio del cliente: guarda en su carpeta y actualiza su informe")
+    az.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
+    az.set_defaults(func=_cmd_azure)
+    fl = sub.add_parser("filtraciones", help="Cuentas del dominio en filtraciones de datos (Have I Been Pwned)")
+    fl.add_argument("dominio")
+    fl.add_argument("--demo", action="store_true", help="Filtraciones ficticias para enseñar el resultado")
+    fl.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
+    fl.set_defaults(func=_cmd_filtraciones)
     w = sub.add_parser("google", help="Lee Google Workspace del cliente (solo lectura) y verifica controles")
     w.add_argument("--google-admin", help="Cuenta de administrador del cliente (admin@empresa.es)")
     w.add_argument("--demo", dest="google_demo", action="store_true",

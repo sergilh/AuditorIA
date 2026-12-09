@@ -9,8 +9,10 @@ def test_html_escapa_y_convierte():
     pagina = markdown_a_html(md, "T <1>")
     assert "<script>alert" not in pagina and "&lt;script&gt;" in pagina
     assert "<title>T &lt;1&gt;</title>" in pagina
-    assert "<h1>Informe: &lt;Pyme&gt;</h1>" in pagina and "<h2>1. Resumen</h2>" in pagina
-    assert "<strong>Fecha:</strong> hoy<br><strong>Estado:</strong>" in pagina
+    assert "<h1>Informe<span>&lt;Pyme&gt;</span></h1>" in pagina
+    assert "01 · Resumen</span><h2>Resumen</h2>" in pagina
+    assert "<b>Fecha</b>hoy" in pagina and "<b>Estado</b>borrador" in pagina
+    assert "http" not in pagina.split("<body>")[0]  # sin fuentes ni recursos externos
     assert "<blockquote>aviso</blockquote>" in pagina and "<em>cursiva</em>" in pagina
     assert "<th>A</th><th>B</th>" in pagina
     assert "<td>x | y</td>" in pagina  # la barra escapada no parte la celda

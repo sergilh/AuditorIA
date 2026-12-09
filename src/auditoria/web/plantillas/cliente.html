@@ -9,6 +9,8 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 <form method="post" action="/clientes/{{ dominio }}/escanear"><button class="sec">{% if fuentes.escaneo %}Repetir{% else %}Lanzar{% endif %} escaneo externo</button></form>
 <form method="post" action="/clientes/{{ dominio }}/demo/m365"><button class="sec">Microsoft 365 (demostración)</button></form>
 <form method="post" action="/clientes/{{ dominio }}/demo/google"><button class="sec">Google Workspace (demostración)</button></form>
+<form method="post" action="/clientes/{{ dominio }}/demo/azure"><button class="sec">Azure (demostración)</button></form>
+<form method="post" action="/clientes/{{ dominio }}/demo/filtraciones"><button class="sec">Filtraciones en la web oscura (demostración)</button></form>
 <a href="/clientes/{{ dominio }}/informe"><button type="button">Ver informe / PDF</button></a>
 <a href="/clientes/{{ dominio }}/documento/plan"><button type="button" class="sec">Plan de auditoría</button></a>
 <a href="/clientes/{{ dominio }}/documento/acta"><button type="button" class="sec">Acta de cierre</button></a>

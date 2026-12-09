@@ -133,3 +133,27 @@
     nis2: ["21.2.i"]
     ens: [op.acc.5]
     iso27001: [A.5.17, A.8.2]
+
+- id: CON-07
+  area: contrasenas
+  titulo: Cuentas de la empresa fuera de filtraciones recientes
+  descripcion: Las direcciones de correo de la empresa no aparecen en filtraciones de datos recientes con contraseñas (bases de datos robadas que circulan en la web oscura) o, si aparecen, se han cambiado esas contraseñas y la cuenta tiene MFA.
+  severidad_si_falla: alta
+  metodos: [escaneo, entrevista]
+  preguntas:
+    - Cuando una web en la que estaban registrados con el correo de la empresa sufre una filtración, ¿cambian la contraseña?
+  pruebas_aceptadas:
+    - Consulta del dominio en Have I Been Pwned (requiere verificar el dominio)
+  criterios:
+    cumple: Ninguna cuenta en filtraciones con contraseñas de los últimos tres años.
+    parcial: Cuentas solo en filtraciones antiguas o sin contraseñas.
+    no_cumple: Cuentas en filtraciones con contraseñas de los últimos tres años.
+  recomendacion: Cambiar la contraseña de las cuentas afectadas y de cualquier otro servicio donde se repitiera, comprobar que tienen MFA, no usar el correo de la empresa para registrarse en servicios personales y vigilar el dominio con alertas de Have I Been Pwned.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (la consulta forma parte del diagnóstico)"
+  referencias:
+    cis: ["5.2", "14.3"]
+    nist_csf: [ID.RA-02, PR.AA-01]
+    nis2: ["21.2.i", "21.2.j"]
+    ens: [op.acc.5]
+    iso27001: [A.5.17, A.8.5]

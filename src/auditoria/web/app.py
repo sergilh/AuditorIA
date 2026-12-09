@@ -36,7 +36,7 @@ PLANTILLAS = Path(__file__).with_name("plantillas")
 MAX_SUBIDA = 30 * 1024 * 1024
 TEXTO_ESTADO = {"cumple": "Cumple", "parcial": "Parcial", "no_cumple": "No cumple", "no_aplica": "No aplica",
                 "no_evaluado": "Sin evaluar"}
-FUENTES = ("escaneo", "m365", "google", "recolector", "auditoria")
+FUENTES = ("escaneo", "filtraciones", "m365", "azure", "google", "recolector", "auditoria")
 TEXTO_AGENTE = {"ok": "Revisado", "sin_evidencias": "Sin evidencias", "incompleto": "Incompleto",
                 "presupuesto": "Sin presupuesto", "error": "Error", "sin_ia": "Comprobaciones automáticas"}
 GRAVEDADES = ["critica", "alta", "media", "baja"]
@@ -212,6 +212,15 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
             from auditoria.conectores.workspace import evaluar_workspace
 
             hallazgos, _ = evaluar_workspace(ClienteGoogleDemo(), catalogo)
+        elif conector == "azure":
+            from auditoria.conectores.azure import evaluar_azure
+            from auditoria.conectores.demo import ClienteAzureDemo
+
+            hallazgos, _ = evaluar_azure(ClienteAzureDemo(), catalogo)
+        elif conector == "filtraciones":
+            from auditoria.escaneo.filtraciones import ClienteHibpDemo, hallazgo
+
+            hallazgos = [hallazgo(ClienteHibpDemo(), dominio, catalogo, demostracion=True)]
         else:
             raise HTTPException(404)
         almacen.guardar_hallazgos(dominio, conector, hallazgos)

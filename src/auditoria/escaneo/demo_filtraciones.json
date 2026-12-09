@@ -1,0 +1,75 @@
+{
+  "dominio": {
+    "jgarcia": [
+      "LinkedIn",
+      "Canva"
+    ],
+    "facturacion": [
+      "Dropbox"
+    ],
+    "mlopez": [
+      "Dehesa2025"
+    ],
+    "info": [
+      "Collection1",
+      "Canva"
+    ]
+  },
+  "filtraciones": {
+    "LinkedIn": {
+      "Name": "LinkedIn",
+      "Title": "LinkedIn",
+      "BreachDate": "2012-05-05",
+      "DataClasses": [
+        "Email addresses",
+        "Passwords"
+      ],
+      "IsSpamList": false
+    },
+    "Canva": {
+      "Name": "Canva",
+      "Title": "Canva",
+      "BreachDate": "2019-05-24",
+      "DataClasses": [
+        "Email addresses",
+        "Geographic locations",
+        "Names",
+        "Passwords",
+        "Usernames"
+      ],
+      "IsSpamList": false
+    },
+    "Dropbox": {
+      "Name": "Dropbox",
+      "Title": "Dropbox",
+      "BreachDate": "2012-07-01",
+      "DataClasses": [
+        "Email addresses",
+        "Passwords"
+      ],
+      "IsSpamList": false
+    },
+    "Dehesa2025": {
+      "Name": "Dehesa2025",
+      "Title": "Tienda online de ejemplo (2025)",
+      "BreachDate": "2025-03-14",
+      "DataClasses": [
+        "Email addresses",
+        "Names",
+        "Passwords",
+        "Phone numbers"
+      ],
+      "IsSpamList": false
+    },
+    "Collection1": {
+      "Name": "Collection1",
+      "Title": "Collection #1",
+      "BreachDate": "2019-01-07",
+      "DataClasses": [
+        "Email addresses",
+        "Passwords"
+      ],
+      "IsSpamList": false
+    }
+  }
+}

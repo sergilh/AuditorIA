@@ -398,8 +398,7 @@ def a_html(md: str, titulo: str) -> str:
     """HTML imprimible, sin salto de página en cada apartado (son documentos cortos)."""
     from auditoria.html import markdown_a_html
 
-    return markdown_a_html(md, titulo).replace(
-        "h2 { break-before: page; } h2:first-of-type { break-before: auto; }", "h2 { break-after: avoid; }")
+    return markdown_a_html(md, titulo, documento_corto=True)
 
 
 def desde_almacen(almacen, catalogo: dict[str, Control], dominio: str, tipo: str,

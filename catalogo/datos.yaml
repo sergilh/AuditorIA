@@ -97,3 +97,26 @@
     rgpd: ["32.1.b", "25.2"]
     ens: [op.acc.4]
     iso27001: [A.5.15, A.8.3]
+
+- id: DAT-05
+  area: datos
+  titulo: Almacenamiento en la nube sin acceso público
+  descripcion: Las cuentas de almacenamiento y las bases de datos de Azure no permiten acceso público anónimo, solo aceptan conexiones cifradas (HTTPS, TLS 1.2 o superior) y las bases de datos no están abiertas a internet.
+  severidad_si_falla: alta
+  metodos: [conector, prueba]
+  pruebas_aceptadas:
+    - Lectura de Azure con el rol Lector
+  criterios:
+    cumple: Ningún almacenamiento permite acceso público y todos exigen conexiones cifradas.
+    parcial: Bases de datos accesibles desde internet o versiones antiguas de TLS permitidas, sin acceso anónimo.
+    no_cumple: Alguna cuenta de almacenamiento permite contenedores públicos (cualquiera con el enlace lee los ficheros).
+  recomendacion: Desactivar «Permitir acceso anónimo a blobs» en todas las cuentas de almacenamiento, exigir HTTPS y TLS 1.2, y cerrar el acceso público de las bases de datos usando puntos de conexión privados o reglas de firewall con IP concretas.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (configuración)"
+  referencias:
+    cis: ["3.3", "3.10 (IG2)"]
+    nist_csf: [PR.DS-01, PR.DS-02]
+    nis2: ["21.2.h"]
+    rgpd: ["32.1.a", "32.1.b"]
+    ens: [mp.info.3, mp.com.2]
+    iso27001: [A.8.3, A.8.24]
