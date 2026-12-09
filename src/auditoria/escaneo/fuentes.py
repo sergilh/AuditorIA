@@ -19,6 +19,26 @@ AGENTE = f"AuditorIA/{__version__} (diagnostico pasivo)"
 MAX_CUERPO = 600_000  # bytes de cada página que se leen como mucho
 
 
+def _conectar(host: str, puerto: int, tiempo_limite: float) -> socket.socket:
+    """Conecta probando antes IPv4: muchas redes (y servidores) tienen IPv6 a medias y el intento se queda colgado."""
+    try:
+        direcciones = socket.getaddrinfo(host, puerto, type=socket.SOCK_STREAM)
+    except OSError:
+        return socket.create_connection((host, puerto), timeout=tiempo_limite)
+    direcciones.sort(key=lambda d: d[0] != socket.AF_INET)
+    ultimo: OSError | None = None
+    for familia, tipo, proto, _, destino in direcciones:
+        sock = socket.socket(familia, tipo, proto)
+        sock.settimeout(tiempo_limite)
+        try:
+            sock.connect(destino)
+            return sock
+        except OSError as exc:
+            sock.close()
+            ultimo = exc
+    raise ultimo or OSError(f"Sin direcciones para {host}")
+
+
 class ClienteWebReal:
     def __init__(self, tiempo_limite: float = 10.0):
         self.tiempo_limite = tiempo_limite
@@ -58,7 +78,7 @@ class ClienteWebReal:
     def certificado(self, host: str) -> Certificado:
         contexto = ssl.create_default_context()
         try:
-            with socket.create_connection((host, 443), timeout=self.tiempo_limite) as sock:
+            with _conectar(host, 443, self.tiempo_limite) as sock:
                 with contexto.wrap_socket(sock, server_hostname=host) as tls:
                     datos = tls.getpeercert()
         except ssl.SSLCertVerificationError as exc:
@@ -84,7 +104,7 @@ class ClienteWebReal:
             except (ValueError, ssl.SSLError, AttributeError):
                 return None  # este Python u OpenSSL ya no sabe hablar esas versiones: no se puede probar
             try:
-                with socket.create_connection((host, 443), timeout=self.tiempo_limite) as sock:
+                with _conectar(host, 443, self.tiempo_limite) as sock:
                     with contexto.wrap_socket(sock, server_hostname=host):
                         aceptados.append(nombre)
             except ssl.SSLError as exc:

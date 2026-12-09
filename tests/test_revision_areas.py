@@ -126,3 +126,23 @@ def test_office_2021_sin_soporte():
 
     assert _problema_software({"nombre": "Microsoft Office LTSC Professional Plus 2021", "version": "16.0"})
     assert _problema_software({"nombre": "Microsoft Office Hogar y Empresas 2024", "version": "16.0"}) is None
+
+
+def test_un_solo_equipo_mal_no_cumple():
+    from auditoria.recolector.reglas import _por_numero
+
+    r = _por_numero(["PC1"], 1, "Equipos con SMBv1 activo", "Ninguno")
+    assert r.estado == Estado.NO_CUMPLE
+    r = _por_numero(["PC1"], 5, "Equipos con SMBv1 activo", "Ninguno")
+    assert r.estado == Estado.PARCIAL
+
+
+def test_powershell_lista_de_uno_suelta():
+    """PowerShell 5.1 convierte una lista de un elemento en el elemento suelto (lo halló el laboratorio)."""
+    from auditoria.recolector.reglas import inicios_fallidos
+
+    eq = {"nombre": "PC1", "inicios_fallidos": {"dias": 7, "total": 3,
+                                                "por_origen": {"clave": "local", "veces": 3},
+                                                "por_cuenta": {"clave": "PC1\\ana", "veces": 3}}}
+    r = inicios_fallidos([eq], None)
+    assert r.estado == Estado.CUMPLE

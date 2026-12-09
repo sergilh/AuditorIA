@@ -997,7 +997,7 @@ if ($esAdmin) {
             $porCuenta[$c] = 1 + [int]$porCuenta[$c]; $porOrigen[$o] = 1 + [int]$porOrigen[$o]; $porTipo[$t] = 1 + [int]$porTipo[$t]
         }
         $bloqueos = @(Get-WinEvent -FilterHashtable @{ LogName = "Security"; Id = 4740; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 1000 -ErrorAction SilentlyContinue).Count
-        function Mayores($tabla) { @($tabla.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 15 | ForEach-Object { [ordered]@{ clave = $_.Key; veces = $_.Value } }) }
+        function Mayores($tabla) { ,@($tabla.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 15 | ForEach-Object { [ordered]@{ clave = $_.Key; veces = $_.Value } }) }
         [ordered]@{ dias = 7; total = $total; bloqueos = $bloqueos; por_cuenta = (Mayores $porCuenta)
                     por_origen = (Mayores $porOrigen); por_tipo = (Mayores $porTipo) }
     }

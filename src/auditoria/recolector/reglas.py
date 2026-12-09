@@ -249,7 +249,8 @@ def _por_numero(malos: list[str], total: int, que: str, bien: str, uno_parcial: 
     detalles = [f"{que}: {', '.join(malos[:20])}"] if malos else []
     if not malos:
         return Resultado(Estado.CUMPLE, bien, detalles, evidencia)
-    estado = Estado.PARCIAL if len(malos) == 1 and uno_parcial else Estado.NO_CUMPLE
+    # Uno solo es «parcial» si hay más equipos bien; si el único revisado falla, no cumple.
+    estado = Estado.PARCIAL if len(malos) == 1 and uno_parcial and total > 1 else Estado.NO_CUMPLE
     return Resultado(estado, f"{que}: {len(malos)} de {total}.", detalles, evidencia)
 
 
@@ -274,7 +275,7 @@ def _nombre_disp(d: dict) -> str:
 
 
 def _es_ordenador(d: dict) -> bool:
-    puertos = set(d.get("puertos") or [])
+    puertos = set(_lista_ps(d.get("puertos")))
     return bool(puertos & {135, 3389}) or bool(d.get("es_este_equipo"))
 
 
@@ -306,7 +307,7 @@ def video_en_red(eqs, inst):
     disp = _dispositivos(inst)
     if not disp:
         return None
-    camaras = [_nombre_disp(d) for d in disp if 554 in (d.get("puertos") or []) and not _es_ordenador(d)]
+    camaras = [_nombre_disp(d) for d in disp if 554 in _lista_ps(d.get("puertos")) and not _es_ordenador(d)]
     r = _por_numero(camaras, len(disp), "Cámaras o grabadores (vídeo RTSP) en la red de los ordenadores",
                     "No hay cámaras ni grabadores en la red de los ordenadores.")
     if camaras:
@@ -317,10 +318,10 @@ def video_en_red(eqs, inst):
 
 def panel_sin_cifrar(eqs, inst):
     disp = [d for d in _dispositivos(inst) if not _es_ordenador(d)]
-    con_web = [d for d in disp if set(d.get("puertos") or []) & {80, 8080, 443, 8443}]
+    con_web = [d for d in disp if set(_lista_ps(d.get("puertos"))) & {80, 8080, 443, 8443}]
     if not con_web:
         return None
-    solo_http = [d for d in con_web if not set(d.get("puertos") or []) & {443, 8443}]
+    solo_http = [d for d in con_web if not set(_lista_ps(d.get("puertos"))) & {443, 8443}]
     graves = [d for d in solo_http if d.get("es_puerta_enlace") or "nas" in str(d.get("nombre") or "").lower()]
     evidencia = {"con_panel_web": len(con_web), "solo_http": len(solo_http)}
     detalles = [f"Panel web sin HTTPS: {', '.join(_nombre_disp(d) for d in solo_http)}"] if solo_http else []
@@ -463,7 +464,7 @@ def _problemas_registros(e: dict) -> tuple[list[str], bool]:
             problemas.append("la hora no se sincroniza")
         return problemas, conocido
     dias = r.get("dias_seguridad")
-    seguridad = next((d for d in (r.get("diarios") or []) if isinstance(d, dict) and d.get("nombre") == "Security"), {})
+    seguridad = next((d for d in _lista_ps(r.get("diarios")) if isinstance(d, dict) and d.get("nombre") == "Security"), {})
     if not centralizado:
         if isinstance(dias, int) and dias < DIAS_REGISTROS:
             problemas.append(f"el registro de seguridad solo guarda {dias} días")
@@ -1403,7 +1404,7 @@ def _nombres_amplios(c: dict) -> str:
     from auditoria.recolector.importar import SID_AMPLIOS, es_sid_amplio
 
     nombres = []
-    for p in (c.get("permisos") or []) + (c.get("ntfs") or []):
+    for p in _lista_ps(c.get("permisos")) + _lista_ps(c.get("ntfs")):
         if es_sid_amplio(p.get("sid")):
             n = SID_AMPLIOS.get(p.get("sid")) or ("Usuarios del dominio" if str(p.get("sid")).endswith("-513")
                                                  else p.get("cuenta") or "?")
@@ -1421,7 +1422,7 @@ def carpetas_compartidas(eqs, inst):
     for e in con_dato:
         for c in e["compartidos"]:
             total += 1
-            recurso, ntfs = _nivel_recurso(c.get("permisos") or []), _nivel_ntfs(c.get("ntfs"))
+            recurso, ntfs = _nivel_recurso(_lista_ps(c.get("permisos"))), _nivel_ntfs(c.get("ntfs"))
             nivel = recurso if ntfs is None else min(recurso, ntfs)
             es_sensible = f"{e['nombre']}\\{c.get('nombre')}".lower() in sensibles
             texto = f"{e['nombre']}: «{c.get('nombre')}»{' [datos sensibles]' if es_sensible else ''} ({_nombres_amplios(c)})"
@@ -1580,10 +1581,10 @@ def inicios_fallidos(eqs, _inst):
     for e in con_dato:
         d = e["inicios_fallidos"]
         total += int(d.get("total") or 0)
-        for o in d.get("por_origen") or []:
+        for o in _lista_ps(d.get("por_origen")):
             if not _REDES_PRIVADAS.match(str(o.get("clave"))):
                 externos.append(f"{e['nombre']}: {o['veces']} desde {o['clave']}")
-        for c in d.get("por_cuenta") or []:
+        for c in _lista_ps(d.get("por_cuenta")):
             if int(c.get("veces") or 0) >= UMBRAL_FALLIDOS_CUENTA:
                 rafagas.append(f"{e['nombre']}: {c['veces']} contra {c['clave']}")
     dias = con_dato[0]["inicios_fallidos"].get("dias") or 7
