@@ -37,7 +37,9 @@ def base(usuarios=None, **cambios):
     usuarios = usuarios or [usuario("ana@pyme.es", admin=True), usuario("luis@pyme.es")]
     datos = {f"{ADMIN}/users": {"users": usuarios},
              f"{ADMIN}/customer/my_customer/domains": {"domains": [{"domainName": "pyme.es"}]},
-             f"{INFORMES}/activity/users/all/applications/token": {"items": []}}
+             f"{INFORMES}/activity/users/all/applications/token": {"items": []},
+             f"{INFORMES}/activity/users/all/applications/login": {"items": []},
+             f"{ADMIN}/customer/my_customer/devices/mobile": {"mobiledevices": []}}
     for u in usuarios:
         datos[f"{GMAIL}/users/{u['primaryEmail']}/settings/autoForwarding"] = {"enabled": False}
         datos[f"{GMAIL}/users/{u['primaryEmail']}/settings/filters"] = {}
@@ -53,7 +55,8 @@ def evaluar(catalogo, datos):
 def test_todo_bien(catalogo):
     h, faltan = evaluar(catalogo, base())
     assert {k: v.estado for k, v in h.items()} == {
-        "MFA-01": Estado.CUMPLE, "MFA-02": Estado.CUMPLE, "ACC-02": Estado.CUMPLE, "IA-07": Estado.CUMPLE}
+        "MFA-01": Estado.CUMPLE, "MFA-02": Estado.CUMPLE, "ACC-02": Estado.CUMPLE, "IA-07": Estado.CUMPLE,
+        "INC-04": Estado.CUMPLE}
     assert all(x.respaldo == Respaldo.VERIFICADO and x.evidencia["fuente"] == "Google Workspace" for x in h.values())
     assert not faltan
 
@@ -88,7 +91,8 @@ def test_reenvio_externo_y_alias(catalogo):
 
 def test_sin_permisos(catalogo):
     h, faltan = evaluar(catalogo, base(**{f"{ADMIN}/users": ErrorGoogle("HTTP 403", 403),
-                                          f"{INFORMES}/activity/users/all/applications/token": ErrorGoogle("HTTP 403", 403)}))
+                                          f"{INFORMES}/activity/users/all/applications/token": ErrorGoogle("HTTP 403", 403),
+                                          f"{INFORMES}/activity/users/all/applications/login": ErrorGoogle("HTTP 403", 403)}))
     assert not h and "admin.directory.user.readonly" in faltan["usuarios"]
     assert "admin.reports.audit.readonly" in faltan["autorizaciones"]
 

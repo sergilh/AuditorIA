@@ -317,7 +317,35 @@ def _sin_nombres(datos: dict, inst: Instantanea) -> dict:
     for a in _lista(directorio.get("administradores")):
         if a.get("miembro"):
             a["miembro"] = inst.seudonimo(a["miembro"])
+    for c in _lista(d.get("compartidos")):
+        for p in _lista(c.get("permisos")) + _lista(c.get("ntfs")):
+            if p.get("cuenta") and not es_sid_generico(p.get("sid")):
+                p["cuenta"] = inst.seudonimo(p["cuenta"])
+    for u in _lista(d.get("cuentas_locales")):
+        if u.get("nombre") and not str(u.get("sid") or "").endswith("-500"):
+            u["nombre"] = inst.seudonimo(u["nombre"])
+    fallidos = d.get("inicios_fallidos") or {}
+    for c in _lista(fallidos.get("por_cuenta")):
+        if c.get("clave"):
+            c["clave"] = inst.seudonimo(c["clave"])
     return d
+
+
+# Grupos y cuentas del sistema que no son personas: sus nombres no se cambian por seudónimos.
+SID_AMPLIOS = {"S-1-1-0": "Todos", "S-1-5-11": "Usuarios autenticados", "S-1-5-32-545": "Usuarios",
+               "S-1-5-32-546": "Invitados", "S-1-5-7": "Anónimo", "S-1-5-2": "Red"}
+_SID_DOMINIO_AMPLIOS = ("-513", "-514", "-515")  # Usuarios, Invitados y Equipos del dominio
+
+
+def es_sid_amplio(sid: str | None) -> bool:
+    """Grupos que incluyen a cualquier usuario (o a cualquiera sin usuario)."""
+    sid = str(sid or "")
+    return sid in SID_AMPLIOS or (sid.startswith("S-1-5-21-") and sid.endswith(_SID_DOMINIO_AMPLIOS))
+
+
+def es_sid_generico(sid: str | None) -> bool:
+    sid = str(sid or "")
+    return es_sid_amplio(sid) or sid.startswith(("S-1-5-32-", "S-1-5-18", "S-1-5-19", "S-1-5-20", "S-1-3-", "S-1-5-80-"))
 
 
 # Seguridad de la wifi normalizada: abierta | wep | wpa (WPA1 o TKIP) | wpa2 | wpa3 | empresarial | desconocida
@@ -419,6 +447,16 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         ev("red", "red", "descubrimiento_red", d["red"])
     if d.get("directorio"):
         ev("directorio", "identidad", "directorio_activo", d["directorio"])
+    if d.get("compartidos") is not None:
+        ev("compartidos", "datos", "equipo_compartidos", {"compartidos": _lista(d.get("compartidos"))})
+    if d.get("cuentas_locales") is not None or d.get("laps") is not None:
+        ev("cuentas_locales", "identidad", "equipo_cuentas_locales", {
+            "cuentas": _lista(d.get("cuentas_locales")), "laps": d.get("laps"),
+            "administradores": _lista(d.get("administradores"))})
+    if d.get("navegadores") is not None:
+        ev("navegadores", "parches", "equipo_navegadores", {"directivas": d.get("navegadores")})
+    if d.get("inicios_fallidos") is not None:
+        ev("inicios_fallidos", "gobierno", "equipo_inicios_fallidos", d["inicios_fallidos"])
     return equipo
 
 
@@ -570,6 +608,8 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         software = inst.obtener(f"{base}/software")
         wifi = inst.obtener(f"{base}/wifi")
         ia = inst.obtener(f"{base}/ia")
+        extra = {clave: inst.obtener(f"{base}/{clave}") for clave in
+                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos")}
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -583,6 +623,10 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "software": software.datos.get("software", []) if software else [],
             "wifi": wifi.datos if wifi else None,
             "ia": ia.datos.get("herramientas", []) if ia else None,
+            "compartidos": extra["compartidos"].datos["compartidos"] if extra["compartidos"] else None,
+            "cuentas_locales": extra["cuentas_locales"].datos if extra["cuentas_locales"] else None,
+            "navegadores": extra["navegadores"].datos["directivas"] if extra["navegadores"] else None,
+            "inicios_fallidos": extra["inicios_fallidos"].datos if extra["inicios_fallidos"] else None,
             "so": "macos" if (sistema and str((sistema.datos.get("sistema") or {}).get("nombre", "")).startswith("macOS"))
                   else "windows",
         })

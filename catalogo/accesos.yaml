@@ -141,3 +141,28 @@
     nis2: ["21.2.i"]
     ens: [op.acc.4]
     iso27001: [A.8.2]
+
+- id: ACC-07
+  area: accesos
+  titulo: Contraseña de administrador local distinta en cada equipo
+  descripcion: Las cuentas de administrador local de los ordenadores tienen una contraseña distinta en cada equipo, gestionada con LAPS de Windows, o están desactivadas. Si todos los equipos comparten la misma, quien la consigue en uno entra en todos.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - Las cuentas de administrador de los ordenadores (la que usa el informático), ¿tienen la misma contraseña en todos los equipos?
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+    - Captura de la directiva de LAPS en Intune o en el dominio
+  criterios:
+    cumple: LAPS activo en todos los equipos, o sin cuentas de administrador local activas.
+    parcial: Un equipo con administrador local activo sin LAPS.
+    no_cumple: Varios equipos con administrador local activo sin LAPS (probablemente con la misma contraseña).
+  recomendacion: Activar Windows LAPS (incluido gratis en Windows 10 y 11 actualizados) desde Intune o el dominio para que cada equipo tenga una contraseña de administrador distinta que cambia sola, o desactivar las cuentas de administrador local que no se usen.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["5.2", "5.4"]
+    nist_csf: [PR.AA-01, PR.AA-05]
+    nis2: ["21.2.i"]
+    ens: [op.acc.5, op.acc.6]
+    iso27001: [A.5.17, A.8.2]

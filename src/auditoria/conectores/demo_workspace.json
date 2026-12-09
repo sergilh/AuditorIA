@@ -417,5 +417,875 @@
         }
       ]
     }
-  ]
+  ],
+  "/admin/reports/v1/activity/users/all/applications/login": {
+    "kind": "admin#reports#activities",
+    "items": [
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:3}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:3}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:3}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:4}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:4}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:4}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:5}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:5}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:5}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:6}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "laura.directora@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:6}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:6}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "nuria.laboral@gestoriademo.es"
+        },
+        "ipAddress": "88.12.40.7",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_success",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.10",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.11",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.12",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:3}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.13",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.14",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.15",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.16",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:3}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.17",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:0}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.18",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:1}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.19",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "recepcion@gestoriademo.es"
+        },
+        "ipAddress": "103.152.18.20",
+        "events": [
+          {
+            "type": "login",
+            "name": "login_failure",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              },
+              {
+                "name": "login_failure_type",
+                "value": "login_failure_invalid_password"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "admin#reports#activity",
+        "id": {
+          "time": "{hace:2}",
+          "applicationName": "login"
+        },
+        "actor": {
+          "email": "carlos.fiscal@gestoriademo.es"
+        },
+        "ipAddress": "41.203.72.15",
+        "events": [
+          {
+            "type": "login",
+            "name": "suspicious_login",
+            "parameters": [
+              {
+                "name": "login_type",
+                "value": "google_password"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "/admin/directory/v1/customer/my_customer/devices/mobile": {
+    "kind": "admin#directory#mobiledevices",
+    "mobiledevices": [
+      {
+        "kind": "admin#directory#mobiledevice",
+        "resourceId": "m1",
+        "deviceId": "m1",
+        "name": [
+          "Laura Directora"
+        ],
+        "email": [
+          "laura.directora@gestoriademo.es"
+        ],
+        "model": "iPhone 15",
+        "os": "iOS 27.1",
+        "type": "IOS_SYNC",
+        "status": "APPROVED",
+        "lastSync": "{hace:0}",
+        "devicePasswordStatus": "On",
+        "encryptionStatus": "Encrypted",
+        "deviceCompromisedStatus": "No compromise detected"
+      },
+      {
+        "kind": "admin#directory#mobiledevice",
+        "resourceId": "m2",
+        "deviceId": "m2",
+        "name": [
+          "Carlos Fiscal"
+        ],
+        "email": [
+          "carlos.fiscal@gestoriademo.es"
+        ],
+        "model": "Pixel 8",
+        "os": "Android 16",
+        "type": "ANDROID",
+        "status": "APPROVED",
+        "lastSync": "{hace:1}",
+        "devicePasswordStatus": "On",
+        "encryptionStatus": "Encrypted",
+        "deviceCompromisedStatus": "No compromise detected"
+      },
+      {
+        "kind": "admin#directory#mobiledevice",
+        "resourceId": "m3",
+        "deviceId": "m3",
+        "name": [
+          "Recepción"
+        ],
+        "email": [
+          "recepcion@gestoriademo.es"
+        ],
+        "model": "Galaxy Tab A7",
+        "os": "Android 12",
+        "type": "ANDROID",
+        "status": "APPROVED",
+        "lastSync": "{hace:3}",
+        "devicePasswordStatus": "Off",
+        "encryptionStatus": "Not encrypted",
+        "deviceCompromisedStatus": "No compromise detected"
+      }
+    ]
+  }
 }

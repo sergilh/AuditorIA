@@ -78,6 +78,12 @@
       "tipo": "User",
       "origen": "ActiveDirectory",
       "sid": "S-1-5-21-9-9-9-1105"
+    },
+    {
+      "nombre": "PC-RECEPCION\\soporte",
+      "tipo": "User",
+      "origen": "Local",
+      "sid": "S-1-5-21-1-2-3-1001"
     }
   ],
   "usuario_actual": {
@@ -134,7 +140,7 @@
     },
     {
       "nombre": "Google Chrome",
-      "version": "142.0.7444.60",
+      "version": "147.0.7727.101",
       "editor": "Google LLC"
     },
     {
@@ -151,6 +157,11 @@
       "nombre": "Java 8 Update 202",
       "version": "8.0.2020.8",
       "editor": "Oracle Corporation"
+    },
+    {
+      "nombre": "Microsoft Edge",
+      "version": "158.0.3412.66",
+      "editor": "Microsoft Corporation"
     }
   ],
   "red": null,
@@ -165,5 +176,85 @@
       "todas_las_webs": true,
       "perfiles": 1
     }
-  ]
+  ],
+  "cuentas_locales": [
+    {
+      "nombre": "Administrador",
+      "sid": "S-1-5-21-1-2-3-500",
+      "activa": true,
+      "ultima_clave": "2021-06-02T10:00:00Z",
+      "ultimo_inicio": "2026-12-06T08:02:00Z"
+    },
+    {
+      "nombre": "soporte",
+      "sid": "S-1-5-21-1-2-3-1001",
+      "activa": true,
+      "ultima_clave": "2022-01-17T08:30:00Z",
+      "ultimo_inicio": "2026-11-19T17:40:00Z"
+    },
+    {
+      "nombre": "Invitado",
+      "sid": "S-1-5-21-1-2-3-501",
+      "activa": false,
+      "ultima_clave": null,
+      "ultimo_inicio": null
+    }
+  ],
+  "laps": {
+    "windows_csp": null,
+    "windows_gpo": null,
+    "windows_local": null,
+    "heredado": null,
+    "cuenta": null
+  },
+  "navegadores": {
+    "chrome_actualizar": 0,
+    "chrome_periodo": null,
+    "edge_actualizar": null,
+    "firefox_bloqueado": null
+  },
+  "compartidos": [],
+  "inicios_fallidos": {
+    "dias": 7,
+    "total": 1873,
+    "bloqueos": 0,
+    "por_cuenta": [
+      {
+        "clave": "PC-RECEPCION\\administrador",
+        "veces": 1204
+      },
+      {
+        "clave": "PC-RECEPCION\\admin",
+        "veces": 512
+      },
+      {
+        "clave": "GESTORIA\\recepcion",
+        "veces": 3
+      }
+    ],
+    "por_origen": [
+      {
+        "clave": "45.155.205.12",
+        "veces": 1716
+      },
+      {
+        "clave": "192.168.1.23",
+        "veces": 3
+      },
+      {
+        "clave": "local",
+        "veces": 154
+      }
+    ],
+    "por_tipo": [
+      {
+        "clave": "3",
+        "veces": 1716
+      },
+      {
+        "clave": "10",
+        "veces": 157
+      }
+    ]
+  }
 }

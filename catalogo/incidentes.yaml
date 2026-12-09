@@ -74,3 +74,28 @@
     nis2: ["21.2.b"]
     ens: [op.exp.8]
     iso27001: [A.8.15]
+
+- id: INC-04
+  area: incidentes
+  titulo: Sin inicios de sesión sospechosos ni ataques de contraseña
+  descripcion: En los últimos días no hay inicios de sesión desde países o lugares extraños, ni ráfagas de contraseñas fallidas contra las cuentas, y si los hay alguien los revisa.
+  severidad_si_falla: alta
+  metodos: [conector, recolector, entrevista]
+  preguntas:
+    - ¿Alguien revisa los avisos de inicios de sesión sospechosos de Microsoft 365 o Google?
+  pruebas_aceptadas:
+    - Informe de inicios de sesión de Microsoft 365 o Google Workspace
+    - Ficheros del recolector de los servidores
+  criterios:
+    cumple: Sin inicios sospechosos ni intentos masivos de contraseña en los últimos días.
+    parcial: Inicios desde otros países o muchos intentos fallidos que hay que confirmar.
+    no_cumple: Inicios marcados como de riesgo, o ataques de contraseña desde internet contra los equipos.
+  recomendacion: Revisar con cada persona los inicios desde otros países, cambiar la contraseña de las cuentas atacadas, exigir MFA y activar los avisos de inicio de sesión sospechoso para el administrador.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["8.2", "8.11 (IG2)"]
+    nist_csf: [DE.CM-01, DE.AE-02]
+    nis2: ["21.2.b"]
+    ens: [op.mon.1, op.exp.8]
+    iso27001: [A.8.15, A.8.16]

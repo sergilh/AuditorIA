@@ -812,6 +812,238 @@ def ia_sin_garantias(eqs, _inst):
                      {"sin_garantias": sorted(malos)})
 
 
+# --- Carpetas compartidas (DAT-04) --------------------------------------------------------------------
+
+_ESCRITURA_NTFS = ("FullControl", "Modify", "Write", "CreateFiles", "AppendData", "WriteData", "Delete")
+_LECTURA_NTFS = ("Read", "ListDirectory", "ReadData", "ReadAndExecute")
+
+
+def _nivel_recurso(permisos: list[dict]) -> int:
+    """0 sin acceso, 1 lectura, 2 escritura para los grupos amplios en los permisos del recurso compartido."""
+    from auditoria.recolector.importar import es_sid_amplio
+
+    nivel = 0
+    for p in permisos:
+        if str(p.get("tipo")) not in ("Allow", "0") or not es_sid_amplio(p.get("sid")):
+            continue
+        derecho = str(p.get("derecho"))
+        nivel = max(nivel, 2 if derecho in ("Full", "Change", "0", "1") else 1 if derecho in ("Read", "2") else 0)
+    return nivel
+
+
+def _nivel_ntfs(permisos: list[dict] | None) -> int | None:
+    from auditoria.recolector.importar import es_sid_amplio
+
+    if permisos is None:
+        return None
+    nivel = 0
+    for p in permisos:
+        if str(p.get("tipo")) not in ("Allow", "0") or not es_sid_amplio(p.get("sid")):
+            continue
+        derechos = str(p.get("derechos"))
+        if any(d in derechos for d in _ESCRITURA_NTFS) or re.fullmatch(r"-?\d+", derechos) and int(derechos) & (0x116 | 0x10000 | 0x10000000 | 0x40000000):
+            nivel = 2
+        elif any(d in derechos for d in _LECTURA_NTFS) or re.fullmatch(r"-?\d+", derechos):
+            nivel = max(nivel, 1)
+    return nivel
+
+
+def _nombres_amplios(c: dict) -> str:
+    from auditoria.recolector.importar import SID_AMPLIOS, es_sid_amplio
+
+    nombres = []
+    for p in (c.get("permisos") or []) + (c.get("ntfs") or []):
+        if es_sid_amplio(p.get("sid")):
+            n = SID_AMPLIOS.get(p.get("sid")) or ("Usuarios del dominio" if str(p.get("sid")).endswith("-513")
+                                                 else p.get("cuenta") or "?")
+            if n not in nombres:
+                nombres.append(n)
+    return ", ".join(nombres)
+
+
+def carpetas_compartidas(eqs, _inst):
+    con_dato = [e for e in eqs if e.get("compartidos") is not None]
+    if not con_dato:
+        return None
+    escritura, lectura, total = [], [], 0
+    for e in con_dato:
+        for c in e["compartidos"]:
+            total += 1
+            recurso, ntfs = _nivel_recurso(c.get("permisos") or []), _nivel_ntfs(c.get("ntfs"))
+            nivel = recurso if ntfs is None else min(recurso, ntfs)
+            texto = f"{e['nombre']}: «{c.get('nombre')}» ({_nombres_amplios(c)})"
+            if nivel == 2:
+                escritura.append(texto)
+            elif nivel == 1:
+                lectura.append(texto)
+    nota = "Las carpetas compartidas de los NAS no se ven desde los equipos: revisa sus permisos aparte."
+    if not total:
+        return Resultado(Estado.CUMPLE, f"{_ninguno(len(con_dato), 'equipo revisado', 'equipos revisados')} "
+                         "comparte carpetas.", [nota], {"compartidas": 0})
+    detalles = ([f"Cualquier usuario puede modificar: {x}" for x in escritura] +
+                [f"Cualquier usuario puede leer: {x}" for x in lectura] + [nota])
+    evidencia = {"compartidas": total, "escritura_todos": len(escritura), "lectura_todos": len(lectura)}
+    if escritura:
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(escritura), 'carpeta compartida', 'carpetas compartidas')} "
+                         f"que cualquier usuario puede modificar o borrar: un ransomware en un solo equipo "
+                         f"{'la cifraría' if len(escritura) == 1 else 'las cifraría'}.", detalles, evidencia)
+    if lectura:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(lectura), 'carpeta compartida', 'carpetas compartidas')} "
+                         "que cualquier usuario puede leer.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"{_cuantos(total, 'carpeta compartida', 'carpetas compartidas', todos=True)} "
+                     f"{'da' if total == 1 else 'dan'} acceso solo a grupos concretos.", [nota], evidencia)
+
+
+# --- Administrador local y LAPS (ACC-07) --------------------------------------------------------------
+
+def _laps_activo(laps: dict | None) -> bool:
+    if not laps:
+        return False
+    return any(str(laps.get(k)) in ("1", "2") for k in ("windows_csp", "windows_gpo", "windows_local")) or \
+        str(laps.get("heredado")) == "1"
+
+
+def administrador_local(eqs, _inst):
+    # En un controlador de dominio no hay cuentas locales (Get-LocalUser falla): no se cuenta.
+    windows = [e for e in eqs if e["so"] == "windows" and (e.get("cuentas_locales") or {}).get("cuentas")]
+    if not windows:
+        return None
+    sin_laps: list[str] = []
+    cuentas_por_nombre: dict[str, list[str]] = {}
+    con_laps = 0
+    for e in windows:
+        datos = e["cuentas_locales"]
+        sids_admin = {str(a.get("sid")) for a in datos.get("administradores") or [] if a.get("sid")}
+        activas = [c for c in datos.get("cuentas") or [] if c.get("activa") and str(c.get("sid")) in sids_admin]
+        if _laps_activo(datos.get("laps")):
+            con_laps += 1
+            continue
+        if activas:
+            nombres = [str(c.get("nombre")) for c in activas]
+            sin_laps.append(f"{e['nombre']} ({', '.join(nombres)})")
+            for n in nombres:
+                cuentas_por_nombre.setdefault(n, []).append(e["nombre"])
+    evidencia = {"revisados": len(windows), "con_laps": con_laps, "sin_laps": len(sin_laps)}
+    if not sin_laps:
+        return Resultado(Estado.CUMPLE, f"{_cuantos(len(windows), 'equipo Windows', 'equipos Windows', todos=True)} "
+                         f"{'tiene' if len(windows) == 1 else 'tienen'} LAPS o ninguna cuenta de administrador "
+                         "local activa.", [], evidencia)
+    detalles = [f"Administrador local activo sin LAPS: {', '.join(sin_laps)}"]
+    for nombre, equipos in sorted(cuentas_por_nombre.items()):
+        if len(equipos) > 1:
+            detalles.append(f"La cuenta «{nombre}» es administradora en {len(equipos)} equipos "
+                            f"({', '.join(equipos)}): lo habitual es que tenga la misma contraseña en todos.")
+    detalles.append("No se ha probado ninguna contraseña: con LAPS cada equipo tendría una distinta que cambia sola.")
+    estado = Estado.NO_CUMPLE if len(sin_laps) > 1 else Estado.PARCIAL
+    resumen = (f"{_cuantos(len(sin_laps), 'equipo', 'equipos')} con cuenta de administrador local activa y sin LAPS"
+               + (": si comparten contraseña, quien entra en uno entra en todos." if len(sin_laps) > 1 else "."))
+    return Resultado(estado, resumen, detalles, evidencia)
+
+
+# --- Navegadores (PAR-07) -----------------------------------------------------------------------------
+# Versión principal estable en una fecha y semanas entre versiones; con eso se calcula la versión actual
+# esperada sin consultar internet. Revisar en la revisión semanal si cambia el ritmo de publicación.
+#   Chrome 159: 2-dic-2026 (https://chromereleases.googleblog.com/2026), cada 4 semanas. Edge sigue a Chrome.
+#   Firefox 155: 1-sep-2026, cada 2 semanas desde entonces (blog.mozilla.org/sumo, 19-ago-2026).
+NAVEGADORES = {
+    "Chrome": (r"^Google Chrome$", "2026-12-02", 159, 4),
+    "Edge": (r"^Microsoft Edge$", "2026-12-02", 159, 4),
+    "Firefox": (r"^Mozilla Firefox(?! ESR)", "2026-09-01", 155, 2),
+}
+MESES_RETRASO = 2  # más de 2 meses de retraso: parcial; más de 6: no cumple
+
+
+def _version_esperada(fecha_ref: str, version_ref: int, semanas: int, hoy: datetime) -> int:
+    ref = datetime.fromisoformat(fecha_ref).replace(tzinfo=timezone.utc)
+    return version_ref + max(0, (hoy - ref).days // (7 * semanas))
+
+
+def navegadores(eqs, _inst, hoy: datetime | None = None):
+    hoy = hoy or datetime.now(timezone.utc)
+    con_lista = [e for e in eqs if e["software"]]
+    if not con_lista:
+        return None
+    vistos, atrasados, muy_atrasados, bloqueados = 0, [], [], []
+    for e in con_lista:
+        for s in e["software"]:
+            nombre = str(s.get("nombre") or "").strip()
+            for navegador, (patron, fecha, version, semanas) in NAVEGADORES.items():
+                if not re.search(patron, nombre):
+                    continue
+                m = re.match(r"(\d+)", str(s.get("version") or ""))
+                if not m:
+                    continue
+                vistos += 1
+                esperada = _version_esperada(fecha, version, semanas, hoy)
+                meses = (esperada - int(m.group(1))) * semanas / 4.35
+                texto = f"{e['nombre']}: {navegador} {m.group(1)} (actual {esperada})"
+                if meses > 3 * MESES_RETRASO:
+                    muy_atrasados.append(texto)
+                elif meses > MESES_RETRASO:
+                    atrasados.append(texto)
+        d = e.get("navegadores") or {}
+        if str(d.get("chrome_actualizar")) == "0" or str(d.get("chrome_periodo")) == "0":
+            bloqueados.append(f"{e['nombre']}: Chrome")
+        if str(d.get("edge_actualizar")) == "0":
+            bloqueados.append(f"{e['nombre']}: Edge")
+        if str(d.get("firefox_bloqueado")) == "1":
+            bloqueados.append(f"{e['nombre']}: Firefox")
+    if not vistos and not bloqueados:
+        return None
+    detalles = ([f"Más de medio año de retraso: {x}" for x in muy_atrasados] +
+                [f"Más de {MESES_RETRASO} meses de retraso: {x}" for x in atrasados] +
+                [f"Actualización bloqueada por directiva: {x}" for x in bloqueados])
+    evidencia = {"navegadores": vistos, "atrasados": len(atrasados), "muy_atrasados": len(muy_atrasados),
+                 "bloqueados": len(bloqueados)}
+    if muy_atrasados:
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(muy_atrasados), 'navegador', 'navegadores')} con más de "
+                         "medio año sin actualizar.", detalles, evidencia)
+    if atrasados or bloqueados:
+        n = len(atrasados) + len(bloqueados)
+        return Resultado(Estado.PARCIAL, f"{_cuantos(n, 'navegador', 'navegadores')} sin actualizar o con la "
+                         "actualización bloqueada.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"{_cuantos(vistos, 'navegador instalado', 'navegadores instalados', todos=True)} "
+                     f"{'está' if vistos == 1 else 'están'} al día.", [], evidencia)
+
+
+# --- Inicios de sesión fallidos en Windows (INC-04) ---------------------------------------------------
+
+UMBRAL_FALLIDOS_CUENTA = 20  # en 7 días
+_REDES_PRIVADAS = re.compile(r"^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.|::1$|fe80:|f[cd]|local$)",
+                             re.I)
+
+
+def inicios_fallidos(eqs, _inst):
+    con_dato = [e for e in eqs if e.get("inicios_fallidos") is not None]
+    if not con_dato:
+        return None
+    externos, rafagas, total = [], [], 0
+    for e in con_dato:
+        d = e["inicios_fallidos"]
+        total += int(d.get("total") or 0)
+        for o in d.get("por_origen") or []:
+            if not _REDES_PRIVADAS.match(str(o.get("clave"))):
+                externos.append(f"{e['nombre']}: {o['veces']} desde {o['clave']}")
+        for c in d.get("por_cuenta") or []:
+            if int(c.get("veces") or 0) >= UMBRAL_FALLIDOS_CUENTA:
+                rafagas.append(f"{e['nombre']}: {c['veces']} contra {c['clave']}")
+    dias = con_dato[0]["inicios_fallidos"].get("dias") or 7
+    evidencia = {"equipos": len(con_dato), "total": total, "externos": len(externos), "rafagas": len(rafagas)}
+    detalles = ([f"Intentos desde internet: {x}" for x in externos] +
+                [f"Muchos intentos contra una cuenta: {x}" for x in rafagas])
+    if externos:
+        return Resultado(Estado.NO_CUMPLE, f"Hay intentos de inicio de sesión desde internet contra "
+                         f"{_cuantos(len({x.split(':')[0] for x in externos}), 'equipo', 'equipos')} en los últimos "
+                         f"{dias} días: alguien está probando contraseñas.", detalles, evidencia)
+    if rafagas:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(rafagas), 'cuenta', 'cuentas')} con {UMBRAL_FALLIDOS_CUENTA} "
+                         f"o más contraseñas fallidas en {dias} días: confirmar si es un error o un ataque.",
+                         detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Sin ataques de contraseña en los últimos {dias} días "
+                     f"({total} {'intento fallido' if total == 1 else 'intentos fallidos'} en "
+                     f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", [], evidencia)
+
+
 # control → (comprobación, tipos de evidencia en que se apoya)
 COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "PRO-01": (antivirus, ("equipo_proteccion",)),
@@ -849,6 +1081,10 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "CON-06": (clave_admins, ("directorio_activo",)),
     "ACC-04": (pocos_admins_dominio, ("directorio_activo",)),
     "ACC-05": (admin_integrado, ("directorio_activo",)),
+    "DAT-04": (carpetas_compartidas, ("equipo_compartidos",)),
+    "ACC-07": (administrador_local, ("equipo_cuentas_locales",)),
+    "PAR-07": (navegadores, ("software_instalado", "equipo_navegadores")),
+    "INC-04": (inicios_fallidos, ("equipo_inicios_fallidos",)),
 }
 
 

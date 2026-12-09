@@ -43,7 +43,7 @@ def test_normalizar_windows():
     pc = normalizar(_demo("pc-recepcion"), inst)
     assert (pc.so, pc.soportado, pc.cifrado_ok, pc.cortafuegos_ok) == ("windows", False, False, False)
     assert pc.bloqueo_segundos is None and pc.bloqueo_conocido
-    assert len(pc.administradores) == 1 and pc.administradores[0].startswith("usuario-")
+    assert len(pc.administradores) == 2 and all(a.startswith("usuario-") for a in pc.administradores)
     assert "Escritorio remoto activo sin NLA" in pc.servicios_riesgo
     gerencia = normalizar(_demo("portatil-gerencia"), inst)
     assert gerencia.soportado and gerencia.cifrado_ok and gerencia.macros == "directiva"
