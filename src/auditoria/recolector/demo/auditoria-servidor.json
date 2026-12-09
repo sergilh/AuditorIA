@@ -483,5 +483,134 @@
     ]
   },
   "errores": {},
-  "extensiones": []
+  "extensiones": [],
+  "cuentas_locales": null,
+  "laps": {
+    "windows_csp": null,
+    "windows_gpo": null,
+    "windows_local": null,
+    "heredado": null,
+    "cuenta": null
+  },
+  "navegadores": {
+    "chrome_actualizar": null,
+    "chrome_periodo": null,
+    "edge_actualizar": null,
+    "firefox_bloqueado": null
+  },
+  "compartidos": [
+    {
+      "nombre": "Datos",
+      "ruta": "D:\\Datos",
+      "permisos": [
+        {
+          "cuenta": "Todos",
+          "sid": "S-1-1-0",
+          "tipo": "Allow",
+          "derecho": "Full"
+        }
+      ],
+      "ntfs": [
+        {
+          "cuenta": "Todos",
+          "sid": "S-1-1-0",
+          "derechos": "Modify, Synchronize",
+          "tipo": "Allow"
+        },
+        {
+          "cuenta": "BUILTIN\\Administradores",
+          "sid": "S-1-5-32-544",
+          "derechos": "FullControl",
+          "tipo": "Allow"
+        }
+      ]
+    },
+    {
+      "nombre": "Contabilidad",
+      "ruta": "D:\\Contabilidad",
+      "permisos": [
+        {
+          "cuenta": "GESTORIA\\Contabilidad",
+          "sid": "S-1-5-21-9-9-9-1301",
+          "derecho": "Change",
+          "tipo": "Allow"
+        }
+      ],
+      "ntfs": [
+        {
+          "cuenta": "GESTORIA\\Contabilidad",
+          "sid": "S-1-5-21-9-9-9-1301",
+          "derechos": "Modify, Synchronize",
+          "tipo": "Allow"
+        }
+      ]
+    },
+    {
+      "nombre": "Escaneos",
+      "ruta": "D:\\Escaneos",
+      "permisos": [
+        {
+          "cuenta": "Todos",
+          "sid": "S-1-1-0",
+          "tipo": "Allow",
+          "derecho": "Read"
+        },
+        {
+          "cuenta": "GESTORIA\\escaner",
+          "sid": "S-1-5-21-9-9-9-1120",
+          "derecho": "Change",
+          "tipo": "Allow"
+        }
+      ],
+      "ntfs": [
+        {
+          "cuenta": "GESTORIA\\Usuarios del dominio",
+          "sid": "S-1-5-21-9-9-9-513",
+          "derechos": "ReadAndExecute, Synchronize",
+          "tipo": "Allow"
+        },
+        {
+          "cuenta": "GESTORIA\\escaner",
+          "sid": "S-1-5-21-9-9-9-1120",
+          "derechos": "Modify, Synchronize",
+          "tipo": "Allow"
+        }
+      ]
+    }
+  ],
+  "inicios_fallidos": {
+    "dias": 7,
+    "total": 61,
+    "bloqueos": 2,
+    "por_cuenta": [
+      {
+        "clave": "GESTORIA\\laura.antigua",
+        "veces": 38
+      },
+      {
+        "clave": "GESTORIA\\recepcion",
+        "veces": 12
+      },
+      {
+        "clave": "GESTORIA\\comercial",
+        "veces": 11
+      }
+    ],
+    "por_origen": [
+      {
+        "clave": "192.168.1.23",
+        "veces": 40
+      },
+      {
+        "clave": "192.168.1.41",
+        "veces": 21
+      }
+    ],
+    "por_tipo": [
+      {
+        "clave": "3",
+        "veces": 61
+      }
+    ]
+  }
 }

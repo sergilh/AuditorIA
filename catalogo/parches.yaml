@@ -138,3 +138,27 @@
     nis2: ["21.2.e", "21.2.i"]
     ens: [op.exp.2, op.acc.6]
     iso27001: [A.8.19, A.5.19]
+
+- id: PAR-07
+  area: parches
+  titulo: Navegadores actualizados y con soporte
+  descripcion: Chrome, Edge y Firefox están en una versión reciente y se actualizan solos. El navegador es la puerta por la que entran la mayoría de ataques desde webs y correos.
+  severidad_si_falla: media
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Qué navegadores se usan? ¿Se actualizan solos o alguien los ha bloqueado?
+  pruebas_aceptadas:
+    - Ficheros del recolector de los equipos
+  criterios:
+    cumple: Todos los navegadores instalados están en una versión reciente y nada bloquea su actualización.
+    parcial: Algún navegador con un par de meses de retraso o con la actualización bloqueada.
+    no_cumple: Navegadores con medio año o más de retraso.
+  recomendacion: Dejar que los navegadores se actualicen solos, quitar las directivas que lo bloquean, reiniciarlos al menos una vez por semana y desinstalar los que no se usan.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["9.1", "7.4"]
+    nist_csf: [PR.PS-02]
+    nis2: ["21.2.e"]
+    ens: [op.exp.4]
+    iso27001: [A.8.8, A.8.19]

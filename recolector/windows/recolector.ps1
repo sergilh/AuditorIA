@@ -607,6 +607,85 @@ if ($Dominio) {
     }
 }
 
+# --- Carpetas compartidas -----------------------------------------------------------------------------
+# Solo los permisos de cada carpeta compartida (del recurso y de la carpeta); no se abre ningún fichero.
+$compartidos = Intentar "compartidos" {
+    function SidDe([string]$cuenta) {
+        try { return (New-Object Security.Principal.NTAccount($cuenta)).Translate([Security.Principal.SecurityIdentifier]).Value }
+        catch { return $null }
+    }
+    $lista = @()
+    foreach ($s in @(Get-SmbShare -ErrorAction Stop | Where-Object { -not $_.Special -and $_.Name -notmatch '\$$' -and "$($_.ShareType)" -eq "FileSystemDirectory" })) {
+        $permisos = @()
+        foreach ($a in @(Get-SmbShareAccess -Name $s.Name -ErrorAction SilentlyContinue)) {
+            $permisos += [ordered]@{ cuenta = $a.AccountName; sid = (SidDe $a.AccountName); derecho = "$($a.AccessRight)"; tipo = "$($a.AccessControlType)" }
+        }
+        $ntfs = $null
+        try {
+            $ntfs = @()
+            foreach ($r in (Get-Acl -Path $s.Path -ErrorAction Stop).Access) {
+                $sid = $null
+                try { $sid = $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { }
+                $ntfs += [ordered]@{ cuenta = "$($r.IdentityReference)"; sid = $sid; derechos = "$($r.FileSystemRights)"; tipo = "$($r.AccessControlType)" }
+            }
+        } catch { $ntfs = $null }
+        $lista += [ordered]@{ nombre = $s.Name; ruta = $s.Path; permisos = $permisos; ntfs = $ntfs }
+    }
+    $lista
+}
+
+# --- Cuentas locales y LAPS ---------------------------------------------------------------------------
+# Cuentas locales (nombre, si está activa y fechas) y si LAPS gestiona la contraseña del administrador local.
+# No se lee ninguna contraseña.
+$cuentasLocales = Intentar "cuentas_locales" {
+    $lista = @()
+    foreach ($u in @(Get-LocalUser -ErrorAction Stop)) {
+        $lista += [ordered]@{ nombre = $u.Name; sid = "$($u.SID)"; activa = [bool]$u.Enabled
+                              ultima_clave = (FechaIso $u.PasswordLastSet); ultimo_inicio = (FechaIso $u.LastLogon) }
+    }
+    $lista
+}
+$laps = [ordered]@{
+    windows_csp     = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS" "BackupDirectory"
+    windows_gpo     = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Policies\LAPS" "BackupDirectory"
+    windows_local   = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\LAPS\Config" "BackupDirectory"
+    heredado        = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft Services\AdmPwd" "AdmPwdEnabled"
+    cuenta          = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Policies\LAPS" "AdministratorAccountName"
+}
+
+# --- Actualización de los navegadores -----------------------------------------------------------------
+$navegadores = [ordered]@{
+    chrome_actualizar = LeerRegistro "HKLM:\SOFTWARE\Policies\Google\Update" "UpdateDefault"
+    chrome_periodo    = LeerRegistro "HKLM:\SOFTWARE\Policies\Google\Update" "AutoUpdateCheckPeriodMinutes"
+    edge_actualizar   = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate" "UpdateDefault"
+    firefox_bloqueado = LeerRegistro "HKLM:\SOFTWARE\Policies\Mozilla\Firefox" "DisableAppUpdate"
+}
+
+# --- Inicios de sesión fallidos -----------------------------------------------------------------------
+# Resumen de los últimos 7 días del registro de seguridad (evento 4625): cuántos por cuenta, por origen y por
+# tipo de inicio. Solo con permisos de administrador. No se guarda cada evento.
+$iniciosFallidos = $null
+if ($esAdmin) {
+    $iniciosFallidos = Intentar "inicios_fallidos" {
+        $porCuenta = @{}; $porOrigen = @{}; $porTipo = @{}; $total = 0
+        $eventos = @(Get-WinEvent -FilterHashtable @{ LogName = "Security"; Id = 4625; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 20000 -ErrorAction SilentlyContinue)
+        foreach ($e in $eventos) {
+            $x = [xml]$e.ToXml()
+            $campos = @{}
+            foreach ($d in $x.Event.EventData.Data) { $campos[$d.Name] = $d.'#text' }
+            $total++
+            $c = "$($campos['TargetDomainName'])\$($campos['TargetUserName'])"
+            $o = "$($campos['IpAddress'])"; if (-not $o -or $o -eq "-") { $o = "local" }
+            $t = "$($campos['LogonType'])"
+            $porCuenta[$c] = 1 + [int]$porCuenta[$c]; $porOrigen[$o] = 1 + [int]$porOrigen[$o]; $porTipo[$t] = 1 + [int]$porTipo[$t]
+        }
+        $bloqueos = @(Get-WinEvent -FilterHashtable @{ LogName = "Security"; Id = 4740; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 1000 -ErrorAction SilentlyContinue).Count
+        function Mayores($tabla) { @($tabla.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 15 | ForEach-Object { [ordered]@{ clave = $_.Key; veces = $_.Value } }) }
+        [ordered]@{ dias = 7; total = $total; bloqueos = $bloqueos; por_cuenta = (Mayores $porCuenta)
+                    por_origen = (Mayores $porOrigen); por_tipo = (Mayores $porTipo) }
+    }
+}
+
 # --- Resultado ----------------------------------------------------------------------------------------
 $resultado = [ordered]@{
     formato           = "auditoria-recolector"
@@ -630,6 +709,11 @@ $resultado = [ordered]@{
     copias            = $copias
     software          = $software
     extensiones       = $extensiones
+    navegadores       = $navegadores
+    compartidos       = $compartidos
+    cuentas_locales   = $cuentasLocales
+    laps              = $laps
+    inicios_fallidos  = $iniciosFallidos
     red               = $redLocal
     directorio        = $directorio
     errores           = $errores

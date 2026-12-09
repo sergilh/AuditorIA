@@ -71,3 +71,29 @@
     rgpd: ["32.1.b", "25.2"]
     ens: [mp.info.2, op.acc.4]
     iso27001: [A.5.14, A.5.15]
+
+- id: DAT-04
+  area: datos
+  titulo: Carpetas compartidas sin acceso para todos
+  descripcion: Las carpetas compartidas de los ordenadores y servidores solo dan acceso a las personas o grupos que las necesitan, no a «Todos», «Usuarios» o «Usuarios del dominio». Si cualquiera puede modificarlas, un ransomware que entre en un solo equipo las cifra todas.
+  severidad_si_falla: alta
+  metodos: [recolector, prueba, entrevista]
+  preguntas:
+    - ¿Qué carpetas compartidas hay en el servidor, en el NAS o en algún ordenador? ¿Quién puede entrar en cada una?
+  pruebas_aceptadas:
+    - Ficheros del recolector de los servidores y ordenadores que comparten carpetas
+    - Captura de los permisos de las carpetas compartidas del NAS
+  criterios:
+    cumple: Ninguna carpeta compartida da acceso a todos los usuarios; cada una tiene su grupo.
+    parcial: Hay carpetas que cualquier usuario puede leer.
+    no_cumple: Hay carpetas que cualquier usuario puede modificar o borrar.
+  recomendacion: Quitar «Todos», «Usuarios» y «Usuarios del dominio» de los permisos y dar acceso por grupos (por ejemplo, Administración, Dirección), con permiso de escritura solo a quien lo necesita.
+  esfuerzo: bajo
+  coste_orientativo: "0 €"
+  referencias:
+    cis: ["3.3"]
+    nist_csf: [PR.AA-05]
+    nis2: ["21.2.i"]
+    rgpd: ["32.1.b", "25.2"]
+    ens: [op.acc.4]
+    iso27001: [A.5.15, A.8.3]

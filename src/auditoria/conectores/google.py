@@ -25,7 +25,8 @@ ALCANCES = [
     "https://www.googleapis.com/auth/admin.directory.user.readonly",  # usuarios, 2SV, último acceso
     "https://www.googleapis.com/auth/admin.directory.domain.readonly",  # dominios propios
     "https://www.googleapis.com/auth/gmail.settings.basic",  # reenvío automático y filtros (solo lectura)
-    "https://www.googleapis.com/auth/admin.reports.audit.readonly",  # apps autorizadas por los usuarios (IA-07)
+    "https://www.googleapis.com/auth/admin.reports.audit.readonly",  # apps autorizadas (IA-07) e inicios (INC-04)
+    "https://www.googleapis.com/auth/admin.directory.device.mobile.readonly",  # móviles con la cuenta (PRO-12)
 ]
 
 

@@ -16,6 +16,8 @@ from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
 
 DIAS_INACTIVIDAD = 45
 MAX_BUZONES = 300
+DIAS_INICIOS = 7
+UMBRAL_FALLIDOS = 10
 _NUNCA = "1970-01-01T00:00:00.000Z"  # Google devuelve esta fecha si el usuario no ha entrado nunca
 
 
@@ -56,6 +58,19 @@ class DatosWorkspace:
         return self._consultar("autorizaciones", lambda: self.cliente.listar(
             f"{INFORMES}/activity/users/all/applications/token?eventName=authorize&maxResults=1000", "items"),
             "Falta autorizar el ámbito admin.reports.audit.readonly.")
+
+    def inicios(self) -> list[dict] | None:
+        """Eventos de inicio de sesión de los últimos DIAS_INICIOS días."""
+        desde = (self.ahora - timedelta(days=DIAS_INICIOS)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        return self._consultar("inicios", lambda: self.cliente.listar(
+            f"{INFORMES}/activity/users/all/applications/login?startTime={desde}&maxResults=1000", "items"),
+            "Falta autorizar el ámbito admin.reports.audit.readonly.")
+
+    def moviles(self) -> list[dict] | None:
+        return self._consultar("moviles", lambda: self.cliente.listar(
+            f"{ADMIN}/customer/my_customer/devices/mobile?maxResults=100&projection=FULL", "mobiledevices"),
+            "Falta autorizar el ámbito admin.directory.device.mobile.readonly (o la gestión de móviles está "
+            "desactivada).")
 
     def reenvio(self, correo: str) -> tuple[dict | None, list[dict]]:
         """(reenvío automático, filtros) del buzón; vacío si el usuario no tiene Gmail."""
@@ -206,12 +221,87 @@ def apps_ia(datos: DatosWorkspace) -> Resultado | None:
     return evaluar(list(apps.values()), None, "Google Workspace")
 
 
+# Eventos de Google que indican un inicio de sesión sospechoso o una contraseña filtrada.
+_SOSPECHOSOS = {"suspicious_login": "inicio sospechoso", "suspicious_login_less_secure_app":
+                "inicio sospechoso desde una app poco segura", "suspicious_programmatic_login":
+                "inicio sospechoso automatizado", "gov_attack_warning": "aviso de ataque respaldado por un gobierno",
+                "account_disabled_password_leak": "cuenta desactivada por contraseña filtrada",
+                "account_disabled_hijacked": "cuenta desactivada por posible robo"}
+
+
+def inicios_sospechosos(datos: DatosWorkspace) -> Resultado | None:
+    """INC-04: avisos de Google de inicios sospechosos y ráfagas de contraseñas fallidas."""
+    items = datos.inicios()
+    if items is None:
+        return None
+    sospechosos: dict[str, list[str]] = {}
+    fallidos: dict[str, int] = {}
+    total = 0
+    for item in items:
+        quien = (item.get("actor") or {}).get("email") or "?"
+        for ev in item.get("events") or []:
+            total += 1
+            nombre = ev.get("name")
+            if nombre in _SOSPECHOSOS:
+                sospechosos.setdefault(quien, []).append(_SOSPECHOSOS[nombre])
+            elif nombre == "login_failure":
+                fallidos[quien] = fallidos.get(quien, 0) + 1
+    rafagas = sorted(((n, u) for u, n in fallidos.items() if n >= UMBRAL_FALLIDOS), reverse=True)
+    detalles = ([f"{u}: {', '.join(sorted(set(v)))}" for u, v in sorted(sospechosos.items())] +
+                [f"{n} contraseñas fallidas contra {u}" for n, u in rafagas])
+    evidencia = {"dias": DIAS_INICIOS, "eventos": total, "sospechosos": len(sospechosos),
+                 "cuentas_atacadas": len(rafagas)}
+    if sospechosos:
+        n = len(sospechosos)
+        return Resultado(Estado.NO_CUMPLE, f"Google ha avisado de inicios sospechosos en {n} "
+                         f"{'cuenta' if n == 1 else 'cuentas'} en los últimos {DIAS_INICIOS} días.", detalles,
+                         evidencia)
+    if rafagas:
+        n = len(rafagas)
+        return Resultado(Estado.PARCIAL, f"{n} {'cuenta' if n == 1 else 'cuentas'} con muchas contraseñas fallidas "
+                         f"en los últimos {DIAS_INICIOS} días: confirmar si es un error o un ataque.", detalles,
+                         evidencia)
+    return Resultado(Estado.CUMPLE, f"Sin inicios de sesión sospechosos en los últimos {DIAS_INICIOS} días "
+                     f"({total} eventos revisados).", [], evidencia)
+
+
+def moviles(datos: DatosWorkspace) -> Resultado | None:
+    """PRO-12: móviles con la cuenta de Google de la empresa (gestión de móviles de Google)."""
+    from auditoria.conectores.moviles import evaluar_moviles
+
+    lista = datos.moviles()
+    if lista is None:
+        return None
+    limite = datos.ahora - timedelta(days=90)
+    salida = []
+    for m in lista:
+        ultimo = _fecha(m.get("lastSync"))
+        if ultimo and ultimo < limite:
+            continue
+        so = str(m.get("os") or "")
+        sistema = "iOS" if so.lower().startswith(("ios", "iphone", "ipados")) or "IOS" in str(m.get("type")) \
+            else "Android" if so.lower().startswith("android") or m.get("type") == "ANDROID" else so
+        nombre = m.get("model") or "?"
+        if m.get("name"):
+            nombre += f" de {m['name'][0]}"
+        salida.append({
+            "nombre": nombre, "sistema": sistema, "version": so.split()[-1] if so else None,
+            "gestionado": True,  # la gestión de Google (básica o avanzada) permite borrar la cuenta del móvil
+            "con_codigo": {"On": True, "Off": False}.get(m.get("devicePasswordStatus")),
+            "cifrado": {"Encrypted": True, "Not encrypted": False}.get(m.get("encryptionStatus")),
+            "comprometido": m.get("deviceCompromisedStatus") == "Compromised"})
+    return evaluar_moviles(salida, ["Gestión de móviles de Google"] if salida else [], "Google Workspace",
+                           datos.ahora)
+
+
 COMPROBACIONES_WORKSPACE: dict[str, Callable[[DatosWorkspace], Resultado | None]] = {
     "MFA-01": mfa_usuarios,
     "MFA-02": mfa_admins,
     "ACC-02": cuentas_inactivas,
     "COR-06": reenvio_externo,
     "IA-07": apps_ia,
+    "INC-04": inicios_sospechosos,
+    "PRO-12": moviles,
 }
 
 

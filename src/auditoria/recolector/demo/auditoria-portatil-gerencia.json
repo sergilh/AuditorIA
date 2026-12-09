@@ -65,7 +65,7 @@
       "nombre": "PC\\Administrador",
       "tipo": "User",
       "origen": "Local",
-      "sid": "S-1-5-21-1-2-3-500"
+      "sid": "S-1-5-21-7-8-9-500"
     },
     {
       "nombre": "GESTORIA\\Admins. del dominio",
@@ -149,7 +149,7 @@
   "software": [
     {
       "nombre": "Google Chrome",
-      "version": "142.0.7444.60",
+      "version": "159.0.8154.58",
       "editor": "Google LLC"
     },
     {
@@ -166,6 +166,11 @@
       "nombre": "ChatGPT",
       "version": "1.2026.315",
       "editor": "OpenAI"
+    },
+    {
+      "nombre": "Microsoft Edge",
+      "version": "159.0.3501.40",
+      "editor": "Microsoft Corporation"
     }
   ],
   "red": null,
@@ -188,5 +193,51 @@
       "todas_las_webs": false,
       "perfiles": 1
     }
-  ]
+  ],
+  "cuentas_locales": [
+    {
+      "nombre": "Administrador",
+      "sid": "S-1-5-21-7-8-9-500",
+      "activa": true,
+      "ultima_clave": "2026-11-27T03:00:00Z",
+      "ultimo_inicio": null
+    }
+  ],
+  "laps": {
+    "windows_csp": 1,
+    "windows_gpo": null,
+    "windows_local": null,
+    "heredado": null,
+    "cuenta": null
+  },
+  "navegadores": {
+    "chrome_actualizar": null,
+    "chrome_periodo": null,
+    "edge_actualizar": null,
+    "firefox_bloqueado": null
+  },
+  "compartidos": [],
+  "inicios_fallidos": {
+    "dias": 7,
+    "total": 1,
+    "bloqueos": 0,
+    "por_cuenta": [
+      {
+        "clave": "GESTORIA\\gerencia",
+        "veces": 1
+      }
+    ],
+    "por_origen": [
+      {
+        "clave": "local",
+        "veces": 1
+      }
+    ],
+    "por_tipo": [
+      {
+        "clave": "2",
+        "veces": 1
+      }
+    ]
+  }
 }

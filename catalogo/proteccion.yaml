@@ -82,7 +82,7 @@
   titulo: Bloqueo automático de la sesión
   descripcion: Los equipos se bloquean solos tras unos minutos sin uso y piden contraseña o PIN para volver.
   severidad_si_falla: baja
-  metodos: [conector, entrevista]
+  metodos: [conector, recolector, entrevista]
   preguntas:
     - Si te levantas del ordenador, ¿se bloquea solo al cabo de unos minutos y pide contraseña o PIN?
   criterios:
@@ -128,7 +128,7 @@
   titulo: Macros de Office de internet bloqueadas
   descripcion: Los documentos de Office que llegan de internet o del correo no pueden ejecutar macros, la vía clásica de entrada de malware.
   severidad_si_falla: alta
-  metodos: [prueba, entrevista]
+  metodos: [recolector, prueba, entrevista]
   preguntas:
     - Si alguien abre un Excel o Word que llega por correo y pide «habilitar contenido», ¿qué pasa? ¿Lo puede activar?
     - ¿Usáis macros propias en el trabajo diario?
@@ -153,7 +153,7 @@
   titulo: Control de memorias USB y soportes extraíbles
   descripcion: El uso de memorias USB y discos externos está limitado o controlado, se analizan con el antivirus y no se ejecuta nada automáticamente al conectarlos.
   severidad_si_falla: media
-  metodos: [prueba, entrevista]
+  metodos: [recolector, prueba, entrevista]
   preguntas:
     - ¿Se usan memorias USB o discos externos? ¿Cualquiera puede conectar uno a su ordenador?
     - ¿Llevan datos de clientes o del trabajo fuera de la oficina en ellos?
@@ -263,3 +263,28 @@
     nis2: ["21.2.b", "21.2.e"]
     ens: [op.exp.6, op.mon.3]
     iso27001: [A.8.7, A.8.16]
+
+- id: PRO-12
+  area: proteccion
+  titulo: Móviles con datos de empresa protegidos
+  descripcion: Los móviles y tabletas con el correo o los archivos de la empresa tienen bloqueo con código, cifrado y un sistema con actualizaciones de seguridad, y la empresa puede borrar sus datos si se pierden (gestión de dispositivos o protección de aplicaciones).
+  severidad_si_falla: media
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Quién lleva el correo de la empresa en el móvil? ¿Es móvil de empresa o personal?
+    - Si alguien pierde el móvil, ¿podéis borrar los datos de la empresa?
+  pruebas_aceptadas:
+    - Lista de dispositivos móviles de Microsoft 365, Intune o Google Workspace
+  criterios:
+    cumple: Todos los móviles con datos de empresa tienen código, cifrado y sistema con soporte, y hay gestión o protección de aplicaciones.
+    parcial: Móviles sin gestión ni protección de aplicaciones, aunque con sistema actualizado.
+    no_cumple: Móviles sin código de bloqueo, con sistema sin soporte o marcados como comprometidos.
+  recomendacion: Exigir código de bloqueo y cifrado para acceder al correo, aplicar protección de aplicaciones (Intune o la gestión básica de Google) para poder borrar los datos de empresa, y no permitir el acceso desde móviles sin actualizaciones.
+  esfuerzo: medio
+  coste_orientativo: "0 € con Business Premium o Google Workspace; si no, 2–6 €/usuario/mes"
+  referencias:
+    cis: ["1.1", "4.11 (IG2)", "4.12 (IG2)"]
+    nist_csf: [PR.PS-01, PR.AA-05]
+    nis2: ["21.2.e", "21.2.i"]
+    ens: [mp.eq.3, op.exp.1]
+    iso27001: [A.8.1, A.6.7]

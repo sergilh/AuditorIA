@@ -24,6 +24,8 @@ _SIN_PREMIUM = {
     "/identity/conditionalAccess/policies": (403, "Tenant is not a B2C tenant and doesn't have premium license"),
     "/deviceManagement/managedDevices": (403, "Request not applicable to target tenant."),
     "signInActivity": (403, "Neither tenant is B2C or tenant doesn't have premium license"),
+    "/auditLogs/signIns": (403, "Neither tenant is B2C or tenant doesn't have premium license"),
+    "/deviceAppManagement/managedAppPolicies": (403, "Request not applicable to target tenant."),
 }
 
 

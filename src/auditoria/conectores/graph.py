@@ -28,6 +28,8 @@ PERMISOS = [
     "MailboxSettings.Read",  # reglas de reenvío de los buzones
     "SecurityEvents.Read.All",  # Puntuación de seguridad de Microsoft (Secure Score)
     "SharePointTenantSettings.Read.All",  # con quién se puede compartir en SharePoint y OneDrive
+    "Device.Read.All",  # móviles y equipos registrados en Entra ID
+    "DeviceManagementApps.Read.All",  # protección de aplicaciones de Intune en los móviles
 ]
 
 # API de Microsoft Defender (recurso "WindowsDefenderATP" en "API que usa mi organización"). Opcional:

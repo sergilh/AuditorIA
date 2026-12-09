@@ -54,6 +54,13 @@ for ruta in rutas:
         sys.exit(f"{ruta.name}: no se leyó el nombre o la versión del sistema")
     if equipo.cortafuegos_ok is None:
         sys.exit(f"{ruta.name}: no se leyó el cortafuegos")
+    if datos.get("sistema_operativo") == "windows":
+        fallidas = [k for k in ("compartidos", "cuentas_locales", "inicios_fallidos") if k in (datos.get("errores") or {})]
+        if fallidas or datos.get("laps") is None or datos.get("navegadores") is None:
+            sys.exit(f"{ruta.name}: fallaron las secciones {fallidas}: {datos.get('errores')}")
+        print(f"  compartidos: {[c.get('nombre') for c in datos.get('compartidos') or []]}")
+        print(f"  cuentas locales: {len(datos.get('cuentas_locales') or [])}, laps: {datos.get('laps')}")
+        print(f"  inicios fallidos: {(datos.get('inicios_fallidos') or {}).get('total')}")
     if "--red" in sys.argv:
         red = datos.get("red")
         if not isinstance(red, dict) or not red.get("segmento"):

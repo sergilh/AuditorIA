@@ -17,6 +17,8 @@ from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
 
 DIAS_INACTIVIDAD = 45
+DIAS_INICIOS = 7
+UMBRAL_FALLIDOS = 10  # contraseñas fallidas contra una cuenta en DIAS_INICIOS días
 MAX_BUZONES = 300
 MAX_EQUIPOS = 300
 # Windows 11 con soporte para Home y Pro a diciembre de 2026: 25H2 (compilación 26200) o posterior.
@@ -115,6 +117,24 @@ class DatosM365:
     def politica_autorizacion(self) -> dict | None:
         return self._consultar("politica_autorizacion", lambda: self.graph.obtener("/policies/authorizationPolicy"),
                                "Falta el permiso Policy.Read.All.")
+
+    def inicios_sesion(self) -> list[dict] | None:
+        """Inicios de sesión de los últimos DIAS_INICIOS días (requiere Entra ID P1)."""
+        desde = (self.ahora - timedelta(days=DIAS_INICIOS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return self._consultar("inicios_sesion", lambda: self.graph.listar(
+            f"/auditLogs/signIns?$filter=createdDateTime ge {desde}&$top=1000&$select=userPrincipalName,"
+            "createdDateTime,ipAddress,location,status,riskLevelDuringSignIn,riskState,clientAppUsed"),
+            "Falta el permiso AuditLog.Read.All o la licencia Entra ID P1 (incluida en Business Premium).")
+
+    def dispositivos(self) -> list[dict] | None:
+        return self._consultar("dispositivos", lambda: self.graph.listar(
+            "/devices?$select=id,displayName,operatingSystem,operatingSystemVersion,isManaged,isCompliant,"
+            "approximateLastSignInDateTime,trustType&$top=999"), "Falta el permiso Device.Read.All.")
+
+    def proteccion_apps(self) -> list[dict] | None:
+        return self._consultar("proteccion_apps", lambda: self.graph.listar(
+            "/deviceAppManagement/managedAppPolicies"),
+            "Falta el permiso DeviceManagementApps.Read.All o la licencia de Intune.")
 
     def reglas_buzon(self, usuario_id: str) -> list[dict] | None:
         """Un usuario sin buzón (sin licencia de Exchange) da 404: se ignora."""
@@ -468,6 +488,109 @@ def apps_ia(datos: DatosM365) -> Resultado | None:
                    "Microsoft 365")
 
 
+# --- Inicios de sesión (INC-04) -----------------------------------------------------------------------
+
+_CONTRASENA_MAL = {50126, 50053, 50055}  # contraseña incorrecta, cuenta bloqueada, contraseña caducada
+
+
+def inicios_sospechosos(datos: DatosM365) -> Resultado | None:
+    inicios = datos.inicios_sesion()
+    if inicios is None:
+        return None
+    correctos = [i for i in inicios if int((i.get("status") or {}).get("errorCode") or 0) == 0]
+    paises: dict[str, int] = {}
+    for i in correctos:
+        pais = (i.get("location") or {}).get("countryOrRegion")
+        if pais:
+            paises[pais] = paises.get(pais, 0) + 1
+    principal = max(paises, key=paises.get) if paises else None
+    otros: dict[tuple[str, str], int] = {}
+    for i in correctos:
+        pais = (i.get("location") or {}).get("countryOrRegion")
+        if pais and pais != principal:
+            clave = (i.get("userPrincipalName") or "?", pais)
+            otros[clave] = otros.get(clave, 0) + 1
+    riesgo = sorted({f"{i.get('userPrincipalName')} ({i.get('riskLevelDuringSignIn')})" for i in inicios
+                     if i.get("riskLevelDuringSignIn") in ("medium", "high")
+                     and i.get("riskState") not in ("dismissed", "remediated")})
+    fallidos: dict[str, int] = {}
+    for i in inicios:
+        if int((i.get("status") or {}).get("errorCode") or 0) in _CONTRASENA_MAL:
+            u = i.get("userPrincipalName") or "?"
+            fallidos[u] = fallidos.get(u, 0) + 1
+    rafagas = sorted(((n, u) for u, n in fallidos.items() if n >= UMBRAL_FALLIDOS), reverse=True)
+    detalles = ([f"Inicio de riesgo según Microsoft: {r}" for r in riesgo] +
+                [f"Inicio correcto desde {pais} (lo habitual es {principal}): {u}, {n} "
+                 f"{'vez' if n == 1 else 'veces'}" for (u, pais), n in sorted(otros.items())] +
+                [f"{n} contraseñas fallidas contra {u}" for n, u in rafagas])
+    evidencia = {"dias": DIAS_INICIOS, "inicios": len(inicios), "pais_habitual": principal,
+                 "otros_paises": len(otros), "riesgo": len(riesgo), "cuentas_atacadas": len(rafagas)}
+    if riesgo or (otros and rafagas and {u for u, _ in otros} & {u for _, u in rafagas}):
+        return Resultado(Estado.NO_CUMPLE, f"Hay inicios de sesión de riesgo en los últimos {DIAS_INICIOS} días: "
+                         "revisar ya si alguna cuenta está comprometida.", detalles, evidencia)
+    if otros or rafagas:
+        partes = []
+        if otros:
+            partes.append(f"{len(otros)} {'inicio' if len(otros) == 1 else 'inicios'} desde otros países")
+        if rafagas:
+            partes.append(f"{len(rafagas)} {'cuenta' if len(rafagas) == 1 else 'cuentas'} con muchas contraseñas "
+                          "fallidas")
+        return Resultado(Estado.PARCIAL, f"En los últimos {DIAS_INICIOS} días hay {' y '.join(partes)}: "
+                         "confirmarlos con cada persona.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, f"Sin inicios de sesión sospechosos en los últimos {DIAS_INICIOS} días "
+                     f"({len(inicios)} revisados).", [], evidencia)
+
+
+# --- Móviles (PRO-12) ---------------------------------------------------------------------------------
+
+def _politica_moviles(politicas: list[dict] | None) -> list[str]:
+    """Políticas de acceso condicional activas que exigen dispositivo conforme o app protegida en el móvil."""
+    nombres = []
+    for p in politicas or []:
+        if p.get("state") != "enabled":
+            continue
+        plataformas = (((p.get("conditions") or {}).get("platforms") or {}).get("includePlatforms") or [])
+        controles = set((p.get("grantControls") or {}).get("builtInControls") or [])
+        if ({"all", "iOS", "android"} & set(plataformas)) and \
+                controles & {"compliantDevice", "approvedApplication", "compliantApplication"}:
+            nombres.append(p.get("displayName") or "?")
+    return nombres
+
+
+def moviles(datos: DatosM365) -> Resultado | None:
+    from auditoria.conectores.moviles import evaluar_moviles
+
+    dispositivos = datos.dispositivos()
+    intune = [e for e in datos.equipos() or [] if str(e.get("operatingSystem") or "").lower() in
+              ("ios", "ipados", "android")]
+    if dispositivos is None and not intune:
+        return None
+    limite = datos.ahora - timedelta(days=90)
+    lista, vistos = [], set()
+    for e in intune:
+        vistos.add((e.get("deviceName") or "").lower())
+        lista.append({"nombre": e.get("deviceName"), "sistema": e.get("operatingSystem"),
+                      "version": e.get("osVersion"), "gestionado": True,
+                      "cifrado": e.get("isEncrypted"), "comprometido": False})
+    for d in dispositivos or []:
+        so = str(d.get("operatingSystem") or "")
+        if so.lower() not in ("ios", "ipados", "android") or (d.get("displayName") or "").lower() in vistos:
+            continue
+        ultimo = _fecha(d.get("approximateLastSignInDateTime"))
+        if ultimo and ultimo < limite:
+            continue
+        lista.append({"nombre": d.get("displayName"), "sistema": so, "version": d.get("operatingSystemVersion"),
+                      "gestionado": bool(d.get("isManaged"))})
+    politicas = _politica_moviles(datos.acceso_condicional())
+    apps = {str(p.get("@odata.type", "")).split(".")[-1] for p in datos.proteccion_apps() or []}
+    proteccion = politicas + [n for t, n in (("iosManagedAppProtection", "Protección de aplicaciones para iOS"),
+                                             ("androidManagedAppProtection", "Protección de aplicaciones para Android"))
+                              if t in apps]
+    return evaluar_moviles(lista, proteccion, "Microsoft 365", datos.ahora,
+                           nota="Los móviles que usan solo la app de correo del teléfono (Exchange ActiveSync) no "
+                                "aparecen en Entra ID: compruébalos en el centro de administración de Exchange.")
+
+
 COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "MFA-01": mfa_usuarios,
     "MFA-02": mfa_admins,
@@ -479,6 +602,8 @@ COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "MFA-05": autenticacion_heredada,
     "GOB-05": puntuacion_seguridad,
     "IA-07": apps_ia,
+    "INC-04": inicios_sospechosos,
+    "PRO-12": moviles,
 }
 
 

@@ -86,6 +86,13 @@ En Windows también se leen las **extensiones de Chrome, Edge y Brave** de todos
 
 Las normas de uso de la IA (IA-03) se revisan con el modelo `uso_ia` de `politicas/modelos.yaml`; formación (IA-04), supervisión humana (IA-05) y avisos del art. 50 del Reglamento de IA (IA-06), con pruebas o entrevista.
 
+## Carpetas compartidas, administrador local, navegadores e inicios fallidos (Windows)
+
+- **Carpetas compartidas (DAT-04):** de cada carpeta compartida (sin las administrativas como `C$`) se leen los permisos del recurso y de la carpeta, sin abrir ningún fichero. Se señalan las que dan acceso a «Todos», «Usuarios», «Usuarios autenticados» o «Usuarios del dominio»: escritura para cualquiera es no cumple; solo lectura, parcial. Los NAS no se ven desde los equipos.
+- **Administrador local y LAPS (ACC-07):** se listan las cuentas locales (nombre, si está activa y fechas, nunca la contraseña) y si LAPS (Windows LAPS o el antiguo) gestiona la contraseña del administrador. Si varios equipos tienen un administrador local activo sin LAPS, se avisa de que probablemente comparten contraseña. No se prueba ninguna contraseña.
+- **Navegadores (PAR-07):** con la lista de programas se comparan las versiones de Chrome, Edge y Firefox con la versión actual estimada (Chrome y Edge cada 4 semanas desde la 159 del 2-dic-2026; Firefox cada 2 semanas desde la 155 del 1-sep-2026), y se leen las directivas que bloquean su actualización.
+- **Inicios fallidos (INC-04):** con permisos de administrador, resumen de los eventos 4625 de los últimos 7 días (cuántos por cuenta, por origen y por tipo, sin guardar cada evento). Intentos desde IP públicas son no cumple; 20 o más contra una cuenta, parcial. Tiene más sentido en servidores y en equipos con escritorio remoto.
+
 ## Routers de operadora
 
 Para identificar el router, la página web de cada dispositivo se lee igual que la vería un navegador: título, cabecera `Server`, realm y un trozo del texto visible. Si redirige a su página de acceso, se sigue la redirección una vez, solo dentro del mismo dispositivo. Nunca se envían contraseñas.

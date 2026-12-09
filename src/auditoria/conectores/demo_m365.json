@@ -1139,5 +1139,757 @@
         "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
       ]
     }
+  },
+  "/auditLogs/signIns": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#auditLogs/signIns",
+    "value": [
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:3}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:3}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:3}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:3}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:4}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:4}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:4}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:4}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:5}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:5}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:5}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:5}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:6}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "laura.admon@talleresdemo.es",
+        "createdDateTime": "{hace:6}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "jordi.taller@talleresdemo.es",
+        "createdDateTime": "{hace:6}",
+        "ipAddress": "88.12.40.7",
+        "location": {
+          "city": "Sabadell",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Mobile Apps and Desktop clients"
+      },
+      {
+        "userPrincipalName": "pedro.comercial@talleresdemo.es",
+        "createdDateTime": "{hace:6}",
+        "ipAddress": "83.45.110.20",
+        "location": {
+          "city": "Madrid",
+          "countryOrRegion": "ES"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "marta.gerente@talleresdemo.es",
+        "createdDateTime": "{hace:4}",
+        "ipAddress": "172.58.12.9",
+        "location": {
+          "city": "Miami",
+          "countryOrRegion": "US"
+        },
+        "status": {
+          "errorCode": 0,
+          "failureReason": null
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "185.220.101.30",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "185.220.101.31",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "185.220.101.32",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "185.220.101.33",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "185.220.101.34",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "185.220.101.35",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "185.220.101.36",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "185.220.101.37",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "185.220.101.38",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "185.220.101.39",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "185.220.101.40",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:2}",
+        "ipAddress": "185.220.101.41",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:0}",
+        "ipAddress": "185.220.101.42",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      },
+      {
+        "userPrincipalName": "recepcion@talleresdemo.es",
+        "createdDateTime": "{hace:1}",
+        "ipAddress": "185.220.101.43",
+        "location": {
+          "city": "Amsterdam",
+          "countryOrRegion": "NL"
+        },
+        "status": {
+          "errorCode": 50126,
+          "failureReason": "Invalid username or password or Invalid on-premise username or password."
+        },
+        "riskLevelDuringSignIn": "none",
+        "riskState": "none",
+        "clientAppUsed": "Browser"
+      }
+    ]
+  },
+  "/devices": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#devices",
+    "value": [
+      {
+        "id": "e1",
+        "displayName": "iPhone de Marta",
+        "operatingSystem": "iOS",
+        "operatingSystemVersion": "27.1.1",
+        "isManaged": false,
+        "isCompliant": null,
+        "approximateLastSignInDateTime": "{hace:0}",
+        "trustType": "Workplace"
+      },
+      {
+        "id": "e2",
+        "displayName": "Galaxy A12 de Jordi",
+        "operatingSystem": "Android",
+        "operatingSystemVersion": "12.0",
+        "isManaged": false,
+        "isCompliant": null,
+        "approximateLastSignInDateTime": "{hace:1}",
+        "trustType": "Workplace"
+      },
+      {
+        "id": "e3",
+        "displayName": "iPhone de Pedro",
+        "operatingSystem": "iOS",
+        "operatingSystemVersion": "26.7",
+        "isManaged": false,
+        "isCompliant": null,
+        "approximateLastSignInDateTime": "{hace:2}",
+        "trustType": "Workplace"
+      },
+      {
+        "id": "e4",
+        "displayName": "iPhone antiguo",
+        "operatingSystem": "iOS",
+        "operatingSystemVersion": "15.8",
+        "isManaged": false,
+        "isCompliant": null,
+        "approximateLastSignInDateTime": "{hace:200}",
+        "trustType": "Workplace"
+      },
+      {
+        "id": "e5",
+        "displayName": "TD-ADMON",
+        "operatingSystem": "Windows",
+        "operatingSystemVersion": "10.0.26100.6584",
+        "isManaged": true,
+        "isCompliant": true,
+        "approximateLastSignInDateTime": "{hace:0}",
+        "trustType": "AzureAd"
+      }
+    ]
+  },
+  "/deviceAppManagement/managedAppPolicies": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#deviceAppManagement/managedAppPolicies",
+    "value": []
   }
 }
