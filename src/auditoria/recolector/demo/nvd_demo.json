@@ -1,18 +1,158 @@
 {
   "_descripcion": "Respuestas de ejemplo con el formato de la API 2.0 del NVD para la demostración (sin conexión). CVE ilustrativos.",
-  "kev": [],
+  "kev": [
+    "CVE-2023-26369",
+    "CVE-2023-38831"
+  ],
   "productos": {
     "lighttpd:lighttpd": [
-      {"cve": {"id": "CVE-2018-19052",
-               "descriptions": [{"lang": "en", "value": "Path traversal in mod_alias_physical_handler in lighttpd before 1.4.50 when an alias ends without a slash."}],
-               "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 7.5}}]},
-               "configurations": [{"nodes": [{"cpeMatch": [{"vulnerable": true, "criteria": "cpe:2.3:a:lighttpd:lighttpd:*:*:*:*:*:*:*:*", "versionEndExcluding": "1.4.50"}]}]}]}}
+      {
+        "cve": {
+          "id": "CVE-2018-19052",
+          "descriptions": [
+            {
+              "lang": "en",
+              "value": "Path traversal in mod_alias_physical_handler in lighttpd before 1.4.50 when an alias ends without a slash."
+            }
+          ],
+          "metrics": {
+            "cvssMetricV31": [
+              {
+                "cvssData": {
+                  "baseScore": 7.5
+                }
+              }
+            ]
+          },
+          "configurations": [
+            {
+              "nodes": [
+                {
+                  "cpeMatch": [
+                    {
+                      "vulnerable": true,
+                      "criteria": "cpe:2.3:a:lighttpd:lighttpd:*:*:*:*:*:*:*:*",
+                      "versionEndExcluding": "1.4.50"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
     ],
     "dropbear_ssh_project:dropbear_ssh": [
-      {"cve": {"id": "CVE-2018-15599",
-               "descriptions": [{"lang": "en", "value": "User enumeration in Dropbear SSH through 2018.76 via a malformed packet."}],
-               "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 5.3}}]},
-               "configurations": [{"nodes": [{"cpeMatch": [{"vulnerable": true, "criteria": "cpe:2.3:a:dropbear_ssh_project:dropbear_ssh:*:*:*:*:*:*:*:*", "versionEndIncluding": "2018.76"}]}]}]}}
+      {
+        "cve": {
+          "id": "CVE-2018-15599",
+          "descriptions": [
+            {
+              "lang": "en",
+              "value": "User enumeration in Dropbear SSH through 2018.76 via a malformed packet."
+            }
+          ],
+          "metrics": {
+            "cvssMetricV31": [
+              {
+                "cvssData": {
+                  "baseScore": 5.3
+                }
+              }
+            ]
+          },
+          "configurations": [
+            {
+              "nodes": [
+                {
+                  "cpeMatch": [
+                    {
+                      "vulnerable": true,
+                      "criteria": "cpe:2.3:a:dropbear_ssh_project:dropbear_ssh:*:*:*:*:*:*:*:*",
+                      "versionEndIncluding": "2018.76"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "rarlab:winrar": [
+      {
+        "cve": {
+          "id": "CVE-2023-38831",
+          "descriptions": [
+            {
+              "lang": "en",
+              "value": "RARLAB WinRAR before 6.23 allows attackers to execute arbitrary code when a user attempts to view a benign file within a ZIP archive."
+            }
+          ],
+          "metrics": {
+            "cvssMetricV31": [
+              {
+                "cvssData": {
+                  "baseScore": 7.8
+                }
+              }
+            ]
+          },
+          "configurations": [
+            {
+              "nodes": [
+                {
+                  "cpeMatch": [
+                    {
+                      "vulnerable": true,
+                      "criteria": "cpe:2.3:a:rarlab:winrar:*:*:*:*:*:*:*:*",
+                      "versionEndExcluding": "6.23"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "adobe:acrobat_reader_dc": [
+      {
+        "cve": {
+          "id": "CVE-2023-26369",
+          "descriptions": [
+            {
+              "lang": "en",
+              "value": "Acrobat Reader versions 23.003.20284 and earlier are affected by an out-of-bounds write vulnerability that could result in arbitrary code execution."
+            }
+          ],
+          "metrics": {
+            "cvssMetricV31": [
+              {
+                "cvssData": {
+                  "baseScore": 7.8
+                }
+              }
+            ]
+          },
+          "configurations": [
+            {
+              "nodes": [
+                {
+                  "cpeMatch": [
+                    {
+                      "vulnerable": true,
+                      "criteria": "cpe:2.3:a:adobe:acrobat_reader_dc:*:*:*:*:continuous:*:*:*",
+                      "versionStartIncluding": "20.001.20000",
+                      "versionEndIncluding": "23.003.20284"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
     ]
   }
 }
