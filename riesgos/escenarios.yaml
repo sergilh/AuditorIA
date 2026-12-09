@@ -198,6 +198,6 @@
   probabilidad_base: 4
   impacto: 3
   dimensiones: [confidencialidad, integridad]
-  controles: [IA-01, IA-02, IA-03, IA-04, IA-05, IA-06, DAT-01, GOB-02]
+  controles: [IA-01, IA-02, IA-03, IA-04, IA-05, IA-06, IA-07, DAT-01, GOB-02]
   ajustes:
     datos_sensibles: {impacto: 1}

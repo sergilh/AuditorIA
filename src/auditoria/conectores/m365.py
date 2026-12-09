@@ -101,6 +101,21 @@ class DatosM365:
         return self._consultar("perfiles_puntuacion", lambda: self.graph.listar(
             "/security/secureScoreControlProfiles"), "Falta el permiso SecurityEvents.Read.All.")
 
+    def permisos_delegados(self) -> list[dict] | None:
+        return self._consultar("permisos_delegados", lambda: self.graph.listar("/oauth2PermissionGrants"),
+                               "Falta el permiso Directory.Read.All.")
+
+    def aplicacion(self, sp_id: str) -> dict | None:
+        try:
+            return self.graph.obtener(f"/servicePrincipals/{sp_id}?$select=id,appId,displayName,publisherName,"
+                                      "appOwnerOrganizationId,verifiedPublisher")
+        except ErrorGraph:
+            return None
+
+    def politica_autorizacion(self) -> dict | None:
+        return self._consultar("politica_autorizacion", lambda: self.graph.obtener("/policies/authorizationPolicy"),
+                               "Falta el permiso Policy.Read.All.")
+
     def reglas_buzon(self, usuario_id: str) -> list[dict] | None:
         """Un usuario sin buzón (sin licencia de Exchange) da 404: se ignora."""
         try:
@@ -408,6 +423,51 @@ def puntuacion_seguridad(datos: DatosM365) -> Resultado | None:
     return Resultado(estado, resumen + ".", detalles, evidencia)
 
 
+def _consentimiento(politica: dict | None) -> str | None:
+    if not politica:
+        return None
+    asignadas = (politica.get("defaultUserRolePermissions") or {}).get("permissionGrantPoliciesAssigned")
+    if asignadas is None:
+        return None
+    if any("legacy" in p for p in asignadas):
+        return "todos"
+    if any(p.startswith("ManagePermissionGrantsForSelf.") for p in asignadas):
+        return "verificados"
+    return "ninguno"
+
+
+def apps_ia(datos: DatosM365) -> Resultado | None:
+    """IA-07: aplicaciones de IA de terceros con permisos sobre el correo, los archivos o el calendario."""
+    from auditoria.conectores.apps_ia import MICROSOFT, AppIA, es_ia, evaluar
+
+    concesiones = datos.permisos_delegados()
+    if concesiones is None:
+        return None
+    apps: dict[str, AppIA] = {}
+    for c in concesiones:
+        sp_id = c.get("clientId")
+        if not sp_id:
+            continue
+        if sp_id not in apps:
+            sp = datos.aplicacion(sp_id) or {}
+            nombre, editor = sp.get("displayName") or "", sp.get("publisherName") or ""
+            if sp.get("appOwnerOrganizationId") == MICROSOFT or not es_ia(nombre, editor):
+                apps[sp_id] = None
+                continue
+            apps[sp_id] = AppIA(nombre=nombre, editor=editor,
+                                verificado=bool((sp.get("verifiedPublisher") or {}).get("verifiedPublisherId")))
+        app = apps[sp_id]
+        if app is None:
+            continue
+        if c.get("consentType") == "AllPrincipals":
+            app.toda_la_empresa = True
+        else:
+            app.usuarios += 1
+        app.permisos += [p for p in (c.get("scope") or "").split() if p not in app.permisos]
+    return evaluar([a for a in apps.values() if a], _consentimiento(datos.politica_autorizacion()),
+                   "Microsoft 365")
+
+
 COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "MFA-01": mfa_usuarios,
     "MFA-02": mfa_admins,
@@ -418,6 +478,7 @@ COMPROBACIONES_M365: dict[str, Callable[[DatosM365], Resultado | None]] = {
     "COR-06": reenvio_externo,
     "MFA-05": autenticacion_heredada,
     "GOB-05": puntuacion_seguridad,
+    "IA-07": apps_ia,
 }
 
 

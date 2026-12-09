@@ -37,7 +37,8 @@ HERRAMIENTAS = {
 }
 
 TEXTO_TIPO = {"nube": "en la nube", "local": "local, los datos no salen del equipo",
-              "sin_garantias": "proveedor sin garantías de protección de datos en la UE"}
+              "sin_garantias": "proveedor sin garantías de protección de datos en la UE",
+              "extension": "extensión del navegador"}
 
 
 def detectar(software) -> list[dict]:
@@ -51,4 +52,21 @@ def detectar(software) -> list[dict]:
                 encontradas.append({"herramienta": herramienta, "tipo": tipo, "programa": nombre,
                                     "version": s.get("version") if isinstance(s, dict) else None})
                 break
+    return encontradas
+
+
+def detectar_extensiones(extensiones) -> list[dict]:
+    """Extensiones de IA de Chrome, Edge o Brave: [{herramienta, tipo, navegador, todas_las_webs, perfiles}]."""
+    from auditoria.conectores.apps_ia import PATRON_IA, SIN_GARANTIAS
+
+    encontradas = []
+    for e in extensiones if isinstance(extensiones, list) else [extensiones] if isinstance(extensiones, dict) else []:
+        if not isinstance(e, dict):
+            continue
+        nombre = str(e.get("nombre") or "").strip()
+        if not nombre or not PATRON_IA.search(nombre):
+            continue
+        encontradas.append({"herramienta": nombre[:80], "tipo": "sin_garantias" if SIN_GARANTIAS.search(nombre)
+                            else "extension", "navegador": e.get("navegador"), "version": e.get("version"),
+                            "todas_las_webs": bool(e.get("todas_las_webs")), "perfiles": e.get("perfiles") or 1})
     return encontradas

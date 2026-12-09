@@ -392,11 +392,16 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         "soportado": equipo.soportado, "dias_ultimo_parche": equipo.dias_ultimo_parche,
         "actualizaciones_auto": equipo.actualizaciones_auto})
     ev("software", "parches", "software_instalado", {"software": _lista(d.get("software"))})
-    if d.get("software") is not None:
-        from auditoria.recolector.ia import detectar
+    if d.get("software") is not None or d.get("extensiones") is not None:
+        from auditoria.recolector.ia import detectar, detectar_extensiones
 
-        ev("ia", "ia", "equipo_ia", {"herramientas": detectar(_lista(d.get("software"))),
-                                     "nota": "Solo programas instalados; el uso desde el navegador no se ve."})
+        extensiones = detectar_extensiones(_lista(d.get("extensiones"))) if d.get("extensiones") is not None else None
+        ev("ia", "ia", "equipo_ia", {
+            "herramientas": detectar(_lista(d.get("software"))) + (extensiones or []),
+            "extensiones_revisadas": d.get("extensiones") is not None,
+            "nota": ("Programas instalados y extensiones del navegador; el uso de webs de IA no se ve."
+                     if extensiones is not None else
+                     "Solo programas instalados; el uso desde el navegador no se ve.")})
     ev("proteccion", "equipos", "equipo_proteccion", {
         "normalizado": {k: norm[k] for k in ("tipo", "antivirus_ok", "antivirus", "cortafuegos_ok", "cifrado_ok",
                                               "bloqueo_segundos", "bloqueo_conocido", "administradores", "macros",

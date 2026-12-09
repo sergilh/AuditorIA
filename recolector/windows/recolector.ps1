@@ -249,6 +249,60 @@ $software = Intentar "software" {
     $lista | Sort-Object { $_.nombre }
 }
 
+# --- Extensiones del navegador -----------------------------------------------------------------------
+# Chrome, Edge y Brave de todos los usuarios del equipo: nombre, versión y si pueden leer todas las webs.
+# Solo se lee el manifest.json de cada extensión (ni historial, ni contraseñas, ni datos de navegación).
+$extensiones = Intentar "extensiones" {
+    $navegadores = [ordered]@{
+        "Chrome" = "Google\Chrome\User Data"; "Edge" = "Microsoft\Edge\User Data"; "Brave" = "BraveSoftware\Brave-Browser\User Data"
+    }
+    $todasWebs = "<all_urls>", "*://*/*", "http://*/*", "https://*/*"
+    $vistas = [ordered]@{}
+    $carpetasUsuario = @(Get-ChildItem "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notin "Public", "Default", "Default User", "All Users" })
+    foreach ($u in $carpetasUsuario) {
+        foreach ($nav in $navegadores.Keys) {
+            $raizNav = Join-Path $u.FullName ("AppData\Local\" + $navegadores[$nav])
+            if (-not (Test-Path -LiteralPath $raizNav)) { continue }
+            $perfilesNav = @(Get-ChildItem -LiteralPath $raizNav -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -eq "Default" -or $_.Name -like "Profile *" })
+            foreach ($perfil in $perfilesNav) {
+                foreach ($ext in Get-ChildItem -LiteralPath (Join-Path $perfil.FullName "Extensions") -Directory -ErrorAction SilentlyContinue) {
+                    $ver = Get-ChildItem -LiteralPath $ext.FullName -Directory -ErrorAction SilentlyContinue |
+                        Sort-Object Name -Descending | Select-Object -First 1
+                    if (-not $ver) { continue }
+                    $manifiesto = Join-Path $ver.FullName "manifest.json"
+                    if (-not (Test-Path -LiteralPath $manifiesto)) { continue }
+                    try { $m = [IO.File]::ReadAllText($manifiesto) | ConvertFrom-Json } catch { continue }
+                    $nombreExt = "$($m.name)"
+                    if ($nombreExt -match "^__MSG_(.+)__$") {
+                        $claveMsg = $Matches[1]
+                        $idioma = if ($m.default_locale) { "$($m.default_locale)" } else { "en" }
+                        $mensajes = Join-Path $ver.FullName "_locales\$idioma\messages.json"
+                        if (Test-Path -LiteralPath $mensajes) {
+                            try {
+                                $textos = [IO.File]::ReadAllText($mensajes) | ConvertFrom-Json
+                                $prop = $textos.PSObject.Properties | Where-Object { $_.Name -ieq $claveMsg } | Select-Object -First 1
+                                if ($prop) { $nombreExt = "$($prop.Value.message)" }
+                            } catch { }
+                        }
+                    }
+                    $patrones = @($m.permissions) + @($m.host_permissions) + @($m.content_scripts | ForEach-Object { $_.matches })
+                    $todas = [bool](@($patrones | Where-Object { "$_" -in $todasWebs }).Count)
+                    $claveExt = "$nav|$($ext.Name)"
+                    if ($vistas.Contains($claveExt)) {
+                        $vistas[$claveExt]["perfiles"] = $vistas[$claveExt]["perfiles"] + 1
+                    } else {
+                        $vistas[$claveExt] = [ordered]@{ navegador = $nav; id = $ext.Name; nombre = $nombreExt;
+                            version = "$($m.version)"; todas_las_webs = $todas; perfiles = 1 }
+                    }
+                }
+            }
+        }
+    }
+    , @($vistas.Values)
+}
+
 # --- Copias de seguridad ------------------------------------------------------------------------------
 $copias = Intentar "copias" {
     $patron = "Veeam|Acronis|Cobian|Backblaze|Carbonite|Macrium|EaseUS|Duplicati|Synology|Arcserve|Iperius|Datto|Nakivo|AOMEI|Paragon|Bacula|IDrive|Altaro|Code42|Druva|CrashPlan|Ahsay"
@@ -575,6 +629,7 @@ $resultado = [ordered]@{
     wifi              = $wifi
     copias            = $copias
     software          = $software
+    extensiones       = $extensiones
     red               = $redLocal
     directorio        = $directorio
     errores           = $errores

@@ -78,6 +78,12 @@ Con la lista de programas instalados se detectan herramientas de IA (ChatGPT, Cl
 - **IA-01**: si hay alguna, queda *parcial* hasta confirmar que está aprobada y con qué datos se usa. Si no hay ninguna, no se concluye nada, porque el uso desde el navegador no se ve.
 - **IA-02**: proveedores que tratan los datos fuera de la UE sin garantías del RGPD (DeepSeek, Doubao, Kimi, Qwen) → *no cumple*. Del resto no se sabe desde el equipo si la cuenta es gratuita o de empresa: se pide prueba.
 
+En Windows también se leen las **extensiones de Chrome, Edge y Brave** de todos los usuarios (solo su `manifest.json`: nombre, versión y si pueden leer todas las webs; nunca historial, cookies ni contraseñas). Las de IA que leen todas las webs se señalan en IA-01, porque pueden enviar al proveedor lo que se ve en pantalla. En Mac aún no se leen.
+
+**IA-07** (apps de IA conectadas al correo, el calendario o los archivos) se comprueba con los conectores de Microsoft 365 y Google Workspace, no con el recolector.
+
+`auditoria documento normas-ia DOMINIO` (o el botón «Normas de uso de IA» del panel) genera una plantilla de normas de uso de la IA con las herramientas encontradas, para que el cliente la complete y la firme. Rellenada, sirve de prueba para IA-03.
+
 Las normas de uso de la IA (IA-03) se revisan con el modelo `uso_ia` de `politicas/modelos.yaml`; formación (IA-04), supervisión humana (IA-05) y avisos del art. 50 del Reglamento de IA (IA-06), con pruebas o entrevista.
 
 ## Routers de operadora

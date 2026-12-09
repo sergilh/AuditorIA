@@ -772,14 +772,22 @@ def herramientas_ia(eqs, _inst):
 
     con_lista = [e for e in eqs if e.get("ia") is not None]
     usos: dict[str, tuple[str, list[str]]] = {}
+    todas_webs: set[str] = set()
     for e in con_lista:
         for h in e["ia"]:
             usos.setdefault(h["herramienta"], (h["tipo"], []))[1].append(e["nombre"])
+            if h.get("todas_las_webs"):
+                todas_webs.add(h["herramienta"])
     if not usos:
         return None
-    detalles = [f"{h} ({TEXTO_TIPO.get(t, t)}): {', '.join(n)}" for h, (t, n) in sorted(usos.items())]
-    detalles.append("Solo se ven los programas instalados: el uso desde el navegador o con extensiones no aparece.")
+    detalles = [f"{h} ({TEXTO_TIPO.get(t, t)}{', puede leer todas las webs que se abren' if h in todas_webs else ''}): "
+                f"{', '.join(n)}" for h, (t, n) in sorted(usos.items())]
+    detalles.append("Se ven los programas instalados y las extensiones de Chrome, Edge y Brave; el uso de webs de IA "
+                    "(chatgpt.com, gemini.google.com...) no aparece.")
     equipos = {n for _, ns in usos.values() for n in ns}
+    if todas_webs:
+        detalles.insert(0, "Las extensiones que leen todas las webs pueden enviar al proveedor de IA lo que se ve en "
+                           "pantalla: correo web, programas de gestión, datos de clientes.")
     una = len(usos) == 1
     resumen = (f"Hay {_cuantos(len(usos), 'herramienta de IA instalada', 'herramientas de IA instaladas')} en "
                f"{_cuantos(len(equipos), 'equipo', 'equipos')}: confirmar que "

@@ -31,7 +31,7 @@ def test_demo_premium_recorre_paginas_y_concluye(catalogo):
 def test_demo_sin_licencias_premium(catalogo):
     hallazgos, faltan = evaluar_m365(ClienteGraphDemo("estandar", AHORA), catalogo, AHORA)
     # lo único que no necesita P1 ni Intune
-    assert [h.control_id for h in hallazgos] == ["COR-06", "MFA-05", "GOB-05"]
+    assert [h.control_id for h in hallazgos] == ["COR-06", "MFA-05", "GOB-05", "IA-07"]
     assert "Entra ID P1" in faltan["registro_mfa"] and "Intune" in faltan["equipos"]
     assert "inicio_sesion" in faltan
 

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from auditoria.conectores.google import ADMIN, GMAIL, ClienteGoogle, ErrorGoogle
+from auditoria.conectores.google import ADMIN, GMAIL, INFORMES, ClienteGoogle, ErrorGoogle
 from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
@@ -50,6 +50,12 @@ class DatosWorkspace:
                 a["domainAliasName"].lower() for d in dominios for a in d.get("domainAliases") or []]
 
         return self._consultar("dominios", leer, "Falta autorizar el ámbito admin.directory.domain.readonly.")
+
+    def autorizaciones(self) -> list[dict] | None:
+        """Apps de terceros que los usuarios han autorizado con su cuenta (últimos 180 días)."""
+        return self._consultar("autorizaciones", lambda: self.cliente.listar(
+            f"{INFORMES}/activity/users/all/applications/token?eventName=authorize&maxResults=1000", "items"),
+            "Falta autorizar el ámbito admin.reports.audit.readonly.")
 
     def reenvio(self, correo: str) -> tuple[dict | None, list[dict]]:
         """(reenvío automático, filtros) del buzón; vacío si el usuario no tiene Gmail."""
@@ -173,11 +179,39 @@ def reenvio_externo(datos: DatosWorkspace) -> Resultado | None:
                      [f"Reenvíos: {_lista(hallados, 20)}"], {"reenvios_externos": len(hallados)})
 
 
+def apps_ia(datos: DatosWorkspace) -> Resultado | None:
+    """IA-07: aplicaciones de IA que los usuarios han conectado a su cuenta de Google."""
+    from auditoria.conectores.apps_ia import AppIA, es_ia, evaluar
+
+    eventos = datos.autorizaciones()
+    if eventos is None:
+        return None
+    apps: dict[str, AppIA] = {}
+    personas: dict[str, set[str]] = {}
+    for item in eventos:
+        quien = (item.get("actor") or {}).get("email") or "?"
+        for ev in item.get("events") or []:
+            p = {x.get("name"): x.get("value") or x.get("multiValue") for x in ev.get("parameters") or []}
+            nombre = str(p.get("app_name") or "")
+            if not nombre or not es_ia(nombre):
+                continue
+            clave = str(p.get("client_id") or nombre)
+            app = apps.setdefault(clave, AppIA(nombre=nombre))
+            personas.setdefault(clave, set()).add(quien)
+            alcances = p.get("scope") or []
+            app.permisos += [s for s in (alcances if isinstance(alcances, list) else str(alcances).split())
+                             if s not in app.permisos]
+    for clave, app in apps.items():
+        app.usuarios = len(personas[clave])
+    return evaluar(list(apps.values()), None, "Google Workspace")
+
+
 COMPROBACIONES_WORKSPACE: dict[str, Callable[[DatosWorkspace], Resultado | None]] = {
     "MFA-01": mfa_usuarios,
     "MFA-02": mfa_admins,
     "ACC-02": cuentas_inactivas,
     "COR-06": reenvio_externo,
+    "IA-07": apps_ia,
 }
 
 

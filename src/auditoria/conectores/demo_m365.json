@@ -1033,5 +1033,111 @@
     "isUnmanagedSyncAppForTenantRestricted": false,
     "isLegacyAuthProtocolsEnabled": true,
     "tenantDefaultTimezone": "(UTC+01:00) Brussels, Copenhagen, Madrid, Paris"
+  },
+  "/oauth2PermissionGrants": [
+    {
+      "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#oauth2PermissionGrants",
+      "value": [
+        {
+          "id": "grant-1",
+          "clientId": "7a1e0001-0000-4000-8000-0000000000a1",
+          "consentType": "Principal",
+          "principalId": "5f1a2c30-0001-4d6e-9a11-0000000000a1",
+          "resourceId": "00000003-graph",
+          "scope": "openid profile offline_access User.Read Calendars.Read OnlineMeetings.Read Mail.Read"
+        },
+        {
+          "id": "grant-2",
+          "clientId": "7a1e0001-0000-4000-8000-0000000000a1",
+          "consentType": "Principal",
+          "principalId": "5f1a2c30-0002-4d6e-9a11-0000000000a2",
+          "resourceId": "00000003-graph",
+          "scope": "openid profile offline_access User.Read Calendars.Read OnlineMeetings.Read"
+        },
+        {
+          "id": "grant-3",
+          "clientId": "7a1e0002-0000-4000-8000-0000000000a2",
+          "consentType": "Principal",
+          "principalId": "5f1a2c30-0004-4d6e-9a11-0000000000a4",
+          "resourceId": "00000003-graph",
+          "scope": "openid profile offline_access User.Read Files.Read.All Sites.Read.All Mail.Read"
+        },
+        {
+          "id": "grant-4",
+          "clientId": "7a1e0003-0000-4000-8000-0000000000a3",
+          "consentType": "AllPrincipals",
+          "principalId": null,
+          "resourceId": "00000003-graph",
+          "scope": "User.Read Contacts.Read"
+        },
+        {
+          "id": "grant-5",
+          "clientId": "7a1e0004-0000-4000-8000-0000000000a4",
+          "consentType": "AllPrincipals",
+          "principalId": null,
+          "resourceId": "00000003-graph",
+          "scope": "User.Read Chat.Read"
+        }
+      ]
+    }
+  ],
+  "/servicePrincipals/7a1e0001-0000-4000-8000-0000000000a1": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals/$entity",
+    "id": "7a1e0001-0000-4000-8000-0000000000a1",
+    "appId": "aa1e0001-0000-4000-8000-0000000000a1",
+    "displayName": "Otter.ai",
+    "publisherName": "Otter.ai",
+    "appOwnerOrganizationId": "0d0c4ad7-0000-4000-8000-000000000001",
+    "verifiedPublisher": {
+      "displayName": "Otter.ai",
+      "verifiedPublisherId": "1234567"
+    }
+  },
+  "/servicePrincipals/7a1e0002-0000-4000-8000-0000000000a2": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals/$entity",
+    "id": "7a1e0002-0000-4000-8000-0000000000a2",
+    "appId": "aa1e0002-0000-4000-8000-0000000000a2",
+    "displayName": "ChatGPT connector",
+    "publisherName": "OpenAI",
+    "appOwnerOrganizationId": "0d0c4ad7-0000-4000-8000-000000000002",
+    "verifiedPublisher": {
+      "displayName": "OpenAI",
+      "verifiedPublisherId": "1234567"
+    }
+  },
+  "/servicePrincipals/7a1e0003-0000-4000-8000-0000000000a3": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals/$entity",
+    "id": "7a1e0003-0000-4000-8000-0000000000a3",
+    "appId": "aa1e0003-0000-4000-8000-0000000000a3",
+    "displayName": "Gestor de clientes",
+    "publisherName": "ProveedorCRM",
+    "appOwnerOrganizationId": "0d0c4ad7-0000-4000-8000-000000000003",
+    "verifiedPublisher": {
+      "displayName": null,
+      "verifiedPublisherId": null
+    }
+  },
+  "/servicePrincipals/7a1e0004-0000-4000-8000-0000000000a4": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#servicePrincipals/$entity",
+    "id": "7a1e0004-0000-4000-8000-0000000000a4",
+    "appId": "aa1e0004-0000-4000-8000-0000000000a4",
+    "displayName": "Microsoft Teams Copilot",
+    "publisherName": "Microsoft Corporation",
+    "appOwnerOrganizationId": "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
+    "verifiedPublisher": {
+      "displayName": "Microsoft Corporation",
+      "verifiedPublisherId": "1234567"
+    }
+  },
+  "/policies/authorizationPolicy": {
+    "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#policies/authorizationPolicy/$entity",
+    "id": "authorizationPolicy",
+    "displayName": "Authorization Policy",
+    "defaultUserRolePermissions": {
+      "allowedToCreateApps": true,
+      "permissionGrantPoliciesAssigned": [
+        "ManagePermissionGrantsForSelf.microsoft-user-default-legacy"
+      ]
+    }
   }
 }
