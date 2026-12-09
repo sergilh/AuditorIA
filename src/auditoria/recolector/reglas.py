@@ -440,7 +440,7 @@ AUDITORIA_WINDOWS = {
     "{0CCE9237-69AE-11D9-BED3-505054503030}": ("gestión de grupos de seguridad", 1),
 }
 DIAS_REGISTROS = 90
-_HORA_LOCAL = re.compile(r"CMOS|Free-running|Reloj|VM IC Time", re.I)
+_HORA_LOCAL = re.compile(r"CMOS|Free-running|Reloj", re.I)
 
 
 def _problemas_registros(e: dict) -> tuple[list[str], bool]:

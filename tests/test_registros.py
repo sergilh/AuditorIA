@@ -35,6 +35,10 @@ def test_clasificacion():
     # Sense sin alta en Defender for Endpoint (OnboardingState) no es EDR: el servicio viene con Windows.
     assert de_windows({"servicios_vigilancia": [{"nombre": "Sense", "estado": "Running"}]})["edr"] == []
     assert de_windows(None) is None
+    seguridad_windows = {"nombre": "SecurityHealthService", "mostrar": "Servicio de Seguridad de Windows", "estado": "Running"}
+    assert de_windows({"servicios_vigilancia": [seguridad_windows]})["agentes_registros"] == []
+    mma = {"nombre": "HealthService", "mostrar": "Microsoft Monitoring Agent", "estado": "Running"}
+    assert de_windows({"servicios_vigilancia": [mma]})["agentes_registros"] == ["Microsoft Monitoring Agent"]
     lin = de_linux(["CrowdStrike Falcon", "ClamAV"], {"agentes": ["Wazuh", "CrowdStrike Falcon"], "reenvio_syslog": True})
     assert lin["edr"] == ["CrowdStrike Falcon"] and lin["agentes_registros"] == ["Wazuh", "Reenvío de syslog"]
 
