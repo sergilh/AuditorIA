@@ -208,3 +208,12 @@ def test_codex_se_delata_por_sus_cuentas():
 
     assert detectar_por_cuentas([{"nombre": "CodexSandboxOnline"}])[0]["herramienta"] == "Codex (OpenAI)"
     assert detectar_por_cuentas([{"nombre": "serki"}]) == []
+
+
+def test_macros_no_aplican_sin_office():
+    from auditoria.recolector.reglas import macros
+
+    sin = {"nombre": "PC1", "macros": "predeterminado", "software": [{"nombre": "Node.js"}]}
+    assert macros([sin], None).estado == Estado.NO_APLICA
+    con = {**sin, "software": [{"nombre": "Microsoft 365 - es-es"}]}
+    assert macros([con], None).estado == Estado.PARCIAL

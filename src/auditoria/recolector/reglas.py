@@ -141,10 +141,25 @@ def administradores(eqs, _inst):
     return r
 
 
+_OFFICE = re.compile(r"Microsoft (Office|365)|Office 16|Microsoft (Word|Excel|PowerPoint)\b|LibreOffice", re.I)
+
+
+def _sin_office(e) -> bool:
+    """Equipo con la lista de programas leída y sin Office (ni LibreOffice): las macros no le afectan."""
+    programas = _lista_ps(e.get("software"))
+    return bool(programas) and not any(_OFFICE.search(str((p or {}).get("nombre") or "")) for p in programas
+                                       if isinstance(p, dict))
+
+
 def macros(eqs, _inst):
     windows = [e for e in eqs if e.get("macros") is not None]
     if not windows:
         return None
+    sin_office = [e["nombre"] for e in windows if _sin_office(e)]
+    windows = [e for e in windows if e["nombre"] not in sin_office]
+    if not windows:
+        return Resultado(Estado.NO_APLICA, "Ningún equipo revisado tiene Office instalado: las macros no aplican.",
+                         [f"Sin Office: {', '.join(sin_office)}"], {"sin_office": len(sin_office)})
     directiva = [e["nombre"] for e in windows if e["macros"] == "directiva"]
     permitidas = [e["nombre"] for e in windows if e["macros"] == "permitidas"]
     defecto = [e["nombre"] for e in windows if e["macros"] == "predeterminado"]
@@ -1506,6 +1521,10 @@ def _laps_activo(laps: dict | None) -> bool:
         str(laps.get("heredado")) == "1"
 
 
+_ADMIN_GENERICO = re.compile(r"^(admin\w*|administra\w*|soporte\w*|support\w*|it|informatica\w*|sistemas|tecnico\w*|"
+                             r"local ?admin\w*)$", re.I)
+
+
 def administrador_local(eqs, _inst):
     # En un controlador de dominio no hay cuentas locales (Get-LocalUser falla): no se cuenta.
     windows = [e for e in eqs if e["so"] == "windows" and (e.get("cuentas_locales") or {}).get("cuentas")]
@@ -1513,30 +1532,52 @@ def administrador_local(eqs, _inst):
         return None
     sin_laps: list[str] = []
     cuentas_por_nombre: dict[str, list[str]] = {}
+    personales: list[str] = []
     con_laps = 0
+    # LAPS protege la cuenta de administrador que se repite en los equipos (la integrada, «soporte», «admin»...).
+    # La cuenta personal de quien usa el equipo, si solo está en ese equipo, no se reutiliza: que trabaje como
+    # administrador se valora en PRO-05, no aquí.
+    veces: dict[str, int] = {}
+    for e in windows:
+        for c in _lista_ps(e["cuentas_locales"].get("cuentas")):
+            n = str((c or {}).get("nombre") or "").lower()
+            veces[n] = veces.get(n, 0) + 1
+
+    def compartible(c) -> bool:
+        nombre = str(c.get("nombre") or "")
+        return (str(c.get("sid") or "").endswith("-500") or veces.get(nombre.lower(), 0) > 1
+                or bool(_ADMIN_GENERICO.search(nombre)))
+
     for e in windows:
         datos = e["cuentas_locales"]
-        sids_admin = {str(a.get("sid")) for a in datos.get("administradores") or [] if a.get("sid")}
-        activas = [c for c in datos.get("cuentas") or [] if c.get("activa") and str(c.get("sid")) in sids_admin]
+        sids_admin = {str(a.get("sid")) for a in _lista_ps(datos.get("administradores")) if a.get("sid")}
+        activas = [c for c in _lista_ps(datos.get("cuentas")) if c.get("activa") and str(c.get("sid")) in sids_admin]
         if _laps_activo(datos.get("laps")):
             con_laps += 1
             continue
+        personales += [f"{c.get('nombre')} en {e['nombre']}" for c in activas if not compartible(c)]
+        activas = [c for c in activas if compartible(c)]
         if activas:
             nombres = [str(c.get("nombre")) for c in activas]
             sin_laps.append(f"{e['nombre']} ({', '.join(nombres)})")
             for n in nombres:
                 cuentas_por_nombre.setdefault(n, []).append(e["nombre"])
-    evidencia = {"revisados": len(windows), "con_laps": con_laps, "sin_laps": len(sin_laps)}
+    evidencia = {"revisados": len(windows), "con_laps": con_laps, "sin_laps": len(sin_laps),
+                 "personales": len(personales)}
+    nota = ([f"Cuentas de administrador personales, que no se repiten en otros equipos: {', '.join(personales)}. "
+             "LAPS no aplica a ellas; trabajar a diario como administrador se valora en PRO-05."]
+            if personales else [])
     if not sin_laps:
         return Resultado(Estado.CUMPLE, f"{_cuantos(len(windows), 'equipo Windows', 'equipos Windows', todos=True)} "
                          f"{'tiene' if len(windows) == 1 else 'tienen'} LAPS o ninguna cuenta de administrador "
-                         "local activa.", [], evidencia)
+                         "local compartida activa.", nota, evidencia)
     detalles = [f"Administrador local activo sin LAPS: {', '.join(sin_laps)}"]
     for nombre, equipos in sorted(cuentas_por_nombre.items()):
         if len(equipos) > 1:
             detalles.append(f"La cuenta «{nombre}» es administradora en {len(equipos)} equipos "
                             f"({', '.join(equipos)}): lo habitual es que tenga la misma contraseña en todos.")
     detalles.append("No se ha probado ninguna contraseña: con LAPS cada equipo tendría una distinta que cambia sola.")
+    detalles += nota
     estado = Estado.NO_CUMPLE if len(sin_laps) > 1 else Estado.PARCIAL
     resumen = (f"{_cuantos(len(sin_laps), 'equipo', 'equipos')} con cuenta de administrador local activa y sin LAPS"
                + (": si comparten contraseña, quien entra en uno entra en todos." if len(sin_laps) > 1 else "."))

@@ -169,3 +169,18 @@ def test_recolector_no_lee_contrasenas():
     seccion = texto.split("# --- Cuentas locales y LAPS")[1].split("# --- Actualización de los navegadores")[0]
     assert "ms-Mcs-AdmPwd" not in seccion and "Get-LapsADPassword" not in seccion
     assert "Get-LapsAADPassword" not in texto and "Get-Content" not in texto.split("# --- Carpetas compartidas")[1]
+
+
+def test_laps_no_cuenta_la_cuenta_personal_del_usuario():
+    def eq(nombre, cuenta, sid_final="1001"):
+        sid = f"S-1-5-21-{nombre}-{sid_final}"
+        return _eq(nombre, cuentas_locales={"cuentas": [{"nombre": cuenta, "sid": sid, "activa": True}],
+                                            "administradores": [{"sid": sid}], "laps": {}})
+
+    # el portátil de una persona con su propia cuenta de administrador: no es un problema de LAPS
+    r = administrador_local([eq("SEERKIO", "serki")], None)
+    assert r.estado == Estado.CUMPLE and "PRO-05" in " ".join(r.detalles)
+    # la integrada, un nombre genérico o la misma cuenta en dos equipos sí
+    assert administrador_local([eq("A", "Administrador", "500")], None).estado == Estado.PARCIAL
+    assert administrador_local([eq("A", "soporte")], None).estado == Estado.PARCIAL
+    assert administrador_local([eq("A", "ana"), eq("B", "ana")], None).estado == Estado.NO_CUMPLE
