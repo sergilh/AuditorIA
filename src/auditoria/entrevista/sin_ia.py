@@ -48,6 +48,13 @@ def _preguntas(ficha: dict) -> list[str]:
 class ModeloSinIA:
     """Hace las preguntas de referencia y luego pide elegir entre los criterios escritos."""
 
+    @staticmethod
+    def respuesta_valida(mensaje: str, respuesta: str) -> bool:
+        """En la elección final solo vale un número de la lista (el entrevistador vuelve a preguntar si no)."""
+        if not mensaje.startswith("¿Qué describe mejor"):
+            return True
+        return respuesta.strip(" .)") in OPCIONES
+
     def siguiente(self, sistema: str, mensajes: list[dict]) -> Turno:
         ficha = _ficha(mensajes)
         preguntas = _preguntas(ficha)

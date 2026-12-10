@@ -19,6 +19,8 @@ from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal, ModeloCon
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo
 
+_SALIR = {"salir", "exit", "quit", "q", "terminar"}
+_ORDENES = _SALIR | {"saltar"}
 MAX_TURNOS_POR_CONTROL = 4  # la pregunta inicial y hasta 3 repreguntas
 
 AVISO_IA = (
@@ -180,9 +182,14 @@ class Entrevistador:
                 break
             self.mostrar(turno.mensaje)
             respuesta = self.preguntar("> ").strip()
-            transcripcion.append({"pregunta": turno.mensaje, "respuesta": respuesta})
             orden = respuesta.lower().strip(" .!")
-            if orden == "salir":
+            valida = getattr(self.modelo, "respuesta_valida", None)
+            while valida and orden not in _ORDENES and not valida(turno.mensaje, respuesta):
+                self.mostrar("Escribe solo el número de una de las opciones, «saltar» o «salir».")
+                respuesta = self.preguntar("> ").strip()
+                orden = respuesta.lower().strip(" .!")
+            transcripcion.append({"pregunta": turno.mensaje, "respuesta": respuesta})
+            if orden in _SALIR:
                 raise Salir
             if orden == "saltar":
                 return self._cerrar(control, transcripcion, Estado.NO_EVALUADO, "El cliente prefirió saltar este tema.", [], [])

@@ -9,7 +9,7 @@ import json
 from datetime import date
 
 from auditoria.catalogo import AREAS, ORDEN_AREAS
-from auditoria.informe import DatosInforme, _situacion, puntuacion
+from auditoria.informe import COBERTURA_PARA_BIEN, DatosInforme, _situacion, puntuacion
 from auditoria.legal import LEYES, aplica_ley, controles_de_ley
 from auditoria.modelos import Estado
 
@@ -80,9 +80,12 @@ def generar_resumen(d: DatosInforme) -> str:
     filas = []
     for area in ORDEN_AREAS:
         de_area = [c for c in controles if c.area == area]
-        p, ev, _ = puntuacion(de_area, d.hallazgos)
+        p, ev, ap = puntuacion(de_area, d.hallazgos)
         if de_area and ev:
-            filas.append([AREAS[area], p, _clase(p), f"{p} %"])
+            # Con menos de la mitad revisada, un verde no dice nada: se pinta en gris y se indica cuánto se vio.
+            poco = ev < ap * COBERTURA_PARA_BIEN
+            clase = "sin" if poco and p >= 80 else _clase(p)
+            filas.append([AREAS[area], p, clase, f"{p} %" + (f" ({ev} de {ap} revisados)" if poco else "")])
     filas.sort(key=lambda f: f[1])
     if filas:
         w(_grafico(filas))

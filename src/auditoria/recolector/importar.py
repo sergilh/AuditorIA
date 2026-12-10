@@ -78,6 +78,10 @@ def leer(ruta: Path) -> dict:
         datos = json.loads(texto)
     except json.JSONDecodeError as exc:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
+    if isinstance(datos, dict) and datos.get("sistema_operativo") == "windows":
+        # PowerShell 5.1 escribe {} cuando una sección no devolvió nada: es «sin dato», no un objeto vacío
+        # (si no, p. ej. un cifrado {} se leería como «disco sin cifrar» o unas carpetas {} como una carpeta).
+        datos = {k: (None if v == {} else v) for k, v in datos.items()}
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULNERABILIDADES:
         if datos.get("version") != 1 or not isinstance(datos.get("dispositivos"), list):
             raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades no válido.")
@@ -122,9 +126,18 @@ def _fecha(v: str | None) -> datetime | None:
         return None
 
 
+def _sin_repetir(herramientas: list[dict]) -> list[dict]:
+    vistas, salida = set(), []
+    for h in herramientas:
+        if h.get("herramienta") not in vistas:
+            vistas.add(h.get("herramienta"))
+            salida.append(h)
+    return salida
+
+
 def _lista(v) -> list:
-    """PowerShell convierte una lista de un elemento en el elemento suelto, y una vacía en null."""
-    if v is None:
+    """PowerShell convierte una lista de un elemento en el elemento suelto, y una vacía en null o en {}."""
+    if v is None or v == {}:
         return []
     return v if isinstance(v, list) else [v]
 
@@ -530,11 +543,12 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
         "actualizaciones_auto": equipo.actualizaciones_auto})
     ev("software", "parches", "software_instalado", {"software": _lista(d.get("software"))})
     if d.get("software") is not None or d.get("extensiones") is not None:
-        from auditoria.recolector.ia import detectar, detectar_extensiones
+        from auditoria.recolector.ia import detectar, detectar_extensiones, detectar_por_cuentas
 
         extensiones = detectar_extensiones(_lista(d.get("extensiones"))) if d.get("extensiones") is not None else None
         ev("ia", "ia", "equipo_ia", {
-            "herramientas": detectar(_lista(d.get("software"))) + (extensiones or []),
+            "herramientas": _sin_repetir(detectar(_lista(d.get("software"))) + (extensiones or [])
+                                         + detectar_por_cuentas(_lista(datos.get("cuentas_locales")))),
             "extensiones_revisadas": d.get("extensiones") is not None,
             "nota": ("Programas instalados y extensiones del navegador; el uso de webs de IA no se ve."
                      if extensiones is not None else

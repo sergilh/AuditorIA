@@ -124,7 +124,10 @@ def bloqueo(eqs, _inst):
             pares.append((e["nombre"], None))
         else:
             s = e["bloqueo_segundos"]
-            pares.append((e["nombre"], s is not None and s <= BLOQUEO_MAXIMO))
+            bien = s is not None and s <= BLOQUEO_MAXIMO
+            # Para quien lo revise: qué se ha visto (nada configurado o cuántos minutos).
+            visto = "" if bien else (" (nunca se bloquea solo)" if s is None else f" (se bloquea a los {s // 60} min)")
+            pares.append((e["nombre"] + visto, bien))
     return _agregado(pares, "bloqueo de sesión", "se bloquean solos en 15 minutos o menos",
                      "Sin bloqueo automático o con más de 15 minutos")
 
@@ -138,10 +141,25 @@ def administradores(eqs, _inst):
     return r
 
 
+_OFFICE = re.compile(r"Microsoft (Office|365)|Office 16|Microsoft (Word|Excel|PowerPoint)\b|LibreOffice", re.I)
+
+
+def _sin_office(e) -> bool:
+    """Equipo con la lista de programas leída y sin Office (ni LibreOffice): las macros no le afectan."""
+    programas = _lista_ps(e.get("software"))
+    return bool(programas) and not any(_OFFICE.search(str((p or {}).get("nombre") or "")) for p in programas
+                                       if isinstance(p, dict))
+
+
 def macros(eqs, _inst):
     windows = [e for e in eqs if e.get("macros") is not None]
     if not windows:
         return None
+    sin_office = [e["nombre"] for e in windows if _sin_office(e)]
+    windows = [e for e in windows if e["nombre"] not in sin_office]
+    if not windows:
+        return Resultado(Estado.NO_APLICA, "Ningún equipo revisado tiene Office instalado: las macros no aplican.",
+                         [f"Sin Office: {', '.join(sin_office)}"], {"sin_office": len(sin_office)})
     directiva = [e["nombre"] for e in windows if e["macros"] == "directiva"]
     permitidas = [e["nombre"] for e in windows if e["macros"] == "permitidas"]
     defecto = [e["nombre"] for e in windows if e["macros"] == "predeterminado"]
@@ -293,6 +311,12 @@ def _dispositivos(inst: Instantanea) -> list[dict]:
 
 def _nombre_disp(d: dict) -> str:
     return f"{d.get('ip')}" + (f" ({d['nombre'].split('.')[0]})" if d.get("nombre") else "")
+
+
+def _mac_privada(prefijo) -> bool:
+    """Dirección MAC aleatoria («privada»): el segundo carácter es 2, 6, A o E (bit de administración local)."""
+    texto = str(prefijo or "").replace(":", "").replace("-", "")
+    return len(texto) >= 2 and texto[1].upper() in "26AE"
 
 
 def _es_ordenador(d: dict) -> bool:
@@ -706,7 +730,7 @@ def delegacion_total(_eqs, inst):
 
 
 def _lista_ps(v) -> list:
-    if v is None:
+    if v is None or v == {}:
         return []
     return v if isinstance(v, list) else [v]
 
@@ -917,6 +941,19 @@ def equipos_sin_revisar(eqs, inst):
               and (not d.get("nombre") or d["nombre"].split(".")[0].upper() not in revisados)]
     evidencia = {"ordenadores_en_red": len(ordenadores), "revisados": len(eqs), "sin_revisar": len(faltan)}
     detalles = [f"Ordenadores en la red sin revisar: {', '.join(faltan)}"] if faltan else []
+    # Aparatos sin ningún puerto abierto: no se sabe qué son. Un portátil con el cortafuegos cerrado también
+    # se ve así, por eso se listan para que el consultor lo confirme con el cliente.
+    sin_identificar = [d for d in disp if d not in ordenadores and not d.get("es_puerta_enlace")
+                       and not _lista_ps(d.get("puertos"))]
+    if sin_identificar:
+        privadas = [d for d in sin_identificar if _mac_privada(d.get("fabricante_mac"))]
+        detalles.append(
+            f"{len(sin_identificar)} {'aparato' if len(sin_identificar) == 1 else 'aparatos'} sin identificar "
+            f"({', '.join(_nombre_disp(d) for d in sin_identificar[:10])})"
+            + (f"; {len(privadas)} con dirección MAC privada, lo habitual en móviles, tablets y portátiles por wifi"
+               if privadas else "")
+            + ". Confirmar con el cliente que no hay ordenadores de trabajo entre ellos.")
+        evidencia["sin_identificar"] = len(sin_identificar)
     if not faltan:
         return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(ordenadores), 'ordenador Windows visto', 'ordenadores Windows vistos'))} "
                          f"en la red {'está revisado' if len(ordenadores) == 1 else 'están revisados'}.", detalles, evidencia)
@@ -1484,6 +1521,10 @@ def _laps_activo(laps: dict | None) -> bool:
         str(laps.get("heredado")) == "1"
 
 
+_ADMIN_GENERICO = re.compile(r"^(admin\w*|administra\w*|soporte\w*|support\w*|it|informatica\w*|sistemas|tecnico\w*|"
+                             r"local ?admin\w*)$", re.I)
+
+
 def administrador_local(eqs, _inst):
     # En un controlador de dominio no hay cuentas locales (Get-LocalUser falla): no se cuenta.
     windows = [e for e in eqs if e["so"] == "windows" and (e.get("cuentas_locales") or {}).get("cuentas")]
@@ -1491,30 +1532,52 @@ def administrador_local(eqs, _inst):
         return None
     sin_laps: list[str] = []
     cuentas_por_nombre: dict[str, list[str]] = {}
+    personales: list[str] = []
     con_laps = 0
+    # LAPS protege la cuenta de administrador que se repite en los equipos (la integrada, «soporte», «admin»...).
+    # La cuenta personal de quien usa el equipo, si solo está en ese equipo, no se reutiliza: que trabaje como
+    # administrador se valora en PRO-05, no aquí.
+    veces: dict[str, int] = {}
+    for e in windows:
+        for c in _lista_ps(e["cuentas_locales"].get("cuentas")):
+            n = str((c or {}).get("nombre") or "").lower()
+            veces[n] = veces.get(n, 0) + 1
+
+    def compartible(c) -> bool:
+        nombre = str(c.get("nombre") or "")
+        return (str(c.get("sid") or "").endswith("-500") or veces.get(nombre.lower(), 0) > 1
+                or bool(_ADMIN_GENERICO.search(nombre)))
+
     for e in windows:
         datos = e["cuentas_locales"]
-        sids_admin = {str(a.get("sid")) for a in datos.get("administradores") or [] if a.get("sid")}
-        activas = [c for c in datos.get("cuentas") or [] if c.get("activa") and str(c.get("sid")) in sids_admin]
+        sids_admin = {str(a.get("sid")) for a in _lista_ps(datos.get("administradores")) if a.get("sid")}
+        activas = [c for c in _lista_ps(datos.get("cuentas")) if c.get("activa") and str(c.get("sid")) in sids_admin]
         if _laps_activo(datos.get("laps")):
             con_laps += 1
             continue
+        personales += [f"{c.get('nombre')} en {e['nombre']}" for c in activas if not compartible(c)]
+        activas = [c for c in activas if compartible(c)]
         if activas:
             nombres = [str(c.get("nombre")) for c in activas]
             sin_laps.append(f"{e['nombre']} ({', '.join(nombres)})")
             for n in nombres:
                 cuentas_por_nombre.setdefault(n, []).append(e["nombre"])
-    evidencia = {"revisados": len(windows), "con_laps": con_laps, "sin_laps": len(sin_laps)}
+    evidencia = {"revisados": len(windows), "con_laps": con_laps, "sin_laps": len(sin_laps),
+                 "personales": len(personales)}
+    nota = ([f"Cuentas de administrador personales, que no se repiten en otros equipos: {', '.join(personales)}. "
+             "LAPS no aplica a ellas; trabajar a diario como administrador se valora en PRO-05."]
+            if personales else [])
     if not sin_laps:
         return Resultado(Estado.CUMPLE, f"{_cuantos(len(windows), 'equipo Windows', 'equipos Windows', todos=True)} "
                          f"{'tiene' if len(windows) == 1 else 'tienen'} LAPS o ninguna cuenta de administrador "
-                         "local activa.", [], evidencia)
+                         "local compartida activa.", nota, evidencia)
     detalles = [f"Administrador local activo sin LAPS: {', '.join(sin_laps)}"]
     for nombre, equipos in sorted(cuentas_por_nombre.items()):
         if len(equipos) > 1:
             detalles.append(f"La cuenta «{nombre}» es administradora en {len(equipos)} equipos "
                             f"({', '.join(equipos)}): lo habitual es que tenga la misma contraseña en todos.")
     detalles.append("No se ha probado ninguna contraseña: con LAPS cada equipo tendría una distinta que cambia sola.")
+    detalles += nota
     estado = Estado.NO_CUMPLE if len(sin_laps) > 1 else Estado.PARCIAL
     resumen = (f"{_cuantos(len(sin_laps), 'equipo', 'equipos')} con cuenta de administrador local activa y sin LAPS"
                + (": si comparten contraseña, quien entra en uno entra en todos." if len(sin_laps) > 1 else "."))
@@ -1609,9 +1672,18 @@ def inicios_fallidos(eqs, _inst):
             if int(c.get("veces") or 0) >= UMBRAL_FALLIDOS_CUENTA:
                 rafagas.append(f"{e['nombre']}: {c['veces']} contra {c['clave']}")
     dias = con_dato[0]["inicios_fallidos"].get("dias") or 7
-    evidencia = {"equipos": len(con_dato), "total": total, "externos": len(externos), "rafagas": len(rafagas)}
+    # Si el registro de seguridad guarda menos días, solo se ha podido mirar ese tramo: decirlo tal cual.
+    guardan = [r.get("dias_seguridad") for e in con_dato for r in [e.get("registros") or {}]
+               if isinstance(r.get("dias_seguridad"), int)]
+    corto = min(guardan) if guardan and min(guardan) < dias else None
+    evidencia = {"equipos": len(con_dato), "total": total, "externos": len(externos), "rafagas": len(rafagas),
+                 "dias_mirados": corto or dias}
     detalles = ([f"Intentos desde internet: {x}" for x in externos] +
                 [f"Muchos intentos contra una cuenta: {x}" for x in rafagas])
+    if corto is not None:
+        detalles.append(f"El registro de seguridad solo guarda {corto} {'día' if corto == 1 else 'días'}: no se "
+                        "puede ver lo anterior (ver INC-05).")
+        dias = max(corto, 1)
     if externos:
         return Resultado(Estado.NO_CUMPLE, f"Hay intentos de inicio de sesión desde internet contra "
                          f"{_cuantos(len({x.split(':')[0] for x in externos}), 'equipo', 'equipos')} en los últimos "
@@ -1620,9 +1692,9 @@ def inicios_fallidos(eqs, _inst):
         return Resultado(Estado.PARCIAL, f"{_cuantos(len(rafagas), 'cuenta', 'cuentas')} con {UMBRAL_FALLIDOS_CUENTA} "
                          f"o más contraseñas fallidas en {dias} días: confirmar si es un error o un ataque.",
                          detalles, evidencia)
-    return Resultado(Estado.CUMPLE, f"Sin ataques de contraseña en los últimos {dias} días "
+    return Resultado(Estado.CUMPLE, f"Sin ataques de contraseña en {'el último día' if dias == 1 else f'los últimos {dias} días'} "
                      f"({total} {'intento fallido' if total == 1 else 'intentos fallidos'} en "
-                     f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", [], evidencia)
+                     f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", detalles, evidencia)
 
 
 # --- Salida a internet (RED-13 y RED-14) --------------------------------------------------------------

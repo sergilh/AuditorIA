@@ -82,10 +82,17 @@ def puntuacion(controles: list[Control], hallazgos: dict[str, Hallazgo]) -> tupl
     return (round(100 * logrado / total) if total else None), evaluados, aplicables
 
 
-def semaforo(p: int | None) -> str:
+COBERTURA_PARA_BIEN = 0.5  # para decir «bien» hay que haber revisado al menos la mitad de lo aplicable
+
+
+def semaforo(p: int | None, evaluados: int | None = None, aplicables: int | None = None) -> str:
+    """Semáforo de un área o función. Un verde con casi todo sin revisar engaña: con menos de la mitad
+    evaluada y sin fallos se dice «pocos datos» (los fallos sí se muestran, porque son reales)."""
     if p is None:
         return "⚪ sin datos"
     if p >= 80:
+        if aplicables and evaluados is not None and evaluados < aplicables * COBERTURA_PARA_BIEN:
+            return "⚪ pocos datos"
         return "🟢 bien"
     if p >= 50:
         return "🟡 mejorable"
@@ -181,7 +188,7 @@ def generar_informe(d: DatosInforme) -> str:
     for clave, nombre in FUNCIONES_CSF.items():
         de_funcion = [c for c in controles if any(x.startswith(clave + ".") for x in c.referencias.nist_csf)]
         pf, ev, ap = puntuacion(de_funcion, d.hallazgos)
-        w(f"| {nombre} ({clave}) | {semaforo(pf)} | {ev} de {ap} |")
+        w(f"| {nombre} ({clave}) | {semaforo(pf, ev, ap)} | {ev} de {ap} |")
     w("")
     criticos = [c for c in controles if c.critico and estado[c.id] in (Estado.NO_CUMPLE, Estado.PARCIAL,
                                                                         Estado.NO_EVALUADO)]
@@ -222,11 +229,11 @@ def generar_informe(d: DatosInforme) -> str:
     for area in [a for a in ORDEN_AREAS if any(c.area == a for c in controles)] + \
             sorted({c.area for c in controles} - set(ORDEN_AREAS)):
         del_area = [c for c in controles if c.area == area]
-        pa, _, _ = puntuacion(del_area, d.hallazgos)
+        pa, ev_a, ap_a = puntuacion(del_area, d.hallazgos)
         n = {e: sum(1 for c in del_area if estado[c.id] == e) for e in Estado}
         verif = sum(1 for c in del_area if c.id in d.hallazgos and d.hallazgos[c.id].respaldo == Respaldo.VERIFICADO
                     and estado[c.id] != Estado.NO_EVALUADO)
-        w(f"| {NOMBRE_AREA.get(area, area)} | {semaforo(pa)}{f' ({pa} %)' if pa is not None else ''} | {n[Estado.CUMPLE]} | "
+        w(f"| {NOMBRE_AREA.get(area, area)} | {semaforo(pa, ev_a, ap_a)}{f' ({pa} %)' if pa is not None else ''} | {n[Estado.CUMPLE]} | "
           f"{n[Estado.PARCIAL]} | {n[Estado.NO_CUMPLE]} | {n[Estado.NO_EVALUADO]} | {verif} |")
     w("")
     w("*Verificados*: comprobados técnicamente o con una prueba. El resto se basa en lo que declaró la empresa.")
@@ -441,7 +448,11 @@ def _situacion(ids: list[str], estado: dict[str, Estado], catalogo: dict[str, Co
         return "Sin evaluar"
     malos = [i for i in evaluados if estado[i] == Estado.NO_CUMPLE]
     parciales = [i for i in evaluados if estado[i] == Estado.PARCIAL]
-    texto = "Cubierto" if not malos and not parciales else ("Con carencias" if malos else "Parcial")
+    if not malos and not parciales:
+        # «Cubierto» solo si se ha revisado al menos la mitad; si no, lo honesto es decir qué se sabe.
+        texto = "Cubierto" if len(evaluados) >= len(aplicables) * COBERTURA_PARA_BIEN else "Sin fallos en lo revisado"
+    else:
+        texto = "Con carencias" if malos else "Parcial"
     if len(evaluados) < len(aplicables):
         texto += f" ({len(aplicables) - len(evaluados)} sin evaluar)"
     return texto

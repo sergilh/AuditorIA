@@ -173,3 +173,47 @@ def test_informes_siempre_en_la_raiz_del_repositorio(tmp_path):
     (tmp_path / "src" / "auditoria").mkdir(parents=True)
     (tmp_path / "recolector" / "windows").mkdir(parents=True)
     assert _carpeta_informes(tmp_path / "recolector" / "windows") == (tmp_path / "informes").resolve()
+
+
+def test_seccion_vacia_de_powershell_es_sin_dato(tmp_path):
+    """PowerShell 5.1 escribe {} cuando una sección no devuelve nada (lo halló Sergi: carpeta «None»)."""
+    import json
+
+    from auditoria.recolector.importar import FORMATO, leer
+
+    ruta = tmp_path / "pc.json"
+    ruta.write_text(json.dumps({"formato": FORMATO, "version": 1, "sistema_operativo": "windows",
+                                "compartidos": {}, "cifrado": {}}), encoding="utf-8")
+    datos = leer(ruta)
+    assert datos["compartidos"] is None and datos["cifrado"] is None
+
+
+def test_aparatos_sin_identificar_y_mac_privada():
+    from auditoria.recolector.reglas import _mac_privada
+
+    assert _mac_privada("B21C2A") and _mac_privada("5E32AF") and _mac_privada("463F32")
+    assert not _mac_privada("00606B")
+
+
+def test_inicios_fallidos_dice_cuantos_dias_ha_podido_mirar():
+    from auditoria.recolector.reglas import inicios_fallidos
+
+    eq = {"nombre": "PC1", "inicios_fallidos": {"dias": 7, "total": 0}, "registros": {"dias_seguridad": 2}}
+    r = inicios_fallidos([eq], None)
+    assert r.estado == Estado.CUMPLE and "2 días" in r.resumen and "solo guarda 2 días" in r.detalles[0]
+
+
+def test_codex_se_delata_por_sus_cuentas():
+    from auditoria.recolector.ia import detectar_por_cuentas
+
+    assert detectar_por_cuentas([{"nombre": "CodexSandboxOnline"}])[0]["herramienta"] == "Codex (OpenAI)"
+    assert detectar_por_cuentas([{"nombre": "serki"}]) == []
+
+
+def test_macros_no_aplican_sin_office():
+    from auditoria.recolector.reglas import macros
+
+    sin = {"nombre": "PC1", "macros": "predeterminado", "software": [{"nombre": "Node.js"}]}
+    assert macros([sin], None).estado == Estado.NO_APLICA
+    con = {**sin, "software": [{"nombre": "Microsoft 365 - es-es"}]}
+    assert macros([con], None).estado == Estado.PARCIAL

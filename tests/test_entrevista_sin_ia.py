@@ -38,10 +38,17 @@ def test_todas_las_preguntas_y_eleccion(catalogo):
     assert any(c.preguntas[0] in s for c in controles for s in salida)
 
 
-def test_opcion_invalida_queda_sin_evaluar(catalogo):
+def test_opcion_invalida_se_vuelve_a_preguntar(catalogo):
+    """«exit» o «quizá» en la elección no se guardan como respuesta: se vuelve a pedir el número."""
     control = controles_de_entrevista(catalogo, ["mfa"])[0]
-    sesion, _ = correr(catalogo, respuestas_para(control, "quizá") + ["salir"], ["mfa"])
-    assert sesion.hallazgos()[0].estado == Estado.NO_EVALUADO
+    sesion, salida = correr(catalogo, respuestas_para(control, "quizá") + ["3", "salir"], ["mfa"])
+    assert sesion.hallazgos()[0].estado == Estado.NO_CUMPLE
+    assert any("Escribe solo el número" in s for s in salida)
+
+
+def test_exit_tambien_sale(catalogo):
+    sesion, salida = correr(catalogo, ["exit"], ["mfa"])
+    assert sesion.hallazgos() == [] and any("Guardado" in s for s in salida)
 
 
 def test_ningun_tema_supera_el_limite_de_turnos(catalogo):

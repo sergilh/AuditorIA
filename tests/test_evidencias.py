@@ -191,6 +191,6 @@ def test_prueba_antes_de_la_entrevista_no_se_pierde(catalogo, tmp_path):
     v = Veredicto(pertinente=False, estado="no_concluyente", observado="Otra cosa", motivo="", alertas=[])
     aplicar_veredicto(sesion, catalogo["COP-03"], leer_prueba(tmp_path / "f.png"), v, "IA")
     assert sesion.hallazgos() == []
-    respuestas = iter(["sí", "1"] * 10)
+    respuestas = iter(["1"] * 60)
     Entrevistador(catalogo, ModeloSinIA(), lambda _: next(respuestas), lambda _: None).entrevistar(sesion, ["copias"])
     assert "hallazgo" in sesion.controles["COP-03"] and len(sesion.controles["COP-03"]["pruebas"]) == 1

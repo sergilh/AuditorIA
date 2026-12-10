@@ -87,7 +87,7 @@ def _cmd_entrevistar(args) -> int:
 
     catalogo = cargar_catalogo()
     ruta = Path(args.sesion)
-    sesion = Sesion.abrir(ruta, args.empresa or ruta.stem)
+    sesion = Sesion.abrir(ruta, args.empresa or _empresa_de_sesion(ruta))
     extra = {}
     if args.sin_ia:
         from auditoria.entrevista.sin_ia import AVISO_SIN_IA, ModeloSinIA
@@ -862,7 +862,7 @@ def _cmd_alta(args) -> int:
     from auditoria.perfil import preguntar_perfil
 
     ruta = Path(args.sesion)
-    sesion = Sesion.abrir(ruta, args.empresa or ruta.stem)
+    sesion = Sesion.abrir(ruta, args.empresa or _empresa_de_sesion(ruta))
     if args.empresa:
         sesion.empresa = args.empresa
     sesion.perfil = preguntar_perfil(input, print, args.dominio or "").model_dump()
@@ -1409,6 +1409,15 @@ def _titulo_agente(nombre):
     from auditoria.instantanea import AGENTES
 
     return AGENTES[nombre][0]
+
+
+def _empresa_de_sesion(ruta) -> str:
+    """Nombre provisional de la empresa si no se da: «almaia.tech.sesion.json» → «almaia.tech» (no «almaia.tech.sesion»)."""
+    nombre = ruta.name
+    for fin in (".sesion.json", ".json"):
+        if nombre.endswith(fin):
+            return nombre[: -len(fin)]
+    return ruta.stem
 
 
 def _carpeta_informes(desde=None):

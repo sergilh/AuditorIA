@@ -123,6 +123,8 @@ def candidatos(inst: Instantanea) -> dict[str, list[dict]]:
     compartidos = []
     for ev in inst.buscar(tipo="equipo_compartidos"):
         for c in ev.datos.get("compartidos") or []:
+            if not isinstance(c, dict) or not c.get("nombre"):
+                continue
             amplio = any(es_sid_amplio(p.get("sid")) for p in (c.get("permisos") or []) + (c.get("ntfs") or []))
             compartidos.append({"clave": f"{ev.sujeto}\\{c.get('nombre')}".lower(), "equipo": ev.sujeto,
                                 "nombre": c.get("nombre"), "ruta": c.get("ruta"), "todos": amplio})
