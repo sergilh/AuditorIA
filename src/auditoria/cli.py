@@ -297,6 +297,11 @@ def _actualizar_informe(base, dominio, empresa=None, anterior=None):
     from auditoria.perfil import Perfil
 
     base = Path(base)
+    from auditoria.conservacion import purgado
+
+    if purgado(base, dominio):
+        print(f"Los datos en bruto de {dominio} ya se borraron tras la entrega: el informe entregado no se rehace.")
+        return None
     try:
         fuentes, sesion = _fuentes_cliente(base, dominio)
     except (OSError, ValueError) as exc:
@@ -882,6 +887,9 @@ def _cmd_web(args) -> int:
         print('Falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
         return 2
     _avisar_cifrado()
+    from auditoria import conservacion
+
+    conservacion.aplicar(args.carpeta)
     arrancar(args.carpeta, args.puerto, args.ia, abrir="/")
     return 0
 
@@ -904,6 +912,13 @@ def _cmd_cliente(args) -> int:
     _avisar_cifrado()
     base = Path(args.carpeta)
     base.mkdir(parents=True, exist_ok=True)
+    from auditoria import conservacion
+
+    conservacion.aplicar(base)
+    if conservacion.purgado(base, dominio):
+        print(f"{dominio} ya se entregó y sus datos en bruto se borraron. Para un diagnóstico nuevo, guarda el "
+              f"informe entregado y borra el cliente con «borrar {dominio} --confirmar».")
+        return 2
     guia = Guia(dominio, base, ejecutar=main, usar_ia=args.ia, raiz=_raiz_repositorio() or Path.cwd())
     if args.estado:
         guia.enseñar()
@@ -1405,6 +1420,50 @@ def _cmd_clave_datos(args) -> int:
     return 0
 
 
+def _cmd_registro(args) -> int:
+    """Enseña el registro de accesos a datos de clientes y comprueba que nadie lo ha tocado."""
+    from pathlib import Path
+
+    from auditoria import registro
+
+    carpeta = Path(args.carpeta)
+    correcto, texto = registro.verificar(carpeta)
+    if not args.verificar:
+        for linea in [x for x in registro.leer(carpeta) if not args.dominio or x.get("dominio") == args.dominio][-args.ultimas:]:
+            print(f"{linea['fecha'][:19].replace('T', ' ')}  {linea['usuario']:<12} {linea['dominio'] or '-':<22} "
+                  f"{linea['accion']}{'  · ' + linea['detalle'] if linea.get('detalle') else ''}")
+        print()
+    print(("OK  " if correcto else "MAL ") + texto)
+    return 0 if correcto else 1
+
+
+def _cmd_conservacion(args) -> int:
+    """Borra los datos en bruto de los clientes entregados hace más de los días de conservación."""
+    from pathlib import Path
+
+    from auditoria import conservacion
+    from auditoria.web.almacen import AlmacenLocal
+
+    almacen = AlmacenLocal(Path(args.carpeta))
+    dias = args.dias if args.dias is not None else conservacion.dias_conservacion()
+    pendientes = conservacion.caducados(almacen, dias=dias)
+    print(f"Plazo de conservación: {dias} días desde la entrega (firma del consultor).")
+    if not pendientes:
+        print("No hay datos en bruto caducados.")
+        return 0
+    for dominio, entrega, rutas in pendientes:
+        print(f"  {dominio} (entregado el {entrega.isoformat()}): {len(rutas)} elementos en bruto")
+        for r in rutas:
+            print(f"     {r.name}{'/' if r.is_dir() else ''}")
+    if not args.confirmar:
+        print("No se ha borrado nada. Repite con --confirmar (se hace solo al abrir el panel o la orden guiada).")
+        return 0
+    for dominio, entrega, rutas in pendientes:
+        conservacion.purgar(almacen, dominio, entrega, rutas)
+    print(f"Borrados los datos en bruto de {len(pendientes)} cliente(s).")
+    return 0
+
+
 def _cmd_descifrar(args) -> int:
     """Copia legible de un fichero cifrado (por ejemplo, el informe para entregarlo al cliente)."""
     from pathlib import Path
@@ -1419,6 +1478,9 @@ def _cmd_descifrar(args) -> int:
     except (OSError, cifrado.ErrorCifrado) as exc:
         print(exc, file=sys.stderr)
         return 2
+    from auditoria import registro
+
+    registro.registrar(_carpeta_informes(), "copia legible (descifrar)", "", f"{origen.name} -> {destino}")
     print(f"Copia legible en {destino}. Bórrala cuando ya no la necesites.")
     return 0
 
@@ -1573,6 +1635,26 @@ def _carpeta_informes(desde=None):
 
     raiz = _raiz_repositorio(desde)
     return raiz / "informes" if raiz else Path("informes")
+
+
+_SIN_REGISTRO = {"catalogo", "registro"}
+
+
+def _anotar_orden(args, argv) -> None:
+    """Deja en el registro de accesos qué orden se lanzó y sobre qué cliente (sin secretos ni contenido)."""
+    from pathlib import Path
+
+    from auditoria import registro
+
+    if args.orden in _SIN_REGISTRO:
+        return
+    dominio = getattr(args, "dominio", None) or getattr(args, "cliente", None) or ""
+    carpeta = getattr(args, "carpeta", None)
+    if getattr(args, "sesion", None):
+        base, de_sesion = _cliente_de_sesion(args.sesion)
+        dominio = dominio or de_sesion or ""
+        carpeta = carpeta or base
+    registro.registrar(Path(carpeta) if carpeta else _carpeta_informes(), f"orden: {args.orden}", str(dominio))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1767,6 +1849,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="crear: genera una y la guarda; guardar: guarda la de la variable o una que escribas; "
                          "ver: de dónde sale; mostrar: enseñarla para apuntarla; quitar: borrarla de Windows")
     cd.set_defaults(func=_cmd_clave_datos)
+    rg = sub.add_parser("registro", help="Registro de accesos a datos de clientes (y comprobar que no se ha tocado)")
+    rg.add_argument("--carpeta", default="informes")
+    rg.add_argument("--dominio", help="Solo este cliente")
+    rg.add_argument("--ultimas", type=int, default=40, help="Cuántas entradas enseñar")
+    rg.add_argument("--verificar", action="store_true", help="Solo comprobar la cadena de sellos")
+    rg.set_defaults(func=_cmd_registro)
+    cs = sub.add_parser("conservacion", help="Borra los datos en bruto de los clientes ya entregados (pasado el plazo)")
+    cs.add_argument("--carpeta", default="informes")
+    cs.add_argument("--dias", type=int, help="Días desde la entrega (por defecto 30 o AUDITORIA_DIAS_CONSERVACION)")
+    cs.add_argument("--confirmar", action="store_true", help="Sin esto solo enseña lo que se borraría")
+    cs.set_defaults(func=_cmd_conservacion)
     de = sub.add_parser("descifrar", help="Saca una copia legible de un fichero cifrado (p. ej. el informe)")
     de.add_argument("fichero")
     de.add_argument("--salida", help="Dónde guardar la copia (por defecto, NOMBRE-legible junto al original)")
@@ -1796,6 +1889,7 @@ def main(argv: list[str] | None = None) -> int:
         args.carpeta = str(_carpeta_informes())
     from auditoria.perfil import AltaCancelada
 
+    _anotar_orden(args, argv)
     try:
         return args.func(args)
     except AltaCancelada:

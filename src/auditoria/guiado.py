@@ -52,11 +52,15 @@ def _comillas_ps(texto: str) -> str:
     return "'" + texto.replace("'", "''") + "'"
 
 
-def lanzar_recolector_windows(script: Path, salida: Path, red: bool) -> int:
-    """Abre el recolector como administrador (Windows pide permiso) y espera a que termine."""
+def lanzar_recolector_windows(script: Path, salida: Path, red: bool, confirmar: bool = True) -> int:
+    """Abre el recolector como administrador (Windows pide permiso) y espera a que termine.
+
+    confirmar: al final enseña qué contiene el fichero y pide aceptarlo (o verlo, o borrarlo) antes de entregarlo."""
     argumentos = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f'"{script}"', "-Salida", f'"{salida}"']
     if red:
         argumentos += ["-Red", "-Dominio"]
+    if not confirmar:
+        argumentos.append("-SinConfirmar")
     orden = ("Start-Process -FilePath powershell -Verb RunAs -Wait -ArgumentList "
              + ",".join(_comillas_ps(a) for a in argumentos))
     return subprocess.run(["powershell", "-NoProfile", "-Command", orden], check=False).returncode
@@ -214,15 +218,17 @@ class Guia:
             return
         temporal = Path(tempfile.mkdtemp(prefix="auditoria-recolector-"))
         try:
-            self.mostrar("Se abrirá una ventana azul de administrador: acepta el aviso de Windows y espera a que se "
-                         "cierre sola (unos minutos; la red tarda más). Solo lee, no cambia nada.")
+            self.mostrar("Se abrirá una ventana azul de administrador: acepta el aviso de Windows. Solo lee, no cambia "
+                         "nada. Tarda unos minutos (la red, más); al final enseña qué contiene el fichero y pregunta si "
+                         "se entrega (S), se ve antes (V) o se borra (N).")
             if self.lanzar_recolector(script, temporal, True) != 0:
                 self.mostrar("No se pudo abrir como administrador (¿se canceló el aviso de Windows?). "
                              "Vuelve a lanzar la orden cuando quieras.")
                 return
             resultados = sorted(temporal.glob("auditoria-*.json"))
             if not resultados:
-                self.mostrar("El recolector no dejó resultado. Si se cerró con un error, pásame lo que salía.")
+                self.mostrar("El recolector no dejó resultado: o se eligió no entregarlo (se borra) o se cerró con un "
+                             "error. Vuelve a lanzar la orden cuando quieras.")
                 return
             self.ejecutar(["recolector", self.dominio, str(temporal), "--carpeta", str(self.base)])
         finally:

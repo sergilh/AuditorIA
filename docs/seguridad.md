@@ -74,6 +74,29 @@ Antes de publicar el panel en internet hacen falta usuarios con MFA, HTTPS, cifr
 - La cuenta de administrador debe ser **temporal**. El acta de cierre recuerda eliminarla o cambiarle la contraseña.
 - Pendiente: firmar los scripts con un certificado de firma de código, para que el cliente pueda comprobar que no se han modificado.
 
+### Firma de los scripts
+
+`scripts/firmar_scripts.ps1 -Huella <certificado>` deja en `entrega/` copias firmadas (Authenticode, SHA-256 y sello de tiempo) del recolector, la sonda y la prueba de restauración, más `HUELLAS-SHA256.txt` con la huella de cada fichero (también de los `.sh` de Mac y Linux, que no se pueden firmar así). Lo que se entrega al cliente es esa carpeta.
+
+- Windows comprueba la firma y el cliente puede exigirla con la directiva `AllSigned`.
+- El recolector dice al arrancar quién lo firmó o, si no va firmado, su huella SHA-256, y la guarda en el resultado (`script`).
+- Si la sonda va firmada, se niega a repartir un recolector que no lleve su misma firma (alguien lo habría cambiado).
+- Certificado: uno de firma de código de una autoridad reconocida (OV o EV; la clave va en un token o en la nube) o [Microsoft Artifact Signing](https://azure.microsoft.com/products/artifact-signing). Mientras no lo haya, publica `HUELLAS-SHA256.txt` en la web de Almaia para que el cliente compare. El CI lo prueba con un certificado autofirmado.
+
+### El cliente ve y acepta lo que se entrega
+
+Al terminar, el recolector enseña un resumen de lo que contiene el fichero (solo configuración) y pregunta: **S** entregarlo, **V** verlo antes en el Bloc de notas, **N** no entregarlo (se borra). Si se acepta, queda anotado quién y cuándo (`consentimiento`). La sonda hace lo mismo al final del asistente (`IniciarSonda.bat`), con la carpeta de resultados. `-SinConfirmar` lo omite (lo usa la sonda en los equipos que lee a distancia y el CI); sin consola tampoco se pregunta.
+
+Lo que se recoge ya es lo mínimo: configuración de seguridad, nombres y versiones de programas, nombres de cuentas (que se cambian por códigos al importar) y aparatos de la red. Nunca documentos, correos, contraseñas, historial ni cookies.
+
+## Conservación: borrado automático tras la entrega
+
+Cuando el consultor firma el informe, empieza a contar el plazo de conservación (30 días, o `AUDITORIA_DIAS_CONSERVACION`). Pasado el plazo, al abrir el panel o la orden guiada se borran solos los datos en bruto del cliente (equipos, red, conectores, instantánea, pruebas subidas, hojas con nombres reales) y se conserva solo lo entregado: informe, resumen, documentos, la sesión con la firma y la foto de hallazgos para comparar el año siguiente. Queda una marca `DOMINIO.purgado.json` y el informe entregado ya no se rehace. `auditoria conservacion` enseña qué se borraría (`--confirmar` lo hace ya).
+
+## Registro de accesos
+
+`informes/registro-accesos.jsonl` anota cada orden y cada página o acción del panel y del portal sobre un cliente: fecha, usuario y equipo de Windows, cliente y acción (nunca contenido ni el enlace secreto del portal). Solo se añade. Cada línea lleva el sello de la anterior; con contraseña de datos el sello es un HMAC con una clave derivada de ella y la línea va cifrada, así que sin la contraseña no se puede leer ni rehacer la cadena. `auditoria registro` enseña las últimas entradas y `auditoria registro --verificar` comprueba que no se ha cambiado, quitado ni movido nada. Para detectar también que alguien recorte el final, anota de vez en cuando el «último sello» que da `--verificar`.
+
 ## Inteligencia artificial
 
 - Los agentes de IA solo leen la instantánea de evidencias. No tienen acceso a los sistemas del cliente ni herramientas que cambien nada.

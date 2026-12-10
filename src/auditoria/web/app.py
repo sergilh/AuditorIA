@@ -20,7 +20,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from auditoria import cifrado
+from auditoria import cifrado, registro
 from auditoria.catalogo import AREAS, ORDEN_AREAS, cargar_catalogo
 from auditoria.entrevista.entrevistador import (Entrevistador, controles_de_entrevista, por_importancia,
                                                resueltos_sin_preguntar)
@@ -124,6 +124,21 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     almacen = AlmacenLocal(carpeta)
     catalogo = catalogo or cargar_catalogo()
     app.state.almacen = almacen
+
+    @app.middleware("http")
+    async def anotar_acceso(request: Request, siguiente):
+        """Cada página o acción sobre un cliente queda en el registro de accesos (sin el enlace secreto)."""
+        respuesta = await siguiente(request)
+        partes = request.url.path.strip("/").split("/")
+        dominio = ""
+        if len(partes) >= 2 and partes[0] == "clientes":
+            dominio, quien = partes[1], "panel"
+        elif len(partes) >= 2 and partes[0] == "c":
+            dominio, quien = almacen.dominio_de(partes[1]) or "", "portal del cliente"
+            partes = ["c", "(enlace)", *partes[2:]]
+        if dominio and respuesta.status_code < 400:
+            registro.registrar(carpeta, f"{quien}: {request.method} /{'/'.join(partes)}", dominio)
+        return respuesta
 
     def pagina(request: Request, plantilla: str, **datos):
         return plantillas.TemplateResponse(request, plantilla, datos)

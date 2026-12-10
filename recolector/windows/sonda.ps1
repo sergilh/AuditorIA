@@ -66,6 +66,18 @@ $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $recolector = Join-Path $aqui "recolector.ps1"
 if (-not (Test-Path $recolector)) { throw "Falta recolector.ps1 junto a la sonda." }
 $hashRecolector = (Get-FileHash $recolector).Hash
+# Si la sonda va firmada, el recolector que reparte tiene que llevar la misma firma: si no, alguien lo ha cambiado.
+$firmaSonda = Get-AuthenticodeSignature -LiteralPath $MyInvocation.MyCommand.Path
+if ($firmaSonda.Status -eq "Valid") {
+    $firmaRecolector = Get-AuthenticodeSignature -LiteralPath $recolector
+    if ($firmaRecolector.Status -ne "Valid" -or
+        $firmaRecolector.SignerCertificate.Thumbprint -ne $firmaSonda.SignerCertificate.Thumbprint) {
+        throw "El recolector no lleva la misma firma digital que la sonda (puede haberse modificado): no se usa."
+    }
+    Write-Host "Sonda y recolector firmados por: $($firmaSonda.SignerCertificate.Subject)"
+} else {
+    Write-Host ("Sonda sin firma digital. Huellas SHA-256 - sonda: {0} · recolector: {1}" -f (Get-FileHash -LiteralPath $MyInvocation.MyCommand.Path).Hash, $hashRecolector)
+}
 $rutaClave = if ($ClavePublica) { $ClavePublica } else { Join-Path $aqui "clave-publica.xml" }
 $xmlClave = $null
 if (-not $SinCifrar -and (Test-Path -LiteralPath $rutaClave)) {
@@ -215,7 +227,7 @@ function EsLocal([string]$destino) {
 
 # --- 1. Este equipo -------------------------------------------------------------------------------------
 Write-Host "1/4 Revisando este equipo$(if (-not $SinRed) { ' y la red local (unos minutos)' })..."
-$argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recolector, "-Dominio", "-Salida", $carpetaEquipos)
+$argumentos = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recolector, "-Dominio", "-SinConfirmar", "-Salida", $carpetaEquipos)
 if (-not $SinRed) { $argumentos += "-Red" }
 if (-not $SinRed -and $listaRangos.Count) { $argumentos += @("-Rangos", ($listaRangos -join ",")) }
 if (-not $SinInternet) { $argumentos += "-Internet" }
@@ -311,7 +323,7 @@ function Lanzar($o, [int]$n) {
         Copy-Item $recolector "$($lectura.remota)\recolector.ps1"
         if ((Get-FileHash "$($lectura.remota)\recolector.ps1").Hash -ne $hashRecolector) { $o.estado = "error"; $o.motivo = "La copia del recolector no coincide con el original."; throw "saltar" }
         $local_remota = Join-Path $so.WindowsDirectory "Temp\$carpetaRemota"
-        $orden = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$local_remota\recolector.ps1`" -Salida `"$local_remota\salida`""
+        $orden = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$local_remota\recolector.ps1`" -SinConfirmar -Salida `"$local_remota\salida`""
         $r = Invoke-WmiMethod -Class Win32_Process -Name Create -ArgumentList $orden -ComputerName $destino @conCredencial
         if ($r.ReturnValue -ne 0) { $o.estado = "error"; $o.motivo = "No se pudo lanzar el recolector (código $($r.ReturnValue))."; throw "saltar" }
         $lectura.pid = $r.ProcessId
@@ -453,6 +465,26 @@ $manifiesto = [ordered]@{
     objetivos    = @($objetivos.Values)
 }
 [IO.File]::WriteAllText((Join-Path $carpetaEquipos "sonda.json"), ($manifiesto | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
+# Quien entrega el resultado lo ve y lo acepta antes (en el asistente; sin él, como hasta ahora).
+if ($Asistente) {
+    $ficherosEquipos = @(Get-ChildItem -LiteralPath $carpetaEquipos -File)
+    Write-Host ""
+    Write-Host "Qué se entrega (solo configuración; no hay documentos, correos, contraseñas ni historial):"
+    foreach ($f in $ficherosEquipos) { Write-Host ("  - {0} ({1:N0} KB)" -f $f.Name, [math]::Ceiling($f.Length / 1KB)) }
+    while ($true) {
+        $r = (Read-Host "¿Entregarlo? S = sí, V = ver la carpeta antes, N = no (se borra todo)").Trim().ToUpper()
+        if ($r -eq "V") { Start-Process explorer.exe -ArgumentList "`"$carpetaEquipos`""; continue }
+        if ($r -eq "N") {
+            Remove-Item -LiteralPath $base -Recurse -Force
+            Write-Host "No se entrega nada: se ha borrado todo lo recogido."
+            exit 2
+        }
+        if ($r -eq "S") { break }
+    }
+    $manifiesto["consentimiento"] = [ordered]@{ aceptado_por = "$env:USERDOMAIN\$env:USERNAME"
+        fecha = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); revisado = $true }
+    [IO.File]::WriteAllText((Join-Path $carpetaEquipos "sonda.json"), ($manifiesto | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
+}
 $zip = "$base.zip"
 Compress-Archive -Path (Join-Path $carpetaEquipos "*") -DestinationPath $zip -Force
 Remove-Item -LiteralPath $base -Recurse -Force   # los JSON sueltos ya están en el .zip
