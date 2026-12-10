@@ -142,11 +142,33 @@ class FuenteCrtSh:
                 ultimo = exc
                 time.sleep(2 * (intento + 1))
         else:
-            raise ErrorFuente(f"crt.sh no respondió: {ultimo}")
+            # crt.sh se cae a menudo (502): mismos registros de transparencia por Cert Spotter (SSLMate).
+            try:
+                return self._certspotter(dominio)
+            except (OSError, urllib.error.URLError, json.JSONDecodeError, ValueError) as exc:
+                raise ErrorFuente(f"crt.sh no respondió ({ultimo}) y Cert Spotter tampoco ({exc})") from exc
         nombres = []
         for entrada in datos:
             nombres.extend(str(entrada.get("name_value", "")).splitlines())
             nombres.append(str(entrada.get("common_name", "")))
+        return [n for n in nombres if n]
+
+
+    def _certspotter(self, dominio: str) -> list[str]:
+        url = ("https://api.certspotter.com/v1/issuances?" +
+               urllib.parse.urlencode({"domain": dominio, "include_subdomains": "true", "expand": "dns_names"}))
+        nombres: list[str] = []
+        for _ in range(10):  # páginas de 100 certificados como mucho
+            peticion = urllib.request.Request(url, headers={"User-Agent": AGENTE})
+            with urllib.request.urlopen(peticion, timeout=self.tiempo_limite) as resp:  # noqa: S310
+                datos = json.loads(resp.read().decode("utf-8") or "[]")
+            if not isinstance(datos, list):
+                raise ValueError("respuesta inesperada")
+            for entrada in datos:
+                nombres.extend(str(n) for n in entrada.get("dns_names") or [])
+            if len(datos) < 100:
+                break
+            url = url.split("&after=")[0] + "&after=" + urllib.parse.quote(str(datos[-1].get("id")))
         return [n for n in nombres if n]
 
 

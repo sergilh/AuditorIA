@@ -18,7 +18,8 @@
               nada ni se prueban otras comunidades. La comunidad del cliente no se guarda en el resultado.
     -Internet Pruebas de salida a internet desde este equipo: si el DNS bloquea dominios de prueba de malware
               y phishing (de Cloudflare y Cisco, creados para esto) y qué puertos de salida deja abiertos el
-              router (contra portquiz.net). No se descarga ni se envía nada más.
+              router (contra portquiz.net). No se descarga ni se envía nada más. Con -Red se hacen siempre,
+              salvo -SinInternet.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File recolector.ps1
@@ -29,7 +30,8 @@ param(
     [switch]$Red,
     [string[]]$Rangos = @(),   # con -Red: más subredes o rangos (10.0.2.0/24, 192.168.5.10-192.168.5.60)
     [switch]$Dominio,
-    [switch]$Internet,         # pruebas de salida a internet: filtrado DNS y puertos de salida
+    [switch]$Internet,         # pruebas de salida a internet: filtrado DNS y puertos de salida (van solas con -Red)
+    [switch]$SinInternet,      # con -Red, no hacer las pruebas de salida a internet
     [string]$ComunidadSnmp,    # con -Red: comunidad SNMP de solo lectura que dé el cliente (no se guarda)
     [switch]$SinSnmpPublico,   # con -Red: no comprobar si los aparatos responden a la comunidad de fábrica "public"
     [string]$Salida = "."
@@ -841,7 +843,8 @@ if ($Red) {
 # (no alojan malware). Se comparan con la respuesta de un DNS público sin filtro (8.8.8.8). Puertos de salida:
 # conexión TCP a portquiz.net, que escucha en todos los puertos. No se envía ningún dato.
 $salidaInternet = $null
-if ($Internet) {
+$probarInternet = $Internet -or ($Red -and -not $SinInternet)
+if ($probarInternet) {
     $salidaInternet = Intentar "internet" {
         $SUMIDEROS = '^(0\.0\.0\.0|127\.|::$|162\.159\.36\.12$|162\.159\.46\.12$|146\.112\.61\.)'
         function Resolver([string]$nombre, [string]$servidor) {
