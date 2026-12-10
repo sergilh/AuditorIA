@@ -26,6 +26,9 @@ $ruta = (Resolve-Path entrega-firmada\recolector.ps1).Path
 $texto = [IO.File]::ReadAllText($ruta)
 [IO.File]::WriteAllText($ruta, $texto.Replace("Solo lectura", "Solo  lectura"), (New-Object Text.UTF8Encoding($true)))
 if ((Get-AuthenticodeSignature entrega-firmada\recolector.ps1).Status -ne "HashMismatch") { throw "No se detecta el cambio" }
+# Se espera que la sonda falle: su error no debe parar esta prueba (en PowerShell 5.1, 2>&1 lo convierte en error).
+$ErrorActionPreference = "Continue"
 $salida = powershell -ExecutionPolicy Bypass -File entrega-firmada\sonda.ps1 -SinRed -SinInternet -SinCredencial -Salida salida-sonda-mala 2>&1 | Out-String
+$ErrorActionPreference = "Stop"
 if ($salida -notmatch "misma firma") { throw "La sonda no rechazó el recolector cambiado: $salida" }
 Write-Host "Firma: bien (firmado, AllSigned, cambio detectado y rechazado por la sonda)"
