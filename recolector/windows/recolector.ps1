@@ -40,7 +40,8 @@ $VERSION_FORMATO = 1
 $errores = [ordered]@{}
 
 function Intentar([string]$seccion, [scriptblock]$bloque) {
-    try { return & $bloque }
+    # Si el bloque no devuelve nada, null de verdad: el «vacío» de PowerShell sale en el JSON como {} (un objeto).
+    try { $r = & $bloque; if ($null -eq $r) { return $null }; return $r }
     catch { $errores[$seccion] = $_.Exception.Message; return $null }
 }
 
@@ -960,7 +961,7 @@ $compartidos = Intentar "compartidos" {
         } catch { $ntfs = $null }
         $lista += [ordered]@{ nombre = $s.Name; ruta = $s.Path; permisos = $permisos; ntfs = $ntfs }
     }
-    $lista
+    ,$lista   # sin carpetas compartidas, lista vacía (no null): así se sabe que se ha mirado
 }
 
 # --- Cuentas locales y LAPS ---------------------------------------------------------------------------

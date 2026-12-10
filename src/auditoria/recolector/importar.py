@@ -78,6 +78,10 @@ def leer(ruta: Path) -> dict:
         datos = json.loads(texto)
     except json.JSONDecodeError as exc:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
+    if isinstance(datos, dict) and datos.get("sistema_operativo") == "windows":
+        # PowerShell 5.1 escribe {} cuando una sección no devolvió nada: es «sin dato», no un objeto vacío
+        # (si no, p. ej. un cifrado {} se leería como «disco sin cifrar» o unas carpetas {} como una carpeta).
+        datos = {k: (None if v == {} else v) for k, v in datos.items()}
     if isinstance(datos, dict) and datos.get("formato") == FORMATO_VULNERABILIDADES:
         if datos.get("version") != 1 or not isinstance(datos.get("dispositivos"), list):
             raise ErrorRecolector(f"{Path(ruta).name}: análisis de vulnerabilidades no válido.")
@@ -123,8 +127,8 @@ def _fecha(v: str | None) -> datetime | None:
 
 
 def _lista(v) -> list:
-    """PowerShell convierte una lista de un elemento en el elemento suelto, y una vacía en null."""
-    if v is None:
+    """PowerShell convierte una lista de un elemento en el elemento suelto, y una vacía en null o en {}."""
+    if v is None or v == {}:
         return []
     return v if isinstance(v, list) else [v]
 

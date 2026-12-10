@@ -173,3 +173,16 @@ def test_informes_siempre_en_la_raiz_del_repositorio(tmp_path):
     (tmp_path / "src" / "auditoria").mkdir(parents=True)
     (tmp_path / "recolector" / "windows").mkdir(parents=True)
     assert _carpeta_informes(tmp_path / "recolector" / "windows") == (tmp_path / "informes").resolve()
+
+
+def test_seccion_vacia_de_powershell_es_sin_dato(tmp_path):
+    """PowerShell 5.1 escribe {} cuando una sección no devuelve nada (lo halló Sergi: carpeta «None»)."""
+    import json
+
+    from auditoria.recolector.importar import FORMATO, leer
+
+    ruta = tmp_path / "pc.json"
+    ruta.write_text(json.dumps({"formato": FORMATO, "version": 1, "sistema_operativo": "windows",
+                                "compartidos": {}, "cifrado": {}}), encoding="utf-8")
+    datos = leer(ruta)
+    assert datos["compartidos"] is None and datos["cifrado"] is None

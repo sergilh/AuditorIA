@@ -706,7 +706,7 @@ def delegacion_total(_eqs, inst):
 
 
 def _lista_ps(v) -> list:
-    if v is None:
+    if v is None or v == {}:
         return []
     return v if isinstance(v, list) else [v]
 
