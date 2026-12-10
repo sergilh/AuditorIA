@@ -1287,6 +1287,7 @@ def wifi_protegida(eqs, _inst):
     redes: dict[str, tuple[str, list[str]]] = {}
     por_cable: dict[str, tuple[str, list[str]]] = {}
     invitados: set[str] = set()
+    ultimas: list[str] = []
     for e in eqs:
         w = e.get("wifi") or {}
         cercanas = [c for c in _lista_ps(w.get("cercanas")) if isinstance(c, dict)]
@@ -1296,9 +1297,14 @@ def wifi_protegida(eqs, _inst):
             redes.setdefault(w["conectada"], (seg, []))[1].append(e["nombre"])
         else:
             # Equipo por cable: la wifi de la oficina es la que tiene guardada y está al alcance.
-            for c in cercanas:
-                if c.get("guardada") and c.get("seguridad") != "desconocida":
-                    por_cable.setdefault(c["red"], (c["seguridad"], []))[1].append(e["nombre"])
+            vistas = [c for c in cercanas if c.get("guardada") and c.get("seguridad") != "desconocida"]
+            for c in vistas:
+                por_cable.setdefault(c["red"], (c["seguridad"], []))[1].append(e["nombre"])
+            u = w.get("ultima") or {}
+            if not vistas and u.get("red") and u.get("seguridad") not in (None, "desconocida"):
+                # Sin redes al alcance (Windows 11 las oculta sin permiso de ubicación): la última wifi usada.
+                ultimas.append(f"{u['red']} (última conexión {u.get('fecha') or 'sin fecha'})")
+                por_cable.setdefault(u["red"], (u["seguridad"], []))[1].append(e["nombre"])
     cable = not redes
     if cable:
         redes = por_cable
@@ -1307,7 +1313,8 @@ def wifi_protegida(eqs, _inst):
     detalles = [f"Red {red} ({_TEXTO_WIFI.get(seg, seg)}): {', '.join(nombres)}" for red, (seg, nombres) in redes.items()]
     if cable:
         detalles.insert(0, "Los equipos revisados van por cable: se ha mirado la wifi que tienen guardada y está al "
-                           "alcance, con la seguridad que anuncia el router.")
+                           "alcance, con la seguridad que anuncia el router"
+                        + (f", o la última wifi a la que se conectaron ({'; '.join(ultimas)})." if ultimas else "."))
     if invitados:
         detalles.append(f"El mismo router emite una red de invitados ({', '.join(sorted(invitados))}): confirmar que "
                         "está aislada de los equipos de trabajo (RED-02).")
@@ -1740,6 +1747,11 @@ _EXTENSIONES_CONOCIDAS = re.compile(
     r"Grammarly|LanguageTool|Zoom|Microsoft Teams|Claude|Okta|Duo", re.I)
 
 
+# Extensiones retiradas o señaladas públicamente por recoger datos de sus usuarios (por ejemplo, las conversaciones
+# con ChatGPT, Claude o Gemini). Fuente: Koi Security, The Register y Malwarebytes, diciembre de 2025.
+_EXTENSIONES_MALICIOSAS = re.compile(r"^(Urban VPN|Urban Browser Guard|Urban Ad ?Blocker|1ClickVPN)", re.I)
+
+
 def navegadores_protegidos(eqs, _inst):
     con_dato = [e for e in eqs if e.get("extensiones") is not None or e.get("navegadores")]
     if not con_dato:
@@ -1763,11 +1775,14 @@ def navegadores_protegidos(eqs, _inst):
             nombre = f"{x.get('nombre') or x.get('id')} ({x.get('navegador')}) en {e['nombre']}"
             delicados = [str(p) for p in _lista_ps(x.get("permisos_delicados"))]
             fuera = x.get("de_la_tienda") is False
-            if x.get("todas_las_webs") and (fuera or {"debugger", "nativeMessaging", "proxy"} & set(delicados)):
-                motivo = "instalada fuera de la tienda" if fuera else "permisos: " + ", ".join(delicados)
+            if _EXTENSIONES_MALICIOSAS.search(str(x.get("nombre") or "")):
+                graves.append(f"{nombre}: señalada públicamente por recoger las conversaciones con asistentes de IA "
+                              "y datos de navegación de sus usuarios. Quitarla")
+            elif x.get("todas_las_webs") and (fuera or "debugger" in delicados):
+                motivo = "instalada fuera de la tienda" if fuera else "puede depurar las pestañas (debugger)"
                 graves.append(f"{nombre}: lee todas las webs y {motivo}")
             elif x.get("todas_las_webs") and not _EXTENSIONES_CONOCIDAS.search(str(x.get("nombre") or "")):
-                revisar.append(nombre)
+                revisar.append(nombre + (f" (permisos: {', '.join(delicados)})" if delicados else ""))
     detalles = ([f"Navegación segura desactivada: {x}" for x in sin_segura] +
                 [f"Extensión de riesgo: {x}" for x in graves])
     if revisar:

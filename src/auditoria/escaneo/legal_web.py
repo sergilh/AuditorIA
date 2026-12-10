@@ -154,6 +154,9 @@ def _pagina(ctx: Contexto, url: str) -> RespuestaHTTP | None:
 _SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 _NIF_CERCA = re.compile(r"(?:N\.?I\.?F|C\.?I\.?F|Tax ID|VAT)[^A-Za-z0-9]{0,20}.{0,40}", re.IGNORECASE)
 MAX_SCRIPTS = 8
+MAX_TROZOS = 25
+_TROZO = re.compile(r"""["'`]((?:\.{1,2}/|/)?(?:[\w@-]+/)*[\w@.-]+\.m?js)["'`]""")
+_TROZO_LEGAL = re.compile(r"legal|aviso|privac|privacy|cookie|terms|termin|condicion|policy|politica", re.I)
 
 
 def _n_scripts(codigo: dict) -> str:
@@ -168,7 +171,27 @@ def _codigo_js(ctx: Contexto, url: str, portada: RespuestaHTTP, dominio: str) ->
         return guardado
     fuentes = [urljoin(url, html.unescape(x)) for x in _SCRIPT.findall(portada.cuerpo)]
     fuentes = [x for x in dict.fromkeys(fuentes) if _mismo_sitio(x, dominio)][:MAX_SCRIPTS]
-    textos = [p.cuerpo for p in (_pagina(ctx, x) for x in fuentes) if p]
+    leidos = {x: _pagina(ctx, x) for x in fuentes}
+    textos = [p.cuerpo for p in leidos.values() if p]
+    # Las webs hechas con Vite, React o Next separan cada página en su propio fichero (code splitting), que el
+    # código principal carga al visitarla: se leen también, empezando por los que suenan a páginas legales.
+    trozos: dict[str, None] = {}
+    for script, pagina in leidos.items():
+        for ref in _TROZO.findall(pagina.cuerpo if pagina else ""):
+            for candidato in ((urljoin(script, ref),) if ref.startswith(".") else
+                              (urljoin(url, "/" + ref.lstrip("/")), urljoin(script, ref))):
+                if _mismo_sitio(candidato, dominio) and candidato not in leidos:
+                    trozos[candidato] = None
+    orden = sorted(trozos, key=lambda x: not _TROZO_LEGAL.search(x.rsplit("/", 1)[-1]))
+    vistos_nombre: set[str] = set()
+    for candidato in orden[:MAX_TROZOS * 2]:
+        nombre = candidato.rsplit("/", 1)[-1]
+        if nombre in vistos_nombre or len(vistos_nombre) >= MAX_TROZOS:
+            continue
+        pagina = _pagina(ctx, candidato)
+        if pagina and not pagina.cuerpo.lstrip().startswith("<"):  # una web SPA devuelve su HTML para todo
+            vistos_nombre.add(nombre)
+            textos.append(pagina.cuerpo)
     resultado = None
     if textos:
         codigo = "\n".join(textos)
@@ -239,6 +262,10 @@ def comprobar_privacidad(ctx: Contexto, dominio: str) -> Resultado:
         codigo = _codigo_js(ctx, url, portada, dominio)
         if codigo and codigo["privacidad"]:
             nota = [f"Leído del código JavaScript de la web ({_n_scripts(codigo)}), sin ejecutarlo: confirmarlo a mano."]
+            if len(codigo["faltan"]) == 3:
+                return Resultado(Estado.PARCIAL, "La web habla de privacidad (por ejemplo, en el aviso de cookies), "
+                                 "pero no se encuentra una política con responsable, finalidades y derechos.",
+                                 nota, {"privacidad": "en el código de la web", "faltan": codigo["faltan"]})
             if codigo["faltan"]:
                 return Resultado(Estado.PARCIAL, f"La política de privacidad no menciona: {', '.join(codigo['faltan'])}.",
                                  nota, {"privacidad": "en el código de la web", "faltan": codigo["faltan"]})
