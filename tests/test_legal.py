@@ -145,3 +145,16 @@ def test_web_con_javascript_lee_los_textos_legales_de_su_codigo():
     ctx = _ctx({"/": app, "/assets/index-abc.js": ('const x="Hola mundo";', {})})
     assert comprobar_aviso_legal(ctx, "ejemplo.es").estado == Estado.NO_CUMPLE
     assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.NO_CUMPLE
+
+
+def test_web_javascript_con_paginas_en_trozos_aparte():
+    """Vite/React: la página del aviso legal va en su propio fichero, que el código principal carga."""
+    app = ('<html><body><div id="root"></div><script type="module" src="/assets/index-abc.js"></script></body></html>', {})
+    principal = ('const r=[{path:"/",c:()=>import("./Inicio-1a.js")},{path:"/aviso-legal",'
+                 'c:()=>import("./AvisoLegal-9f.js")}];', {})
+    aviso = ('export default "Aviso legal. Titular: Ejemplo SL, NIF B12345674. Política de privacidad: responsable, '
+             'finalidad y derechos.";', {})
+    ctx = _ctx({"/": app, "/assets/index-abc.js": principal, "/assets/AvisoLegal-9f.js": aviso,
+                "/assets/Inicio-1a.js": ('export default "Hola";', {})})
+    assert comprobar_aviso_legal(ctx, "ejemplo.es").estado == Estado.CUMPLE
+    assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.CUMPLE

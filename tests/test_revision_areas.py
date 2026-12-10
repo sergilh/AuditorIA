@@ -236,3 +236,11 @@ def test_navegadores_protegidos_extensiones_y_navegacion_segura():
     r = navegadores_protegidos([eq(gestor, perfiles_sin_navegacion_segura=1)], None)
     assert r.estado == Estado.NO_CUMPLE and "navegación segura desactivada" in " ".join(r.detalles)
     assert navegadores_protegidos([{"nombre": "PC1", "extensiones": None, "navegadores": None}], None) is None
+    # una VPN de la tienda con permiso de proxy se revisa; una extensión señalada por robar datos no cumple
+    vpn = {"navegador": "Edge", "nombre": "Windscribe VPN", "todas_las_webs": True, "de_la_tienda": True,
+           "permisos_delicados": ["proxy", "management"]}
+    r = navegadores_protegidos([eq(vpn)], None)
+    assert r.estado == Estado.PARCIAL and "permisos: proxy, management" in " ".join(r.detalles)
+    urban = {"navegador": "Edge", "nombre": "Urban Browser Guard", "todas_las_webs": True, "de_la_tienda": True}
+    r = navegadores_protegidos([eq(urban)], None)
+    assert r.estado == Estado.NO_CUMPLE and "conversaciones con asistentes de IA" in " ".join(r.detalles)

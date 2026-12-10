@@ -597,9 +597,15 @@ def wifi_normalizada(wifi: dict | None, inst: Instantanea) -> dict | None:
         anunciada = next((c["seguridad"] for c in cercanas if c["red"] == alias), "desconocida")
         if anunciada != "desconocida":
             seguridad = anunciada
+    ultima = None
+    u = wifi.get("ultima")
+    if isinstance(u, dict) and u.get("red"):
+        alias = inst.seudonimo(str(u["red"]), "wifi")
+        ultima = {"red": alias, "fecha": str(u.get("fecha") or "")[:10],
+                  "seguridad": next((p["seguridad"] for p in perfiles if p["red"] == alias), "desconocida")}
     return {"adaptador": wifi.get("adaptador"), "conectada": inst.seudonimo(conectada, "wifi") if conectada else None,
             "seguridad_conectada": seguridad, "perfiles": perfiles if wifi.get("perfiles") is not None else None,
-            "cercanas": cercanas}
+            "cercanas": cercanas, "ultima": ultima}
 
 
 def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:

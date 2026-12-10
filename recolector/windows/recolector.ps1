@@ -438,7 +438,24 @@ $wifi = Intentar "wifi" {
             })
         }
     }
-    [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles; cercanas = $cercanas }
+    # Última wifi usada según Windows (lista de redes del sistema). Sirve aunque el equipo vaya ahora por cable y
+    # aunque Windows 11 no deje ver las redes al alcance sin permiso de ubicación.
+    $ultima = $null
+    try {
+        $mejor = $null
+        foreach ($k in Get-ChildItem "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles" -ErrorAction Stop) {
+            $p = Get-ItemProperty -LiteralPath $k.PSPath -ErrorAction SilentlyContinue
+            if (-not $p -or $p.NameType -ne 71 -or -not $p.DateLastConnected) { continue }
+            $b = [byte[]]$p.DateLastConnected
+            if ($b.Length -lt 14) { continue }
+            $fecha = New-Object DateTime ([BitConverter]::ToUInt16($b, 0)), ([BitConverter]::ToUInt16($b, 2)),
+                ([BitConverter]::ToUInt16($b, 6)), ([BitConverter]::ToUInt16($b, 8)), ([BitConverter]::ToUInt16($b, 10)),
+                ([BitConverter]::ToUInt16($b, 12))
+            if (-not $mejor -or $fecha -gt $mejor.fecha) { $mejor = @{ red = "$($p.ProfileName)"; fecha = $fecha } }
+        }
+        if ($mejor) { $ultima = [ordered]@{ red = $mejor.red; fecha = $mejor.fecha.ToString("yyyy-MM-ddTHH:mm:ss") } }
+    } catch { }
+    [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles; cercanas = $cercanas; ultima = $ultima }
 }
 
 # --- Red local (opcional) -----------------------------------------------------------------------------

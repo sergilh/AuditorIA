@@ -382,3 +382,15 @@ def test_copias_tienen_que_haber_funcionado_hace_poco():
     r = copia_puestos([equipo(onedrive_carpetas=True)], None)
     assert r.estado == Estado.PARCIAL and "OneDrive" in " ".join(r.detalles)
     assert copia_puestos([equipo()], None).estado == Estado.NO_CUMPLE
+
+
+def test_wifi_por_cable_sin_redes_al_alcance_usa_la_ultima_wifi():
+    """Windows 11 no deja ver las redes al alcance sin permiso de ubicación: se usa la última wifi usada."""
+    from auditoria.recolector.importar import wifi_normalizada
+    from auditoria.recolector.reglas import wifi_protegida
+
+    w = wifi_normalizada({"adaptador": True, "conectada": None, "cercanas": None,
+                          "perfiles": [{"red": "Casa", "autenticacion": "WPA2PSK", "cifrado": "AES", "automatica": True}],
+                          "ultima": {"red": "Casa", "fecha": "2026-12-09T20:00:00"}}, Instantanea(dominio="x.es"))
+    r = wifi_protegida([{"nombre": "PC1", "wifi": w}], None)
+    assert r.estado == Estado.CUMPLE and "última conexión 2026-12-09" in r.detalles[0] and "Casa" not in r.detalles[0]
