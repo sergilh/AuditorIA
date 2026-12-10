@@ -333,3 +333,52 @@ def test_powershell_sin_variable_seguida_de_dos_puntos():
     for ps in list((raiz / "recolector").rglob("*.ps1")) + list((raiz / "scripts").glob("*.ps1")):
         for n, linea in enumerate(ps.read_text(encoding="utf-8-sig").splitlines(), 1):
             assert not patron.search(linea), f"{ps.name}:{n}: {linea.strip()}"
+
+
+def test_wifi_por_cable_mira_la_guardada_al_alcance_e_invitados():
+    from auditoria.recolector.importar import seguridad_anunciada, wifi_normalizada
+    from auditoria.recolector.reglas import wifi_protegida
+
+    assert seguridad_anunciada("WPA2-Personal", "CCMP") == "wpa2"
+    assert seguridad_anunciada("WPA3-Personal", "CCMP") == "wpa3"
+    assert seguridad_anunciada("Abierta", "Ninguno") == "abierta"
+    assert seguridad_anunciada("WPA2-Empresa", "CCMP") == "empresarial"
+    inst = Instantanea(dominio="x.es")
+    w = wifi_normalizada({"adaptador": True, "conectada": None, "perfiles": [
+        {"red": "Oficina", "autenticacion": "WPA2PSK", "cifrado": "AES", "automatica": True}],
+        "cercanas": [{"red": "Oficina", "guardada": True, "mismo_router": True, "autenticacion": "WPA-Personal",
+                      "cifrado": "TKIP"},
+                     {"red": "Oficina-Guest", "guardada": False, "mismo_router": True, "autenticacion": "WPA2-Personal",
+                      "cifrado": "CCMP"}]}, inst)
+    assert "Oficina" not in json.dumps(w)  # nombres con seudónimo
+    r = wifi_protegida([{"nombre": "PC1", "wifi": w}], None)
+    texto = " ".join(r.detalles)
+    assert r.estado == Estado.PARCIAL and "van por cable" in texto and "red de invitados" in texto
+
+
+def test_copias_tienen_que_haber_funcionado_hace_poco():
+    """Un programa o una tarea de copia instalados no bastan: hace falta ver una copia correcta reciente."""
+    from auditoria.recolector.reglas import copia_puestos
+
+    def equipo(**copias):
+        datos = _demo("pc-recepcion")
+        datos["recogido"] = "2026-12-10T10:00:00Z"
+        datos["copias"] = {"software": [], "tareas_programadas": [], "historial_archivos": False,
+                           "onedrive_carpetas": False, **copias}
+        e = normalizar(datos, Instantanea(dominio="x.es"))
+        return {"nombre": e.nombre, "tipo": "portatil", "copias": e.copias, "copia_reciente": e.copia_reciente}
+
+    tarea = {"nombre": "Copia nocturna", "ruta": "\\", "estado": "Ready", "ultima": "2026-12-09T23:00:00Z", "resultado": 0}
+    assert copia_puestos([equipo(tareas_programadas=[tarea])], None).estado == Estado.CUMPLE
+    vieja = {**tarea, "ultima": "2026-10-01T23:00:00Z"}
+    r = copia_puestos([equipo(tareas_programadas=[vieja])], None)
+    assert r.estado == Estado.PARCIAL and "hace 70 días" in " ".join(r.detalles)
+    con_error = {**tarea, "resultado": 1}
+    assert copia_puestos([equipo(tareas_programadas=[con_error])], None).estado == Estado.PARCIAL
+    apagada = {**tarea, "estado": "Disabled"}
+    assert copia_puestos([equipo(tareas_programadas=[apagada])], None).estado == Estado.NO_CUMPLE
+    assert copia_puestos([equipo(software=["Veeam Agent for Microsoft Windows"])], None).estado == Estado.PARCIAL
+    assert copia_puestos([equipo(copia_windows_ultima="2026-12-08T02:00:00Z")], None).estado == Estado.CUMPLE
+    r = copia_puestos([equipo(onedrive_carpetas=True)], None)
+    assert r.estado == Estado.PARCIAL and "OneDrive" in " ".join(r.detalles)
+    assert copia_puestos([equipo()], None).estado == Estado.NO_CUMPLE

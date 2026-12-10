@@ -12,7 +12,7 @@ from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
 from auditoria.legal import LEYES, aplica_ley, controles_de_ley
-from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo
 from auditoria.perfil import EMPLEADOS_MEDIANA, Perfil
 from auditoria.riesgos import Accion, Riesgo, nivel_texto
 
@@ -193,12 +193,20 @@ def generar_informe(d: DatosInforme) -> str:
     criticos = [c for c in controles if c.critico and estado[c.id] in (Estado.NO_CUMPLE, Estado.PARCIAL,
                                                                         Estado.NO_EVALUADO)]
     if criticos:
-        w(f"**Controles críticos sin cumplir del todo ({len(criticos)}):** "
+        todos_sin_dato = all(estado[c.id] == Estado.NO_EVALUADO for c in criticos)
+        w(f"**Controles críticos {'aún sin comprobar' if todos_sin_dato else 'sin cumplir del todo o sin comprobar'} "
+          f"({len(criticos)}):** "
           + "; ".join(f"{c.titulo} ({_TEXTO_ESTADO[estado[c.id]].lower()})" for c in criticos) + ".")
         w("")
     if aplicables and evaluados < aplicables:
         w(f"> Quedan {aplicables - evaluados} controles sin evaluar. En el análisis de riesgos cuentan como "
           "no protegidos hasta que se comprueben.")
+        solo_entrevista = [c for c in controles if c.metodos and set(c.metodos) <= {Metodo.ENTREVISTA, Metodo.PRUEBA}
+                           and estado[c.id] != Estado.NO_APLICA]
+        if solo_entrevista and all(estado[c.id] == Estado.NO_EVALUADO for c in solo_entrevista):
+            w(f"> **Falta la entrevista:** {len(solo_entrevista)} controles solo se pueden valorar preguntando a la "
+              "empresa (gobierno, formación, proveedores, protección de datos...). Complétala con `auditoria "
+              "entrevistar` o desde el portal del cliente y vuelve a generar el informe.")
         w("")
     principales = [r for r in d.riesgos if r.nivel >= 10][:3] or d.riesgos[:3]
     if principales:

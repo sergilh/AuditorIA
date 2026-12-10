@@ -42,6 +42,8 @@ PRODUCTOS: list[tuple[re.Pattern, str, list[str]]] = [
     (re.compile(r"GoAhead-(?:Webs|http)/?([\d.]+)?", re.I), "GoAhead", ["embedthis:goahead"]),
     (re.compile(r"vsFTPd ([\d.]+)", re.I), "vsftpd", ["beasts:vsftpd"]),
     (re.compile(r"ProFTPD ([\d.]+[a-z]?)", re.I), "ProFTPD", ["proftpd:proftpd"]),
+    (re.compile(r"miniupnpd/([\d.]+)", re.I), "MiniUPnPd", ["miniupnp_project:miniupnpd"]),
+    (re.compile(r"Portable SDK for UPnP devices/([\d.]+)", re.I), "libupnp", ["libupnp_project:libupnp"]),
 ]
 
 # Marca y tipo de dispositivo por lo que muestra (título, realm, servidor, certificado)
@@ -86,6 +88,8 @@ MARCAS: list[tuple[re.Pattern, str, str]] = [
 MODELO = re.compile(r"\b(?:GPT-\d{4}\w*|RTF\d{4}\w*|HG\d{4}\w*|ZXHN ?[A-Z]?\d+\w*|F\d{3,4}[A-Z]?|G-\d{3,4}\w*(?:-\w+)?|"
                     r"Archer ?[A-Z]+\d+\w*|FRITZ!Box \d+\w*|RT-A[CX]\d+\w*|PRV\d{4}\w*|Livebox ?\d?\w*)\b", re.I)
 
+MODELO_GENERICO = re.compile(r"\b[A-Z]{1,5}-?\d{2,5}[A-Z]{0,4}\+?(?![\w.])")
+
 CVSS_CRITICO = 9.0
 CVSS_ALTO = 7.0
 
@@ -101,7 +105,7 @@ def _textos(dispositivo: dict) -> list[str]:
     for s in (dispositivo.get("servicios") or {}).values():
         if isinstance(s, dict):
             salida += [str(v) for k, v in s.items()
-                       if k in ("server", "realm", "titulo", "banner", "certificado", "modelo", "texto") and v]
+                       if k in ("server", "realm", "titulo", "banner", "certificado", "modelo", "texto", "fabricante") and v]
     return salida
 
 
@@ -130,6 +134,11 @@ def identificar(dispositivo: dict) -> dict:
                    if isinstance(s, dict) and s.get("modelo")), "")
     if not modelo:
         m = MODELO.search(junto)
+        modelo = m.group(0) if m else ""
+    if not modelo and tipo in ("router", "nas", "camara", "impresora"):
+        # Un código de modelo genérico (letras y cifras, como SGP200W o DS920+) en el título de la página
+        m = MODELO_GENERICO.search(" | ".join(str(s.get("titulo") or "") for s in (dispositivo.get("servicios") or {})
+                                              .values() if isinstance(s, dict)))
         modelo = m.group(0) if m else ""
     return {"marca": marca, "tipo": tipo, "modelo": modelo[:40], "productos": productos, "textos": textos[:6]}
 
@@ -203,6 +212,23 @@ def vulnerabilidades_de(cves: list[dict], producto: str, version: str, kev: set[
     return sorted(salida, key=lambda v: (not v["kev"], -v["cvss"], v["id"] or ""))
 
 
+def cves_del_modelo(cves: list[dict], modelo: str, kev: set[str]) -> dict:
+    """Las vulnerabilidades que nombran el modelo exacto en su descripción o en sus CPE (la búsqueda por palabra
+    de NVD también trae modelos parecidos)."""
+    exacto = re.compile(rf"(?<![\w-]){re.escape(modelo)}(?![\w])", re.I)
+    vistas = []
+    for item in cves:
+        cve = item.get("cve", item)
+        cpes = " ".join(m.get("criteria", "") for conf in cve.get("configurations") or []
+                        for nodo in conf.get("nodes") or [] for m in nodo.get("cpeMatch") or [])
+        if exacto.search(_resumen(cve) + " " + " ".join(d.get("value", "") for d in cve.get("descriptions") or [])) \
+                or exacto.search(cpes.replace("_", " ")):
+            vistas.append({"id": cve.get("id"), "cvss": _cvss(cve), "kev": cve.get("id") in kev})
+    vistas.sort(key=lambda v: (not v["kev"], -v["cvss"], v["id"] or ""))
+    return {"total": len(vistas), "graves": [v for v in vistas if v["kev"] or v["cvss"] >= CVSS_CRITICO][:5],
+            "altas": [v for v in vistas if not v["kev"] and CVSS_ALTO <= v["cvss"] < CVSS_CRITICO][:5]}
+
+
 # --- Fuentes ----------------------------------------------------------------------------------------------
 
 class FuenteNVD:
@@ -256,6 +282,14 @@ class FuenteNVD:
                     return salida
         return self._cacheado("nvd-" + producto.replace(":", "_") + ".json", self.dias, leer)
 
+    def cves_modelo(self, modelo: str) -> list[dict]:
+        """Vulnerabilidades publicadas que nombran el modelo, de cualquier versión (para cuando el aparato no
+        enseña la suya)."""
+        def leer():
+            consulta = urllib.parse.urlencode({"keywordSearch": modelo, "resultsPerPage": 200})
+            return self._get(f"{self.URL}?{consulta}").get("vulnerabilities") or []
+        return self._cacheado("nvd-modelo-" + re.sub(r"[^\w.-]", "_", modelo) + ".json", self.dias, leer)
+
     def kev(self) -> set[str]:
         datos = self._cacheado("cisa-kev.json", 1, lambda: self._get(self.KEV))
         return {v.get("cveID") for v in datos.get("vulnerabilities") or []}
@@ -269,6 +303,9 @@ class FuenteDemo:
 
     def cves(self, producto: str) -> list[dict]:
         return self.datos["productos"].get(producto, [])
+
+    def cves_modelo(self, modelo: str) -> list[dict]:
+        return (self.datos.get("modelos") or {}).get(modelo.upper(), [])
 
     def kev(self) -> set[str]:
         return set(self.datos.get("kev", []))
@@ -300,8 +337,19 @@ def analizar(dispositivos: list[dict], fuente, recogido: str | None = None) -> d
             unicas.sort(key=lambda v: (not v["kev"], -v["cvss"]))
             productos.append({"producto": p["producto"], "version": p["version"], "visto": p["visto"],
                               "total": len(unicas), "cves": unicas[:10]})
+        del_modelo = None
+        if not productos and len(info["modelo"]) >= 4 and hasattr(fuente, "cves_modelo"):
+            try:
+                del_modelo = cves_del_modelo(fuente.cves_modelo(info["modelo"]), info["modelo"], kev)
+            except ErrorNVD as exc:
+                avisos.append(str(exc))
+        upnp = (d.get("servicios") or {}).get("upnp") if isinstance(d.get("servicios"), dict) else None
         salida.append({"ip": d.get("ip"), "nombre": d.get("nombre"), "marca": info["marca"], "tipo": info["tipo"],
-                       "modelo": info["modelo"], "puertos": d.get("puertos") or [], "muestra": info["textos"], "productos": productos})
+                       "modelo": info["modelo"], "puertos": d.get("puertos") or [], "muestra": info["textos"],
+                       "productos": productos, "cves_modelo": del_modelo,
+                       "firmware": (upnp or {}).get("firmware") if isinstance(upnp, dict) else None,
+                       "upnp_internet": bool(isinstance(upnp, dict) and upnp.get("igd")),
+                       "es_puerta_enlace": bool(d.get("es_puerta_enlace"))})
     return {"formato": FORMATO, "version": 1, "recogido": recogido or datetime.now(timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ"), "base": "NVD (NIST) y KEV (CISA)", "avisos": sorted(set(avisos))[:5],
         "dispositivos": salida}

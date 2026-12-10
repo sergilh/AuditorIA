@@ -62,6 +62,7 @@ class Equipo:
     autoarranque_desactivado: bool | None = None
     servicios_riesgo: list[str] = field(default_factory=list)
     copias: list[str] = field(default_factory=list)
+    copia_reciente: bool | None = None  # True: se ha visto una copia correcta en los últimos días
     edr: list[str] | None = None  # productos de detección y respuesta; None = no se pudo saber
     avisos: dict[str, str] = field(default_factory=dict)
 
@@ -115,6 +116,21 @@ def _int(v) -> int | None:
         return int(str(v).strip())
     except (TypeError, ValueError):
         return None
+
+
+DIAS_COPIA_RECIENTE = 8  # una copia semanal que funciona, con un día de margen
+
+
+def _dias_desde(v, recogido: datetime | None) -> int | None:
+    """Días entre una fecha (ISO o la de Time Machine, 2026-12-07-101500) y la recogida."""
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(v or ""))
+    if not m or recogido is None:
+        return None
+    try:
+        fecha = datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return max(0, (recogido - fecha).days)
 
 
 def _fecha(v: str | None) -> datetime | None:
@@ -243,10 +259,27 @@ def _windows(d: dict, inst: Instantanea) -> Equipo:
         e.servicios_riesgo.append("SMBv1 activo")
 
     c = d.get("copias") or {}
+    recogido = _fecha(d.get("recogido"))
     e.copias = [str(x) for x in _lista(c.get("software"))]
     # Las tareas propias de Windows (\\Microsoft\\...) no son copias de los datos de la empresa.
-    e.copias += [f"Tarea programada: {t.get('nombre')}" for t in _lista(c.get("tareas_programadas"))
-                 if not str(t.get("ruta") or "").startswith("\\Microsoft\\")]
+    for t in _lista(c.get("tareas_programadas")):
+        if not isinstance(t, dict) or str(t.get("ruta") or "").startswith("\\Microsoft\\"):
+            continue
+        texto, dias = f"Tarea programada: {t.get('nombre')}", _dias_desde(t.get("ultima"), recogido)
+        if str(t.get("estado") or "").lower() == "disabled":
+            e.copias.append(texto + " (desactivada)")
+            continue
+        if dias is not None:
+            correcta = t.get("resultado") in (0, None)
+            texto += f" (última hace {dias} días, {'correcta' if correcta else 'con error'})"
+            if correcta and dias <= DIAS_COPIA_RECIENTE:
+                e.copia_reciente = True
+        e.copias.append(texto)
+    dias = _dias_desde(c.get("copia_windows_ultima"), recogido)
+    if dias is not None:
+        e.copias.append(f"Copia de seguridad de Windows (última correcta hace {dias} días)")
+        if dias <= DIAS_COPIA_RECIENTE:
+            e.copia_reciente = True
     if c.get("historial_archivos"):
         e.copias.append("Historial de archivos de Windows")
     if c.get("onedrive_carpetas"):
@@ -323,6 +356,9 @@ def _macos(d: dict, inst: Instantanea) -> Equipo:
     if destinos:
         ultima = c.get("time_machine_ultima") or "sin fecha"
         e.copias.append(f"Time Machine ({len(destinos)} destinos, última: {ultima})")
+        dias = _dias_desde(c.get("time_machine_ultima"), _fecha(d.get("recogido")))
+        if dias is not None and dias <= DIAS_COPIA_RECIENTE:
+            e.copia_reciente = True
     e.copias += [str(x) for x in _lista(c.get("software"))]
     return e
 
@@ -504,6 +540,31 @@ def seguridad_wifi(autenticacion: str | None, cifrado: str | None = None) -> str
     return nivel
 
 
+def seguridad_anunciada(autenticacion: str | None, cifrado: str | None = None) -> str:
+    """La seguridad que anuncia un punto de acceso en «netsh wlan show networks» (texto traducido al idioma de
+    Windows: «WPA2-Personal», «WPA3-Personal», «Abierta», «Open»...)."""
+    a = (autenticacion or "").strip().lower()
+    c = (cifrado or "").strip().lower()
+    if not a:
+        return "desconocida"
+    if "wpa3" in a or "sae" in a or a == "owe":
+        return "empresarial" if re.search(r"enterprise|empresa|entreprise", a) else "wpa3"
+    if re.search(r"enterprise|empresa|entreprise", a):
+        return "empresarial"
+    if "wpa2" in a:
+        return "wpa" if c == "tkip" else "wpa2"
+    if "wpa" in a:
+        return "wpa"
+    if "wep" in a or c == "wep":
+        return "wep"
+    if re.search(r"open|abiert|ouvert|aberta|offen|aperta|オープン", a):
+        return "wep" if c == "wep" else "abierta"
+    return "desconocida"
+
+
+_INVITADOS = re.compile(r"guest|invitad|visit|convidad|g[äa]ste|ospit|ゲスト", re.I)
+
+
 def wifi_normalizada(wifi: dict | None, inst: Instantanea) -> dict | None:
     """Wifi del equipo con los nombres de red cambiados por seudónimos (pueden incluir nombres de personas)."""
     if not isinstance(wifi, dict):
@@ -519,8 +580,26 @@ def wifi_normalizada(wifi: dict | None, inst: Instantanea) -> dict | None:
     if conectada and seguridad is None:
         alias = inst.seudonimo(conectada, "wifi")
         seguridad = next((p["seguridad"] for p in perfiles if p["red"] == alias), "desconocida")
+    cercanas = None
+    if wifi.get("cercanas") is not None:
+        cercanas = []
+        for c in _lista(wifi.get("cercanas")):
+            if not isinstance(c, dict):
+                continue
+            red = str(c.get("red") or "")
+            cercanas.append({"red": inst.seudonimo(red, "wifi") if red else "(oculta)",
+                             "seguridad": seguridad_anunciada(c.get("autenticacion"), c.get("cifrado")),
+                             "guardada": bool(c.get("guardada")), "mismo_router": bool(c.get("mismo_router")),
+                             "invitados": bool(_INVITADOS.search(red))})
+    if conectada and cercanas:
+        # Lo que anuncia el router manda sobre lo guardado en el perfil (el perfil puede ser antiguo).
+        alias = inst.seudonimo(conectada, "wifi")
+        anunciada = next((c["seguridad"] for c in cercanas if c["red"] == alias), "desconocida")
+        if anunciada != "desconocida":
+            seguridad = anunciada
     return {"adaptador": wifi.get("adaptador"), "conectada": inst.seudonimo(conectada, "wifi") if conectada else None,
-            "seguridad_conectada": seguridad, "perfiles": perfiles if wifi.get("perfiles") is not None else None}
+            "seguridad_conectada": seguridad, "perfiles": perfiles if wifi.get("perfiles") is not None else None,
+            "cercanas": cercanas}
 
 
 def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
@@ -580,6 +659,9 @@ def a_evidencias(inst: Instantanea, datos: dict, origen: str = "") -> Equipo:
             "administradores": _lista(d.get("administradores"))})
     if d.get("navegadores") is not None:
         ev("navegadores", "parches", "equipo_navegadores", {"directivas": d.get("navegadores")})
+    if d.get("extensiones") is not None:
+        ev("extensiones", "equipos", "equipo_extensiones",
+           {"extensiones": [x for x in _lista(d.get("extensiones")) if isinstance(x, dict)]})
     if d.get("inicios_fallidos") is not None:
         ev("inicios_fallidos", "gobierno", "equipo_inicios_fallidos", d["inicios_fallidos"])
     if isinstance(d.get("registros"), dict):
@@ -743,7 +825,8 @@ def equipos_de(inst: Instantanea) -> list[dict]:
         wifi = inst.obtener(f"{base}/wifi")
         ia = inst.obtener(f"{base}/ia")
         extra = {clave: inst.obtener(f"{base}/{clave}") for clave in
-                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos", "internet", "registros")}
+                 ("compartidos", "cuentas_locales", "navegadores", "inicios_fallidos", "internet", "registros",
+                  "extensiones")}
         salida.append({
             "id": base, "nombre": ev.sujeto, **ev.datos["normalizado"],
             "sistema": (sistema.datos.get("sistema") or {}).get("nombre") if sistema else None,
@@ -760,6 +843,7 @@ def equipos_de(inst: Instantanea) -> list[dict]:
             "compartidos": extra["compartidos"].datos["compartidos"] if extra["compartidos"] else None,
             "cuentas_locales": extra["cuentas_locales"].datos if extra["cuentas_locales"] else None,
             "navegadores": extra["navegadores"].datos["directivas"] if extra["navegadores"] else None,
+            "extensiones": extra["extensiones"].datos["extensiones"] if extra["extensiones"] else None,
             "inicios_fallidos": extra["inicios_fallidos"].datos if extra["inicios_fallidos"] else None,
             "internet": extra["internet"].datos if extra["internet"] else None,
             "registros": extra["registros"].datos if extra["registros"] else None,

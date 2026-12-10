@@ -2,7 +2,8 @@
 
 Lee la portada como un navegador y, como mucho, las páginas de aviso legal y privacidad enlazadas desde ella
 (siempre del mismo sitio). No ejecuta JavaScript: si la web se pinta con JavaScript y la portada no trae
-enlaces, el control queda sin evaluar en vez de dar un falso incumplimiento.
+enlaces, mira su sitemap.xml y, si no, busca los textos legales en el código de sus scripts (sin ejecutarlo); si
+tampoco puede leerlo, el control queda sin evaluar en vez de dar un falso incumplimiento.
 """
 
 from __future__ import annotations
@@ -150,12 +151,56 @@ def _pagina(ctx: Contexto, url: str) -> RespuestaHTTP | None:
     return resp if resp.estado == 200 else None
 
 
+_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_NIF_CERCA = re.compile(r"(?:N\.?I\.?F|C\.?I\.?F|Tax ID|VAT)[^A-Za-z0-9]{0,20}.{0,40}", re.IGNORECASE)
+MAX_SCRIPTS = 8
+
+
+def _n_scripts(codigo: dict) -> str:
+    return "1 fichero" if codigo["scripts"] == 1 else f"{codigo['scripts']} ficheros"
+
+
+def _codigo_js(ctx: Contexto, url: str, portada: RespuestaHTTP, dominio: str) -> dict | None:
+    """Cuando la web se pinta con JavaScript, los textos legales van dentro de su código: se leen los scripts del
+    propio sitio (sin ejecutarlos) y se buscan en ellos. Devuelve None si no hay scripts que leer."""
+    guardado = getattr(ctx, "_codigo_legal", False)
+    if guardado is not False:
+        return guardado
+    fuentes = [urljoin(url, html.unescape(x)) for x in _SCRIPT.findall(portada.cuerpo)]
+    fuentes = [x for x in dict.fromkeys(fuentes) if _mismo_sitio(x, dominio)][:MAX_SCRIPTS]
+    textos = [p.cuerpo for p in (_pagina(ctx, x) for x in fuentes) if p]
+    resultado = None
+    if textos:
+        codigo = "\n".join(textos)
+        nif = any(_NIF.search(m.group(0)) for m in _NIF_CERCA.finditer(codigo))
+        minus = codigo.lower()
+        resultado = {"scripts": len(textos), "aviso": bool(_AVISO.search(codigo)), "nif": nif,
+                     "privacidad": bool(_PRIVACIDAD.search(codigo)),
+                     "faltan": [n for n, pat in (("responsable", r"responsable"),
+                                                 ("derechos", r"derecho|rectificaci|supresi"),
+                                                 ("finalidad", r"finalidad|fines")) if not re.search(pat, minus)]}
+    object.__setattr__(ctx, "_codigo_legal", resultado)
+    return resultado
+
+
 def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
     url, portada = _portada(ctx, dominio)
     js = _sin_enlaces(portada.cuerpo)
     enlaces = _enlaces_sitio(ctx, url, portada, dominio)
     enlace = _buscar(enlaces, _AVISO, url, dominio) if enlaces else None
     if js and not enlace:
+        codigo = _codigo_js(ctx, url, portada, dominio)
+        if codigo and codigo["aviso"]:
+            nota = [f"Leído del código JavaScript de la web ({_n_scripts(codigo)}), sin ejecutarlo: confirmarlo a mano."]
+            if codigo["nif"]:
+                return Resultado(Estado.CUMPLE, "Aviso legal publicado y con el NIF de la empresa.", nota,
+                                 {"aviso_legal": "en el código de la web", "nif": True})
+            return Resultado(Estado.PARCIAL, "Hay aviso legal, pero no se ve el NIF ni los datos de identificación.",
+                             nota, {"aviso_legal": "en el código de la web", "nif": False})
+        if codigo:
+            return Resultado(Estado.NO_CUMPLE, "No hay aviso legal: ni la portada ni el código de la web lo mencionan "
+                             "(LSSI, art. 10).", [f"Portada: {url}", f"Revisado el código JavaScript ({_n_scripts(codigo)})."],
+                             {"aviso_legal": None, "nif": codigo["nif"]})
         return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar el aviso legal a mano.",
                          [f"Portada: {url}"])
     nif_portada = _NIF.search(_texto(portada.cuerpo))
@@ -167,6 +212,12 @@ def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
                          [f"Portada revisada: {url}"], {"aviso_legal": None, "nif": False})
     pagina = _pagina(ctx, enlace)
     if js and _sin_texto(pagina):
+        codigo = _codigo_js(ctx, url, portada, dominio)
+        if codigo and codigo["nif"]:
+            return Resultado(Estado.CUMPLE, "Aviso legal publicado y con el NIF de la empresa.",
+                             [f"Aviso legal (del mapa del sitio): {enlace}",
+                              f"NIF leído del código JavaScript de la web ({_n_scripts(codigo)})."],
+                             {"aviso_legal": enlace, "nif": True})
         return Resultado(Estado.NO_EVALUADO, "La web se genera con JavaScript: el aviso legal existe, pero hay que "
                          "comprobar a mano que lleve el NIF.", [f"Aviso legal (del mapa del sitio): {enlace}"],
                          {"aviso_legal": enlace})
@@ -185,6 +236,19 @@ def comprobar_privacidad(ctx: Contexto, dominio: str) -> Resultado:
     enlaces = _enlaces_sitio(ctx, url, portada, dominio)
     enlace = _buscar(enlaces, _PRIVACIDAD, url, dominio) if enlaces else None
     if js and not enlace:
+        codigo = _codigo_js(ctx, url, portada, dominio)
+        if codigo and codigo["privacidad"]:
+            nota = [f"Leído del código JavaScript de la web ({_n_scripts(codigo)}), sin ejecutarlo: confirmarlo a mano."]
+            if codigo["faltan"]:
+                return Resultado(Estado.PARCIAL, f"La política de privacidad no menciona: {', '.join(codigo['faltan'])}.",
+                                 nota, {"privacidad": "en el código de la web", "faltan": codigo["faltan"]})
+            return Resultado(Estado.CUMPLE, "Política de privacidad publicada con responsable, finalidades y derechos.",
+                             nota, {"privacidad": "en el código de la web", "faltan": []})
+        if codigo:
+            return Resultado(Estado.NO_CUMPLE, "No hay política de privacidad: ni la portada ni el código de la web la "
+                             "mencionan (RGPD, art. 13).", [f"Portada: {url}",
+                                                            f"Revisado el código JavaScript ({_n_scripts(codigo)})."],
+                             {"privacidad": None})
         return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar la política de privacidad "
                          "a mano.", [f"Portada: {url}"])
     if not enlace:
@@ -192,6 +256,12 @@ def comprobar_privacidad(ctx: Contexto, dominio: str) -> Resultado:
                          [f"Portada revisada: {url}"], {"privacidad": None})
     pagina = _pagina(ctx, enlace)
     if js and _sin_texto(pagina):
+        codigo = _codigo_js(ctx, url, portada, dominio)
+        if codigo and codigo["privacidad"] and not codigo["faltan"]:
+            return Resultado(Estado.CUMPLE, "Política de privacidad publicada con responsable, finalidades y derechos.",
+                             [f"Política (del mapa del sitio): {enlace}",
+                              f"Contenido leído del código JavaScript de la web ({_n_scripts(codigo)})."],
+                             {"privacidad": enlace, "faltan": []})
         return Resultado(Estado.NO_EVALUADO, "La web se genera con JavaScript: la política de privacidad existe, pero "
                          "hay que revisar su contenido a mano.", [f"Política (del mapa del sitio): {enlace}"],
                          {"privacidad": enlace})

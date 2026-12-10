@@ -217,3 +217,22 @@ def test_macros_no_aplican_sin_office():
     assert macros([sin], None).estado == Estado.NO_APLICA
     con = {**sin, "software": [{"nombre": "Microsoft 365 - es-es"}]}
     assert macros([con], None).estado == Estado.PARCIAL
+
+
+def test_navegadores_protegidos_extensiones_y_navegacion_segura():
+    from auditoria.recolector.reglas import navegadores_protegidos
+
+    def eq(*ext, **directivas):
+        return {"nombre": "PC1", "extensiones": list(ext), "navegadores": directivas}
+
+    gestor = {"navegador": "Chrome", "nombre": "Bitwarden", "todas_las_webs": True, "de_la_tienda": True}
+    rara = {"navegador": "Chrome", "nombre": "Cupones Gratis", "todas_las_webs": True, "de_la_tienda": True}
+    fuera = {"navegador": "Edge", "nombre": "Ayudante", "todas_las_webs": True, "de_la_tienda": False}
+    assert navegadores_protegidos([eq(gestor)], None).estado == Estado.CUMPLE
+    r = navegadores_protegidos([eq(gestor, rara)], None)
+    assert r.estado == Estado.PARCIAL and "Cupones Gratis" in " ".join(r.detalles)
+    r = navegadores_protegidos([eq(fuera)], None)
+    assert r.estado == Estado.NO_CUMPLE and "fuera de la tienda" in " ".join(r.detalles)
+    r = navegadores_protegidos([eq(gestor, perfiles_sin_navegacion_segura=1)], None)
+    assert r.estado == Estado.NO_CUMPLE and "navegación segura desactivada" in " ".join(r.detalles)
+    assert navegadores_protegidos([{"nombre": "PC1", "extensiones": None, "navegadores": None}], None) is None

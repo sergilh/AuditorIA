@@ -31,7 +31,8 @@ def test_informe_sin_nota_global_y_con_semaforo_por_funcion(catalogo):
                                                                                                     riesgos)))
     assert "/100" not in texto and "Nivel general" not in texto
     assert "| Proteger (PR) | 🔴 deficiente |" in texto
-    assert "Controles críticos sin cumplir del todo" in texto and "MFA en el correo" in texto
+    assert "Controles críticos sin cumplir del todo o sin comprobar" in texto and "MFA en el correo" in texto
+    assert "Falta la entrevista" in texto
 
 
 def test_perfil_ajusta_impacto_y_probabilidad(catalogo):

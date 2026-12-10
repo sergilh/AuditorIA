@@ -193,3 +193,30 @@ def test_crtsh_caido_deja_no_evaluado(falso, catalogo):
     hallazgos = {h.control_id: h for h in escanear_dominio(D, Contexto(falso({}), ct=CTCaida()), catalogo)}
     assert hallazgos["EXT-01"].estado == Estado.NO_EVALUADO
     assert hallazgos["EXT-02"].estado == Estado.NO_EVALUADO
+
+
+def test_subdominios_si_crtsh_falla_usa_cert_spotter(monkeypatch):
+    import io
+    import json as _json
+    import urllib.error
+
+    from auditoria.escaneo import fuentes
+
+    def abrir(peticion, timeout=None):
+        url = peticion.full_url
+        if "crt.sh" in url:
+            raise urllib.error.HTTPError(url, 502, "Bad Gateway", {}, None)
+        assert "certspotter" in url and "include_subdomains=true" in url
+
+        class R(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        return R(_json.dumps([{"id": "1", "dns_names": ["ejemplo.es", "www.ejemplo.es", "vpn.ejemplo.es"]}]).encode())
+
+    monkeypatch.setattr(fuentes.urllib.request, "urlopen", abrir)
+    monkeypatch.setattr(fuentes.time, "sleep", lambda _: None)
+    assert "vpn.ejemplo.es" in fuentes.FuenteCrtSh(reintentos=0).nombres("ejemplo.es")

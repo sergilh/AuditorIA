@@ -129,3 +129,19 @@ def test_web_con_javascript_usa_el_mapa_del_sitio():
     r = comprobar_aviso_legal(ctx, "ejemplo.es")
     assert r.estado == Estado.NO_EVALUADO and "aviso-legal" in r.detalles[0]
     assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.NO_EVALUADO
+
+
+def test_web_con_javascript_lee_los_textos_legales_de_su_codigo():
+    app = ('<html><body><div id="root"></div><script type="module" src="/assets/index-abc.js"></script>'
+           '<script src="https://otra.com/x.js"></script></body></html>', {})
+    codigo = ('const r=[{path:"/aviso-legal",t:"Aviso legal"},{path:"/privacidad",t:"Política de privacidad"}];'
+              'const a="Titular: Ejemplo SL. NIF: B12345674. Responsable del tratamiento... finalidad... derechos de '
+              'acceso, rectificación y supresión";', {})
+    ctx = _ctx({"/": app, "/assets/index-abc.js": codigo})
+    r = comprobar_aviso_legal(ctx, "ejemplo.es")
+    assert r.estado == Estado.CUMPLE and "código JavaScript" in r.detalles[0]
+    assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.CUMPLE
+    # el código se lee y no hay nada legal: no cumple
+    ctx = _ctx({"/": app, "/assets/index-abc.js": ('const x="Hola mundo";', {})})
+    assert comprobar_aviso_legal(ctx, "ejemplo.es").estado == Estado.NO_CUMPLE
+    assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.NO_CUMPLE
