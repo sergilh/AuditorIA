@@ -33,7 +33,7 @@ def test_diagnosticar_sin_ia(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, "escanear_dominio", lambda dominio, ctx, catalogo: [hallazgo])
     monkeypatch.setattr(cli, "ResolutorDNS", lambda: None)
     alta = ["Talleres", "8", "Microsoft 365", "n", "s", "n", "s", "n", "n"]  # sector… 5 factores, sin autorización
-    respuestas = iter(alta + ["no", "nadie", "3", "salir"])
+    respuestas = iter(alta + ["3", "nadie", "salir"])
     monkeypatch.setattr("builtins.input", lambda _: next(respuestas))
     assert cli.main(["diagnosticar", "https://www.Pyme.es/", "--empresa", "Pyme Z", "--sin-ia", "--areas", "mfa",
                      "--carpeta", str(tmp_path), "--sin-web", "--sin-subdominios"]) == 0

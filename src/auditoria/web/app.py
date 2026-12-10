@@ -22,8 +22,8 @@ from fastapi.templating import Jinja2Templates
 
 from auditoria import cifrado
 from auditoria.catalogo import AREAS, ORDEN_AREAS, cargar_catalogo
-from auditoria.entrevista.entrevistador import Entrevistador, controles_de_entrevista
-from auditoria.entrevista.sin_ia import ModeloSinIA, _preguntas
+from auditoria.entrevista.entrevistador import Entrevistador, controles_de_entrevista, resueltos_sin_preguntar
+from auditoria.entrevista.sin_ia import ModeloSinIA
 from auditoria.evidencias.evaluador import Veredicto, aplicar_veredicto
 from auditoria.evidencias.lector import ErrorPrueba, leer_prueba
 from auditoria.legal import no_aplican
@@ -143,8 +143,8 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
     def temas_cliente(dominio: str):
         sesion, fuentes, _ = estado_cliente(dominio)
         escaneo, *verificadores = fuentes
-        verificados = {h.control_id for f in verificadores for h in f
-                       if h.estado != Estado.NO_EVALUADO and h.respaldo.value == "verificado"}
+        verificados = resueltos_sin_preguntar(verificadores, no_aplican(
+            catalogo, Perfil.model_validate(sesion.perfil) if sesion.perfil else None))
         sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
         temas = [c for c in controles_de_entrevista(catalogo, None, sin_escaneo) if c.id not in verificados]
         hechos = {cid for cid, e in sesion.controles.items() if "hallazgo" in e}
@@ -598,19 +598,17 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         siguiente = next((c for c in temas if c.id not in hechos), None)
         return pagina(request, "portal.html", token=token, sesion=sesion, temas=temas, hechos=hechos,
                       peticiones=revision_tecnica(dominio)["peticiones"],
-                      control=siguiente, preguntas=_preguntas({"preguntas_de_referencia": siguiente.preguntas})
-                      if siguiente else [], numero=len([c for c in temas if c.id in hechos]) + 1)
+                      control=siguiente, numero=len([c for c in temas if c.id in hechos]) + 1)
 
     @app.post("/c/{token}/responder")
     def responder(token: str, control: str = Form(...), opcion: str = Form(...),
-                  respuestas: list[str] = Form([])):
+                  detalle: str = Form("")):
         dominio = dominio_portal(token)
         if control not in catalogo or opcion not in ("1", "2", "3", "4", "0"):
             raise HTTPException(400)
         sesion = almacen.sesion(dominio)
         c = catalogo[control]
-        n = len(_preguntas({"preguntas_de_referencia": c.preguntas}))
-        guion = iter([(r.strip() or "sin respuesta") for r in (respuestas + [""] * n)[:n]] + [opcion])
+        guion = iter([opcion, " ".join(detalle.split())[:1000]])
         resultado = Entrevistador(catalogo, ModeloSinIA(), lambda _: next(guion), lambda _: None)._control(c)
         sesion.controles[control] = {**sesion.controles.get(control, {}), **resultado}
         sesion.guardar()

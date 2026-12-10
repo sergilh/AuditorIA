@@ -36,8 +36,8 @@ Hablas con el gerente o la persona que lleva la informática de la empresa, que 
 Cada conversación trata de UN control del catálogo. Recibirás su ficha (objetivo, preguntas de referencia y criterios).
 Tu trabajo:
 1. Preguntar en español llano, de tú, con frases cortas y una sola pregunta por mensaje. Explica un término técnico solo si hace falta.
-2. Usar las preguntas de referencia como guía; puedes adaptarlas o fusionarlas, pero no inventar temas fuera del control.
-3. Repreguntar solo si la respuesta es ambigua o le falta un dato que decide entre los criterios.
+2. Ser breve: en la primera pregunta junta lo esencial de las preguntas de referencia, sin inventar temas fuera del control.
+3. Repreguntar solo si la respuesta es ambigua o le falta un dato que decide entre los criterios (normalmente basta con una).
 4. Cerrar en cuanto puedas elegir un estado aplicando los criterios escritos tal cual. No juzgues con criterios propios.
 
 Reglas de evaluación:
@@ -80,6 +80,20 @@ def controles_de_entrevista(catalogo: dict[str, Control], areas: list[str] | Non
                 and (areas is None or c.area in areas)]
     orden = {a: i for i, a in enumerate(ORDEN_AREAS)}
     return sorted(elegidos, key=lambda c: (orden.get(c.area, len(orden)), c.id))
+
+
+def resueltos_sin_preguntar(automaticos: list[list[Hallazgo]], fuera_de_alcance: list[Hallazgo] = ()) -> set[str]:
+    """Controles que no hace falta preguntar al cliente porque ya están resueltos sin él.
+
+    Solo cuentan los comprobados de verdad (respaldo verificado y con resultado), nunca lo declarado: así la
+    entrevista se acorta sin cambiar ningún resultado, porque al combinar lo verificado pesa más que lo dicho.
+    También los que el perfil deja fuera de alcance (no aplican a esta empresa)."""
+    resueltos = {h.control_id for fuente in automaticos for h in fuente
+                 if h.estado != Estado.NO_EVALUADO and h.respaldo == Respaldo.VERIFICADO}
+    return resueltos | {h.control_id for h in fuera_de_alcance if h.estado == Estado.NO_APLICA}
+
+
+SEGUNDOS_POR_TEMA = 30  # entrevista sin IA: leer las opciones y elegir
 
 
 def aplicar_reglas(control: Control, turno: Turno) -> tuple[Estado, list[str]]:
@@ -149,6 +163,10 @@ class Entrevistador:
             self.mostrar(self.aviso)
         else:
             self.mostrar(f"Retomamos la entrevista: quedan {len(pendientes)} temas.")
+        if omitir and pendientes:
+            minutos = max(1, round(len(pendientes) * SEGUNDOS_POR_TEMA / 60))
+            self.mostrar(f"Solo se pregunta lo que la herramienta no ha podido comprobar: {len(pendientes)} temas "
+                         f"(unos {minutos} min). Se guarda tras cada respuesta.")
         try:
             for i, control in enumerate(pendientes, 1):
                 self.mostrar(f"\n— Tema {i} de {len(pendientes)}: {control.titulo}")

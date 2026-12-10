@@ -179,7 +179,7 @@ def test_reenvio_externo(catalogo):
 
 def test_la_entrevista_omite_lo_verificado(catalogo):
     sesion = Sesion(empresa="P")
-    respuestas = iter(["sí", "todos", "1", "salir"])
+    respuestas = iter(["1", "todos", "salir"])
     salida = []
     Entrevistador(catalogo, ModeloSinIA(), preguntar=lambda _: next(respuestas), mostrar=salida.append).entrevistar(
         sesion, ["mfa"], omitir={"MFA-01", "MFA-02"})

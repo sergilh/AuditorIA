@@ -101,7 +101,12 @@ def _cmd_entrevistar(args) -> int:
             print("Falta el paquete anthropic: python -m pip install -e .", file=sys.stderr)
             return 2
     areas = args.areas.split(",") if args.areas else None
-    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(sesion, areas)
+    omitir, incluir = set(), set()
+    base, dominio = _cliente_de_sesion(ruta)
+    if dominio and not args.todas:
+        omitir, incluir = _temas_resueltos(base, dominio, sesion)
+    Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(sesion, areas, omitir,
+                                                                                        incluir)
 
     print(f"\nResultado guardado en {ruta}")
     for h in sesion.hallazgos():
@@ -244,6 +249,35 @@ def _fuentes_cliente(base, dominio):
     ruta_sesion = base / f"{dominio}.sesion.json"
     sesion = Sesion.abrir(ruta_sesion, dominio) if ruta_sesion.exists() else None
     return fuentes, sesion
+
+
+def _temas_resueltos(base, dominio, sesion=None):
+    """Qué no hace falta preguntar en la entrevista y qué sí, con lo ya recogido del cliente.
+
+    omitir: lo ya comprobado por la herramienta (verificado) y lo que el perfil deja fuera de alcance.
+    incluir: lo que el escaneo externo no pudo comprobar y se puede preguntar."""
+    from pathlib import Path
+
+    from auditoria.entrevista.entrevistador import resueltos_sin_preguntar
+    from auditoria.legal import no_aplican
+    from auditoria.modelos import Hallazgo
+    from auditoria.perfil import Perfil
+
+    base = Path(base)
+    automaticos, incluir = [], set()
+    for sufijo in FUENTES_CLIENTE:
+        ruta = base / f"{dominio}.{sufijo}.json"
+        if not ruta.exists():
+            continue
+        try:
+            hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(ruta)]
+        except (OSError, ValueError):
+            continue  # si no se puede leer, se pregunta: nunca se omite sin datos
+        automaticos.append(hallazgos)
+        if sufijo == "escaneo":
+            incluir = {h.control_id for h in hallazgos if h.estado == Estado.NO_EVALUADO}
+    perfil = Perfil.model_validate(sesion.perfil) if sesion is not None and sesion.perfil else None
+    return resueltos_sin_preguntar(automaticos, no_aplican(cargar_catalogo(), perfil)), incluir
 
 
 def _empresa_guardada(base, dominio) -> str:
@@ -950,7 +984,10 @@ def _cmd_diagnosticar(args) -> int:
 
         recolector += [Hallazgo.model_validate(h) for h in _leer_json(ruta_agentes)]
         print(f"    Se usan los hallazgos de los agentes ({ruta_agentes}).")
-    verificados = {h.control_id for h in m365 + google + recolector if h.estado != Estado.NO_EVALUADO}
+    from auditoria.entrevista.entrevistador import resueltos_sin_preguntar
+    from auditoria.legal import no_aplican
+
+    verificados = resueltos_sin_preguntar([m365, google, recolector], no_aplican(catalogo, perfil))
     sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
     Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
         sesion, areas, verificados, sin_escaneo)
@@ -1454,6 +1491,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--modelo", default="claude-opus-5-5", help="Modelo de Claude")
     e.add_argument("--sin-ia", action="store_true",
                    help="Sin IA ni créditos: preguntas del catálogo y elección del criterio por número")
+    e.add_argument("--todas", action="store_true",
+                   help="Preguntar también lo que la herramienta ya ha comprobado (por defecto se salta)")
     e.set_defaults(func=_cmd_entrevistar)
     i = sub.add_parser("informe", help="Rehace el informe del cliente con todo lo recogido (o con los ficheros que se indiquen)")
     i.add_argument("cliente", nargs="?", help="Dominio del cliente: junta todo lo guardado en la carpeta en un informe")

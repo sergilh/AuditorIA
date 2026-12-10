@@ -44,7 +44,7 @@ def test_flujo_completo(web, catalogo):
     temas = int(re.search(r"Tema 1 de (\d+)", portal).group(1))
     for _ in range(temas):
         control = re.search(r'name="control" value="([A-Z]+-\d+)"', web.get(enlace).text).group(1)
-        web.post(f"{enlace}/responder", data={"control": control, "opcion": "1", "respuestas": ["Sí, todo"]})
+        web.post(f"{enlace}/responder", data={"control": control, "opcion": "1", "detalle": "Sí, todo"})
     assert "Gracias" in web.get(enlace).text
 
     # el cliente sube una prueba y el consultor la revisa
