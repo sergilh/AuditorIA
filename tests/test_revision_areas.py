@@ -193,3 +193,18 @@ def test_aparatos_sin_identificar_y_mac_privada():
 
     assert _mac_privada("B21C2A") and _mac_privada("5E32AF") and _mac_privada("463F32")
     assert not _mac_privada("00606B")
+
+
+def test_inicios_fallidos_dice_cuantos_dias_ha_podido_mirar():
+    from auditoria.recolector.reglas import inicios_fallidos
+
+    eq = {"nombre": "PC1", "inicios_fallidos": {"dias": 7, "total": 0}, "registros": {"dias_seguridad": 2}}
+    r = inicios_fallidos([eq], None)
+    assert r.estado == Estado.CUMPLE and "2 días" in r.resumen and "solo guarda 2 días" in r.detalles[0]
+
+
+def test_codex_se_delata_por_sus_cuentas():
+    from auditoria.recolector.ia import detectar_por_cuentas
+
+    assert detectar_por_cuentas([{"nombre": "CodexSandboxOnline"}])[0]["herramienta"] == "Codex (OpenAI)"
+    assert detectar_por_cuentas([{"nombre": "serki"}]) == []

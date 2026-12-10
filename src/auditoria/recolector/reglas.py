@@ -1631,9 +1631,18 @@ def inicios_fallidos(eqs, _inst):
             if int(c.get("veces") or 0) >= UMBRAL_FALLIDOS_CUENTA:
                 rafagas.append(f"{e['nombre']}: {c['veces']} contra {c['clave']}")
     dias = con_dato[0]["inicios_fallidos"].get("dias") or 7
-    evidencia = {"equipos": len(con_dato), "total": total, "externos": len(externos), "rafagas": len(rafagas)}
+    # Si el registro de seguridad guarda menos días, solo se ha podido mirar ese tramo: decirlo tal cual.
+    guardan = [r.get("dias_seguridad") for e in con_dato for r in [e.get("registros") or {}]
+               if isinstance(r.get("dias_seguridad"), int)]
+    corto = min(guardan) if guardan and min(guardan) < dias else None
+    evidencia = {"equipos": len(con_dato), "total": total, "externos": len(externos), "rafagas": len(rafagas),
+                 "dias_mirados": corto or dias}
     detalles = ([f"Intentos desde internet: {x}" for x in externos] +
                 [f"Muchos intentos contra una cuenta: {x}" for x in rafagas])
+    if corto is not None:
+        detalles.append(f"El registro de seguridad solo guarda {corto} {'día' if corto == 1 else 'días'}: no se "
+                        "puede ver lo anterior (ver INC-05).")
+        dias = max(corto, 1)
     if externos:
         return Resultado(Estado.NO_CUMPLE, f"Hay intentos de inicio de sesión desde internet contra "
                          f"{_cuantos(len({x.split(':')[0] for x in externos}), 'equipo', 'equipos')} en los últimos "
@@ -1642,9 +1651,9 @@ def inicios_fallidos(eqs, _inst):
         return Resultado(Estado.PARCIAL, f"{_cuantos(len(rafagas), 'cuenta', 'cuentas')} con {UMBRAL_FALLIDOS_CUENTA} "
                          f"o más contraseñas fallidas en {dias} días: confirmar si es un error o un ataque.",
                          detalles, evidencia)
-    return Resultado(Estado.CUMPLE, f"Sin ataques de contraseña en los últimos {dias} días "
+    return Resultado(Estado.CUMPLE, f"Sin ataques de contraseña en {'el último día' if dias == 1 else f'los últimos {dias} días'} "
                      f"({total} {'intento fallido' if total == 1 else 'intentos fallidos'} en "
-                     f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", [], evidencia)
+                     f"{_los(len(con_dato), 'equipo revisado', 'equipos revisados')}).", detalles, evidencia)
 
 
 # --- Salida a internet (RED-13 y RED-14) --------------------------------------------------------------

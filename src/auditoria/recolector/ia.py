@@ -21,6 +21,7 @@ HERRAMIENTAS = {
     "Le Chat (Mistral)": (r"^Le Chat\b|Mistral", "nube"),
     "Poe": (r"^Poe\b", "nube"),
     "Cursor": (r"^Cursor\b", "nube"),
+    "Codex (OpenAI)": (r"^(OpenAI )?Codex\b", "nube"),  # agente de programación; en Windows crea cuentas CodexSandbox*
     "Windsurf": (r"^Windsurf\b", "nube"),
     "Grammarly": (r"Grammarly", "nube"),
     "DeepL": (r"^DeepL\b", "nube"),
@@ -57,6 +58,16 @@ def detectar(software) -> list[dict]:
                                     "version": s.get("version") if isinstance(s, dict) else None})
                 break
     return encontradas
+
+
+def detectar_por_cuentas(cuentas) -> list[dict]:
+    """Agentes de IA que se delatan por las cuentas locales que crean (Codex crea CodexSandboxOnline/Offline
+    para su espacio aislado en Windows, aunque se instale con npm y no salga en «Agregar o quitar programas»)."""
+    nombres = [str((c or {}).get("nombre") or "") for c in cuentas if isinstance(c, dict)] if isinstance(cuentas, list) else []
+    if any(n.lower().startswith("codexsandbox") for n in nombres):
+        return [{"herramienta": "Codex (OpenAI)", "tipo": "nube", "programa": "cuentas CodexSandbox del equipo",
+                 "version": None}]
+    return []
 
 
 def detectar_extensiones(extensiones) -> list[dict]:
