@@ -111,3 +111,21 @@ def test_informe_y_resumen_traen_el_mapa_legal():
     assert "No aplica: la empresa tiene menos de 50 personas" in informe
     resumen = generar_resumen(d)
     assert "## 5. ¿Cumple con la ley?" in resumen and "Ley 2/2023" not in resumen  # no le aplica
+
+
+def test_web_con_javascript_usa_el_mapa_del_sitio():
+    app = ('<html><body><div id="app"></div><script src="/app.js"></script></body></html>', {})
+    mapa = ("<urlset><url><loc>https://ejemplo.es/</loc></url><url><loc>https://ejemplo.es/aviso-legal</loc></url>"
+            "<url><loc>https://ejemplo.es/politica-de-privacidad</loc></url></urlset>", {})
+    relleno = " Texto del aviso legal de la empresa conforme a la LSSI." * 5
+    # Páginas legales con texto en el HTML: se evalúan de verdad.
+    ctx = _ctx({"/": app, "/sitemap.xml": mapa,
+                "/aviso-legal": (f"<p>Empresa Ejemplo, S.L. CIF B12345674.{relleno}</p>", {}),
+                "/politica-de-privacidad": (f"<p>Responsable. Finalidad. Derechos de acceso.{relleno}</p>", {})})
+    assert comprobar_aviso_legal(ctx, "ejemplo.es").estado == Estado.CUMPLE
+    assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.CUMPLE
+    # Páginas legales también pintadas con JavaScript: sin evaluar, pero con el enlace para revisarlas.
+    ctx = _ctx({"/": app, "/sitemap.xml": mapa, "/aviso-legal": app, "/politica-de-privacidad": app})
+    r = comprobar_aviso_legal(ctx, "ejemplo.es")
+    assert r.estado == Estado.NO_EVALUADO and "aviso-legal" in r.detalles[0]
+    assert comprobar_privacidad(ctx, "ejemplo.es").estado == Estado.NO_EVALUADO
