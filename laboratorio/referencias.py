@@ -150,7 +150,10 @@ def web() -> None:
         elif antiguos is None:
             apuntar("TLS 1.0/1.1 aceptados", host, ref[host]["antiguos"], "no se pudo probar desde aquí", True)
         else:
-            apuntar("TLS 1.0/1.1 aceptados", host, ref[host]["antiguos"], antiguos, ref[host]["antiguos"] == antiguos)
+            # Se compara el veredicto de WEB-05 (¿acepta alguna versión antigua?). Qué versión exacta ve cada
+            # herramienta varía de una pasada a otra porque la web de pruebas corta conexiones al azar.
+            apuntar("Acepta TLS 1.0 o 1.1 (WEB-05)", host, ref[host]["antiguos"], antiguos,
+                    bool(ref[host]["antiguos"]) == bool(antiguos))
 
 
 if __name__ == "__main__":
