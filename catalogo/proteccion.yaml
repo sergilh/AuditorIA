@@ -359,3 +359,27 @@
     nis2: ["21.2.e", "21.2.f"]
     ens: [op.mon.1, op.exp.6]
     iso27001: [A.8.7, A.8.8, A.8.16]
+
+- id: PRO-16
+  area: proteccion
+  titulo: Navegadores protegidos
+  descripcion: Los navegadores tienen activada la navegación segura (Safe Browsing o SmartScreen), que avisa de webs de phishing y descargas peligrosas, y no llevan extensiones instaladas fuera de la tienda o con permisos para leer todas las webs sin necesidad.
+  severidad_si_falla: media
+  metodos: [recolector, entrevista]
+  preguntas:
+    - ¿Alguien revisa qué extensiones se instalan en el navegador? ¿Se puede instalar cualquiera?
+  pruebas_aceptadas:
+    - Fichero del recolector (extensiones de Chrome, Edge y Brave y ajustes de navegación segura)
+  criterios:
+    cumple: Navegación segura activa y ninguna extensión de riesgo.
+    parcial: Extensiones con acceso a todas las webs que nadie ha revisado.
+    no_cumple: Navegación segura desactivada o extensiones instaladas fuera de la tienda o con permisos peligrosos.
+  recomendacion: Mantener activada la navegación segura (en Chrome, protección «estándar» o «mejorada»; en Edge, SmartScreen), quitar las extensiones que no se usen y, con Intune o GPO, permitir solo una lista de extensiones aprobadas.
+  esfuerzo: bajo
+  coste_orientativo: "0 € (ajustes del navegador; la lista de extensiones aprobadas necesita Intune o GPO)"
+  referencias:
+    cis: ["9.1", "9.4 (IG2)", "10.1"]
+    nist_csf: [PR.PS-01, PR.PS-05, DE.CM-09]
+    nis2: ["21.2.e"]
+    ens: [op.exp.6, mp.s.2]
+    iso27001: [A.8.7, A.8.19, A.8.23]

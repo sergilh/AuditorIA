@@ -61,6 +61,27 @@ TIPOS_EN_LINEA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpe
 MAX_FICHEROS = 300
 
 
+
+_ICONO_ESTADO = {"cumple": "🟢", "parcial": "🟡", "no_cumple": "🔴", "no_aplica": "⚪", "no_evaluado": "❔"}
+
+
+def _recuento(hallazgos: list) -> dict:
+    """Cuántos controles de un área están bien, a medias, mal o sin datos."""
+    n = {e: 0 for e in _ICONO_ESTADO}
+    for h in hallazgos:
+        estado = str((h or {}).get("estado") or "no_evaluado")
+        n[estado] = n.get(estado, 0) + 1
+    return n
+
+
+def _agente(area: str) -> str:
+    from auditoria.instantanea import ErrorInstantanea, agente_de_area
+
+    try:
+        return agente_de_area(area)
+    except ErrorInstantanea:
+        return ""
+
 def _host(valor: str) -> str:
     from urllib.parse import urlsplit
 
@@ -382,7 +403,8 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
             for a in datos.get("agentes", []):
                 agentes.append({**a, "titulo": AGENTES.get(a["agente"], (a["agente"],))[0],
                                 "texto": TEXTO_AGENTE.get(a["estado"], a["estado"]),
-                                "evidencias": sum(resumen.get(a["agente"], {}).values())})
+                                "evidencias": sum(resumen.get(a["agente"], {}).values()),
+                                "recuento": _recuento(a.get("hallazgos") or [])})
             extra = cargar_para_informe(ruta) or {}
             riesgos = sorted(extra.get("riesgos_agentes", []),
                              key=lambda r: GRAVEDADES.index(r["gravedad"]) if r.get("gravedad") in GRAVEDADES else 9)
@@ -545,8 +567,21 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         exigir(dominio)
         inst = instantanea(dominio)
         evidencias = [e for e in (inst.evidencias if inst else []) if not agente or e.agente == agente]
+        # Qué controles se han decidido con cada evidencia y con qué resultado: así se ve qué está bien y qué mal.
+        catalogo = cargar_catalogo()
+        hallazgos = estado_cliente(dominio)[2]
+        usos: dict[str, list] = {}
+        for h in hallazgos.values():
+            for cita in h.evidencia.get("citas", []) if isinstance(h.evidencia, dict) else []:
+                usos.setdefault(cita, []).append(h)
+        controles = []
+        if agente:
+            ids = {c for e in evidencias for c in [h.control_id for h in usos.get(e.id, [])]}
+            ids |= {c.id for c in catalogo.values() if _agente(c.area) == agente}
+            controles = sorted((hallazgos.get(i) for i in ids if i in hallazgos), key=lambda h: h.control_id)
         return pagina(request, "evidencias.html", dominio=dominio, evidencias=evidencias, agente=agente,
-                      AGENTES=AGENTES, revelar=inst.revelar if inst else str, inst=inst)
+                      AGENTES=AGENTES, revelar=inst.revelar if inst else str, inst=inst, usos=usos,
+                      controles=controles, catalogo=catalogo, ICONO=_ICONO_ESTADO)
 
     # ---------------- portal del cliente
 

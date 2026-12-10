@@ -102,6 +102,10 @@ def test_revision_tecnica_con_recolector_y_agentes(web):
     evidencia = web.get(f"/clientes/pyme.es/evidencias/{cita}").text
     assert "Hallazgos que la citan" in evidencia and "nombres reales" in evidencia
     assert "m365/" in web.get("/clientes/pyme.es/evidencias").text
+    # por área: cuántos controles están bien y mal, y qué control usa cada evidencia
+    assert "Controles revisados" in pagina and "🔴" in pagina
+    correo = web.get("/clientes/pyme.es/evidencias?agente=correo").text
+    assert "Qué está bien y qué mal en esta área" in correo and "COR-01" in correo
     assert web.get("/clientes/pyme.es/evidencias/no/existe").status_code == 404
     informe = web.get("/clientes/pyme.es/informe").text
     assert "Recolector" in informe or "recolector" in informe

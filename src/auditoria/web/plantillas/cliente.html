@@ -37,10 +37,10 @@ Autorización: {% if perfil.autorizacion.firmada %}firmada por {{ perfil.autoriz
 </div>
 {% if tecnica.agentes %}
 <p class="suave">Última auditoría: {{ tecnica.auditoria.fecha[:16]|replace("T", " ") }} UTC · gasto {{ "%.3f"|format(tecnica.auditoria.coste_dolares or 0) }} $</p>
-<table><tr><th>Área</th><th>Estado</th><th>Evidencias</th><th>Hallazgos</th><th>Riesgos</th><th>Coste</th></tr>
+<table><tr><th>Área</th><th>Estado</th><th>Evidencias</th><th>Controles revisados</th><th>Riesgos</th><th>Coste</th></tr>
 {% for a in tecnica.agentes %}<tr><td><a href="/clientes/{{ dominio }}/evidencias?agente={{ a.agente }}">{{ a.titulo }}</a></td>
 <td>{{ a.texto }}{% if a.error %}<br><span class="suave">{{ a.error }}</span>{% endif %}</td><td>{{ a.evidencias }}</td>
-<td>{{ a.hallazgos|length }}</td><td>{{ a.riesgos|length }}</td><td>{{ "%.3f"|format(a.coste_dolares) }} $</td></tr>{% endfor %}
+<td>{% set n = a.recuento %}{% if n.cumple %}🟢 {{ n.cumple }} bien {% endif %}{% if n.parcial %}🟡 {{ n.parcial }} a medias {% endif %}{% if n.no_cumple %}🔴 {{ n.no_cumple }} mal {% endif %}{% if n.no_evaluado %}❔ {{ n.no_evaluado }} sin datos {% endif %}{% if n.no_aplica %}⚪ {{ n.no_aplica }} no aplican{% endif %}{% if not a.hallazgos %}—{% endif %}</td><td>{{ a.riesgos|length }}</td><td>{{ "%.3f"|format(a.coste_dolares) }} $</td></tr>{% endfor %}
 </table>
 {% if tecnica.cierre and tecnica.cierre.resumen %}<h2 style="margin-top:14px">Resumen redactado</h2><p>{{ tecnica.cierre.resumen }}</p>
 <p class="suave">Revisión de calidad: {{ tecnica.cierre.estado }}</p>{% endif %}

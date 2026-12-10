@@ -121,3 +121,52 @@ def test_red11_router_de_operadora_sin_version(catalogo):
     r = vulnerabilidades_dispositivos([], inst)
     texto = " ".join(r.detalles)
     assert "192.168.1.1 (router Movistar GPT-2541GNAC)" in texto and "lo actualiza la operadora" in texto
+
+
+def test_red11_sin_version_mira_lo_publicado_para_el_modelo():
+    """El router no enseña su versión, pero su modelo sí: se busca lo publicado para ese modelo."""
+    from auditoria.instantanea import Evidencia, Instantanea
+    from auditoria.recolector.reglas import vulnerabilidades_dispositivos
+
+    class Fuente:
+        def kev(self):
+            return {"CVE-2026-1"}
+
+        def cves(self, producto):
+            return []
+
+        def cves_modelo(self, modelo):
+            return [{"cve": {"id": "CVE-2026-1", "descriptions": [{"lang": "en", "value": f"The {modelo} router allows RCE"}],
+                             "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8}}]}}},
+                    # otro modelo parecido que la búsqueda por palabra también trae: no cuenta
+                    {"cve": {"id": "CVE-2026-2", "descriptions": [{"lang": "en", "value": f"{modelo}X overflow"}]}}]
+
+    router = {"ip": "192.168.1.1", "es_puerta_enlace": True,
+              "servicios": {"80": {"titulo": "SGP200W"}, "upnp": {"modelo": "SGP200W", "firmware": "1.2.3", "igd": True,
+                                                                 "server": "Linux UPnP/1.0 MiniUPnPd/2.3.7"}}}
+    datos = v.analizar([router], Fuente())
+    d = datos["dispositivos"][0]
+    assert d["modelo"] == "SGP200W" and d["upnp_internet"] and d["firmware"] == "1.2.3"
+    # MiniUPnPd con versión: ya hay un producto con versión, así que no hace falta buscar por modelo
+    assert d["productos"][0]["producto"] == "MiniUPnPd" and d["cves_modelo"] is None
+
+    sin_upnp = {"ip": "192.168.1.1", "es_puerta_enlace": True, "servicios": {"80": {"titulo": "SGP200W"}}}
+    d = v.analizar([sin_upnp], Fuente())["dispositivos"][0]
+    assert d["cves_modelo"]["total"] == 1 and d["cves_modelo"]["graves"][0]["id"] == "CVE-2026-1"
+
+    inst = Instantanea(dominio="x.es")
+    inst.agregar(Evidencia(id="red/vulnerabilidades", fuente="recolector", agente="red", sujeto="red",
+                           tipo="vulnerabilidades_red", datos={"dispositivos": [{**d, "upnp_internet": True}]}))
+    r = vulnerabilidades_dispositivos([], inst)
+    texto = " ".join(r.detalles)
+    assert r.estado == Estado.PARCIAL and "CVE-2026-1 (explotada)" in texto and "UPnP activado" in texto
+
+    class Limpia(Fuente):
+        def cves_modelo(self, modelo):
+            return []
+
+    d = v.analizar([sin_upnp], Limpia())["dispositivos"][0]
+    inst = Instantanea(dominio="x.es")
+    inst.agregar(Evidencia(id="red/vulnerabilidades", fuente="recolector", agente="red", sujeto="red",
+                           tipo="vulnerabilidades_red", datos={"dispositivos": [d]}))
+    assert vulnerabilidades_dispositivos([], inst).estado == Estado.CUMPLE

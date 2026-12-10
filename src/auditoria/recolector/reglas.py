@@ -14,7 +14,7 @@ from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.instantanea import Instantanea
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
-from auditoria.recolector.importar import equipos_de
+from auditoria.recolector.importar import DIAS_COPIA_RECIENTE, equipos_de
 
 BLOQUEO_MAXIMO = 900  # 15 minutos
 DIAS_PARCHE = 45
@@ -1053,11 +1053,42 @@ def copia_puestos(eqs, _inst):
     puestos = _puestos(eqs)
     if not puestos:
         return None
-    pares = [(e["nombre"], any(not c.startswith("Carpetas sincronizadas") for c in e["copias"])) for e in puestos]
-    r = _agregado(pares, "copias", "tienen copia de lo que guardan en local", "Sin copia de lo guardado en el equipo")
-    if r is not None:
-        r.detalles.append("Sincronizar con OneDrive no cuenta como copia.")
-    return r
+    bien, sin_comprobar, solo_onedrive, sin_copia = [], [], [], []
+    for e in puestos:
+        copias = e.get("copias") or []
+        reales = [c for c in copias if not c.startswith("Carpetas sincronizadas") and "(desactivada)" not in c]
+        if e.get("copia_reciente"):
+            bien.append(e["nombre"])
+        elif reales:
+            sin_comprobar.append(f"{e['nombre']} ({'; '.join(reales[:3])})")
+        elif copias and any(c.startswith("Carpetas sincronizadas") for c in copias):
+            solo_onedrive.append(e["nombre"])
+        else:
+            sin_copia.append(e["nombre"])
+    detalles = []
+    if sin_copia:
+        detalles.append(f"Sin copia de lo guardado en el equipo: {', '.join(sin_copia[:20])}")
+    if solo_onedrive:
+        detalles.append(f"Solo Documentos y Escritorio en OneDrive: {', '.join(solo_onedrive[:20])}. OneDrive guarda "
+                        "versiones y una papelera durante un tiempo, pero replica los borrados y no es una copia "
+                        "independiente.")
+    if sin_comprobar:
+        detalles.append("Hay programa o tarea de copia, pero no se ha visto una copia correcta en los últimos "
+                        f"{DIAS_COPIA_RECIENTE} días (comprobarlo en su consola): {'; '.join(sin_comprobar[:10])}")
+    if not any(e.get("copias") for e in puestos) and not sin_comprobar:
+        detalles.append("Sincronizar con OneDrive no cuenta como copia.")
+    evidencia = {"equipos": len(puestos), "copia_reciente": len(bien), "sin_comprobar": len(sin_comprobar),
+                 "solo_onedrive": len(solo_onedrive), "sin_copia": len(sin_copia)}
+    if len(bien) == len(puestos):
+        return Resultado(Estado.CUMPLE, (f"El único equipo revisado tiene" if len(puestos) == 1 else
+                                         f"Los {len(puestos)} equipos revisados tienen")
+                         + f" una copia correcta de los últimos {DIAS_COPIA_RECIENTE} días.", detalles, evidencia)
+    if len(sin_copia) == len(puestos):
+        return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(puestos), 'equipo revisado', 'equipos revisados', todos=True)}"
+                         ": sin copia de lo guardado en el equipo.", detalles, evidencia)
+    mal = len(puestos) - len(bien)
+    return Resultado(Estado.PARCIAL, f"{mal} de {len(puestos)} equipos sin una copia comprobada de lo que guardan "
+                     "en local.", detalles, evidencia)
 
 
 # --- Software -----------------------------------------------------------------------------------------
@@ -1254,14 +1285,32 @@ _TEXTO_WIFI = {"abierta": "abierta, sin contraseña", "wep": "WEP (se rompe en m
 def wifi_protegida(eqs, _inst):
     """RED-01 con la red a la que estaban conectados los equipos al pasar el recolector."""
     redes: dict[str, tuple[str, list[str]]] = {}
+    por_cable: dict[str, tuple[str, list[str]]] = {}
+    invitados: set[str] = set()
     for e in eqs:
         w = e.get("wifi") or {}
+        cercanas = [c for c in _lista_ps(w.get("cercanas")) if isinstance(c, dict)]
+        invitados |= {c["red"] for c in cercanas if c.get("invitados") and c.get("mismo_router")}
         if w.get("conectada"):
             seg = w.get("seguridad_conectada") or "desconocida"
             redes.setdefault(w["conectada"], (seg, []))[1].append(e["nombre"])
+        else:
+            # Equipo por cable: la wifi de la oficina es la que tiene guardada y está al alcance.
+            for c in cercanas:
+                if c.get("guardada") and c.get("seguridad") != "desconocida":
+                    por_cable.setdefault(c["red"], (c["seguridad"], []))[1].append(e["nombre"])
+    cable = not redes
+    if cable:
+        redes = por_cable
     if not redes:
         return None
     detalles = [f"Red {red} ({_TEXTO_WIFI.get(seg, seg)}): {', '.join(nombres)}" for red, (seg, nombres) in redes.items()]
+    if cable:
+        detalles.insert(0, "Los equipos revisados van por cable: se ha mirado la wifi que tienen guardada y está al "
+                           "alcance, con la seguridad que anuncia el router.")
+    if invitados:
+        detalles.append(f"El mismo router emite una red de invitados ({', '.join(sorted(invitados))}): confirmar que "
+                        "está aislada de los equipos de trabajo (RED-02).")
     nota = ("La robustez de la clave y si se cambia cuando sale alguien no se comprueban (haría falta probarla): "
             "confírmalo con la empresa.")
     evidencia = {"redes": {red: seg for red, (seg, _) in redes.items()}}
@@ -1331,11 +1380,26 @@ def vulnerabilidades_dispositivos(_eqs, inst):
     if ev is None or not ev.datos.get("dispositivos"):
         return None
     graves, altas, sin_version, operadora, revisados = [], [], [], [], 0
+    modelo_graves, modelo_altas, modelo_limpio, upnp = [], [], [], []
     for d in ev.datos["dispositivos"]:
         nombre = f"{d.get('ip')} ({' '.join(x for x in (d.get('tipo'), d.get('marca'), d.get('modelo')) if x) or 'dispositivo'})"
+        if d.get("upnp_internet"):
+            upnp.append(nombre)
         if not d.get("productos"):
             if d.get("tipo") in ("router", "camara", "nas"):
-                sin_version.append(nombre)
+                firmware = f", firmware {d['firmware']}" if d.get("firmware") else ""
+                del_modelo = d.get("cves_modelo")
+                if isinstance(del_modelo, dict):
+                    # Sin versión, pero el modelo sí se conoce: lo publicado para ese modelo en cualquier versión.
+                    if del_modelo.get("graves"):
+                        modelo_graves.append(f"{nombre}{firmware}: " + ", ".join(
+                            f"{c['id']}{' (explotada)' if c.get('kev') else ''}" for c in del_modelo["graves"][:3]))
+                    elif del_modelo.get("altas"):
+                        modelo_altas.append(f"{nombre}{firmware}: " + ", ".join(c["id"] for c in del_modelo["altas"][:3]))
+                    elif not del_modelo.get("total"):
+                        modelo_limpio.append(nombre)
+                        continue
+                sin_version.append(nombre + firmware)
                 if d.get("marca") in OPERADORAS:
                     operadora.append(d["marca"])
             continue
@@ -1357,19 +1421,37 @@ def vulnerabilidades_dispositivos(_eqs, inst):
         detalles.append(f"Router de {operadora[0]}: el firmware lo actualiza la operadora. Comprobar en su panel la "
                         "versión instalada, cambiar la contraseña de administración y la de la wifi de la pegatina, y "
                         "desactivar WPS y la gestión remota si no se usan.")
+    if modelo_graves or modelo_altas:
+        detalles += ([f"Su modelo tiene vulnerabilidades críticas publicadas: {x}" for x in modelo_graves] +
+                     [f"Su modelo tiene vulnerabilidades altas publicadas: {x}" for x in modelo_altas])
+        detalles.append("Como el aparato no enseña su versión, no se sabe si su firmware ya las corrige: "
+                        "comprobarlo en su panel o con el proveedor.")
+    if modelo_limpio:
+        detalles.append("Sin vulnerabilidades publicadas para el modelo en ninguna versión: " + ", ".join(modelo_limpio))
+    if upnp:
+        detalles.append("UPnP activado en " + ", ".join(upnp) + ": cualquier programa de la red puede abrir puertos "
+                        "hacia internet sin pedir permiso. Desactivarlo en el router si no hace falta.")
     if ev.datos.get("avisos"):
         detalles.append("Avisos de la consulta: " + "; ".join(ev.datos["avisos"][:2]))
     evidencia = {"dispositivos_identificados": revisados, "criticas": len(graves), "altas": len(altas),
-                 "sin_version": len(sin_version), "base": ev.datos.get("base")}
+                 "sin_version": len(sin_version), "modelo_con_vulnerabilidades": len(modelo_graves) + len(modelo_altas),
+                 "upnp": len(upnp), "base": ev.datos.get("base")}
     if graves:
         return Resultado(Estado.NO_CUMPLE, f"{_cuantos(len(graves), 'programa', 'programas')} de dispositivos de la red con vulnerabilidades "
                          "críticas o explotadas.", detalles, evidencia)
     if altas:
         return Resultado(Estado.PARCIAL, f"{_cuantos(len(altas), 'programa', 'programas')} de dispositivos de la red con vulnerabilidades "
                          "altas conocidas.", detalles, evidencia)
+    if modelo_graves or modelo_altas:
+        n = len(modelo_graves) + len(modelo_altas)
+        return Resultado(Estado.PARCIAL, f"{_cuantos(n, 'dispositivo', 'dispositivos')} de un modelo con "
+                         "vulnerabilidades publicadas; falta confirmar que su firmware las corrige.", detalles, evidencia)
+    if not revisados and modelo_limpio and not sin_version:
+        return Resultado(Estado.CUMPLE, "No hay vulnerabilidades publicadas para los modelos de los dispositivos "
+                         "de la red.", detalles, evidencia)
     if not revisados:
-        return Resultado(Estado.NO_EVALUADO, "Ningún dispositivo muestra su versión: no se pueden cruzar con las "
-                         "vulnerabilidades conocidas.", detalles, evidencia)
+        return Resultado(Estado.NO_EVALUADO, "Ningún dispositivo muestra su versión ni hay datos de su modelo: no "
+                         "se pueden cruzar con las vulnerabilidades conocidas.", detalles, evidencia)
     return Resultado(Estado.CUMPLE, f"Sin vulnerabilidades altas conocidas en los {revisados} dispositivos que "
                      "muestran su versión.", detalles, evidencia)
 
@@ -1650,6 +1732,62 @@ def navegadores(eqs, _inst, hoy: datetime | None = None):
                      f"{'está' if vistos == 1 else 'están'} al día.", [], evidencia)
 
 
+# --- Navegadores protegidos (PRO-16) ------------------------------------------------------------------
+# Extensiones que suelen necesitar leer todas las webs y son de confianza (gestores de contraseñas, bloqueadores).
+_EXTENSIONES_CONOCIDAS = re.compile(
+    r"1Password|Bitwarden|LastPass|Dashlane|Keeper|NordPass|Proton Pass|KeePass|Microsoft Autofill|"
+    r"uBlock|AdBlock|Adblock Plus|AdGuard|Ghostery|Privacy Badger|Microsoft Defender|Google Docs Offline|"
+    r"Grammarly|LanguageTool|Zoom|Microsoft Teams|Claude|Okta|Duo", re.I)
+
+
+def navegadores_protegidos(eqs, _inst):
+    con_dato = [e for e in eqs if e.get("extensiones") is not None or e.get("navegadores")]
+    if not con_dato:
+        return None
+    graves, revisar, sin_segura, controladas, total = [], [], [], 0, 0
+    for e in con_dato:
+        d = e.get("navegadores") or {}
+        if str(d.get("chrome_navegacion_segura")) == "0":
+            sin_segura.append(f"{e['nombre']}: Chrome, quitada por directiva")
+        if str(d.get("edge_smartscreen")) == "0":
+            sin_segura.append(f"{e['nombre']}: Edge (SmartScreen), quitada por directiva")
+        if d.get("perfiles_sin_navegacion_segura"):
+            sin_segura.append(f"{e['nombre']}: {_cuantos(int(d['perfiles_sin_navegacion_segura']), 'perfil', 'perfiles')}"
+                              " del navegador con la navegación segura desactivada")
+        if d.get("chrome_extensiones_controladas") or d.get("edge_extensiones_controladas"):
+            controladas += 1
+        for x in _lista_ps(e.get("extensiones")):
+            if not isinstance(x, dict):
+                continue
+            total += 1
+            nombre = f"{x.get('nombre') or x.get('id')} ({x.get('navegador')}) en {e['nombre']}"
+            delicados = [str(p) for p in _lista_ps(x.get("permisos_delicados"))]
+            fuera = x.get("de_la_tienda") is False
+            if x.get("todas_las_webs") and (fuera or {"debugger", "nativeMessaging", "proxy"} & set(delicados)):
+                motivo = "instalada fuera de la tienda" if fuera else "permisos: " + ", ".join(delicados)
+                graves.append(f"{nombre}: lee todas las webs y {motivo}")
+            elif x.get("todas_las_webs") and not _EXTENSIONES_CONOCIDAS.search(str(x.get("nombre") or "")):
+                revisar.append(nombre)
+    detalles = ([f"Navegación segura desactivada: {x}" for x in sin_segura] +
+                [f"Extensión de riesgo: {x}" for x in graves])
+    if revisar:
+        detalles.append("Extensiones que pueden leer todo lo que se ve en cualquier web (confirmar que hacen falta): "
+                        + "; ".join(revisar[:8]) + (f" y {len(revisar) - 8} más" if len(revisar) > 8 else ""))
+    if total and not controladas:
+        detalles.append("Ningún equipo limita por directiva qué extensiones se pueden instalar.")
+    evidencia = {"equipos": len(con_dato), "extensiones": total, "de_riesgo": len(graves), "a_revisar": len(revisar),
+                 "sin_navegacion_segura": len(sin_segura), "con_control_de_extensiones": controladas}
+    if sin_segura or graves:
+        return Resultado(Estado.NO_CUMPLE, "Navegadores con la navegación segura desactivada o con extensiones de "
+                         "riesgo.", detalles, evidencia)
+    if revisar:
+        return Resultado(Estado.PARCIAL, f"{_cuantos(len(revisar), 'extensión', 'extensiones')} con acceso a todas "
+                         "las webs que conviene revisar.", detalles, evidencia)
+    return Resultado(Estado.CUMPLE, "Navegación segura activa y sin extensiones de riesgo"
+                     + (f" ({_cuantos(total, 'extensión revisada', 'extensiones revisadas')})." if total else "."),
+                     detalles, evidencia)
+
+
 # --- Inicios de sesión fallidos en Windows (INC-04) ---------------------------------------------------
 
 UMBRAL_FALLIDOS_CUENTA = 20  # en 7 días
@@ -1790,6 +1928,7 @@ COMPROBACIONES: dict[str, tuple[Callable, tuple[str, ...]]] = {
     "RED-16": (segmentacion, ("descubrimiento_red",)),
     "PRO-13": (linux_bastionado, ("equipo_proteccion",)),
     "PRO-14": (edr, ("equipo_proteccion",)),
+    "PRO-16": (navegadores_protegidos, ("equipo_extensiones",)),
     "INC-05": (registros_equipos, ("equipo_registros",)),
     "INC-06": (registros_centralizados, ("equipo_registros",)),
     "RED-01": (wifi_protegida, ("equipo_wifi",)),

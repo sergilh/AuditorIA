@@ -6,8 +6,14 @@
 <h1>Evidencias de {{ dominio }}{% if agente %} · {{ AGENTES[agente][0] if agente in AGENTES else agente }}{% endif %}</h1>
 {% if inst %}<p class="suave">Huella de la instantánea {{ inst.huella()[:16] }} · {{ evidencias|length }} evidencias.
 Áreas:{% for a, t in AGENTES.items() %} <a href="?agente={{ a }}">{{ t[0] }}</a>{% endfor %} · <a href="?">todas</a></p>
-<table><tr><th>Evidencia</th><th>Sujeto</th><th>Tipo</th><th>Fuente</th></tr>
-{% for e in evidencias %}<tr><td><a href="/clientes/{{ dominio }}/evidencias/{{ e.id }}">{{ e.id }}</a></td><td>{{ revelar(e.sujeto) }}</td><td>{{ e.tipo }}</td><td>{{ e.fuente }}</td></tr>{% endfor %}
+{% if controles %}<h2>Qué está bien y qué mal en esta área</h2>
+<table><tr><th>Control</th><th>Resultado</th></tr>
+{% for h in controles %}<tr><td>{{ ICONO.get(h.estado.value, "") }} <b>{{ h.control_id }}</b> · {{ catalogo[h.control_id].titulo if h.control_id in catalogo else "" }}</td>
+<td>{{ revelar(h.resumen) }}{% for d in h.detalles[:6] %}<br><span class="suave">· {{ revelar(d) }}</span>{% endfor %}</td></tr>{% endfor %}
+</table><h2 style="margin-top:14px">Evidencias</h2>{% endif %}
+<table><tr><th>Evidencia</th><th>Sujeto</th><th>Tipo</th><th>Fuente</th><th>Se usa en</th></tr>
+{% for e in evidencias %}<tr><td><a href="/clientes/{{ dominio }}/evidencias/{{ e.id }}">{{ e.id }}</a></td><td>{{ revelar(e.sujeto) }}</td><td>{{ e.tipo }}</td><td>{{ e.fuente }}</td>
+<td>{% for h in usos.get(e.id, []) %}{{ ICONO.get(h.estado.value, "") }} {{ h.control_id }} {% else %}<span class="suave">—</span>{% endfor %}</td></tr>{% endfor %}
 </table>{% else %}<p>Aún no hay instantánea. Sube los ficheros del recolector o lanza la auditoría por áreas.</p>{% endif %}
 </div>
 {% endblock %}

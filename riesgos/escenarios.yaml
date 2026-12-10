@@ -180,7 +180,7 @@
   probabilidad_base: 3
   impacto: 4
   dimensiones: [confidencialidad, integridad, disponibilidad]
-  controles: [PRO-06, PRO-07, PRO-01, PRO-11, PRO-05, PRO-08, COR-05, FOR-01, PRO-09, RED-13]
+  controles: [PRO-06, PRO-07, PRO-01, PRO-11, PRO-05, PRO-08, COR-05, FOR-01, PRO-09, RED-13, PRO-16]
 
 - id: R20
   nombre: Sanción o reclamación por incumplimiento legal

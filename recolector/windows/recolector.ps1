@@ -315,12 +315,15 @@ $extensiones = Intentar "extensiones" {
                     }
                     $patrones = @($m.permissions) + @($m.host_permissions) + @($m.content_scripts | ForEach-Object { $_.matches })
                     $todas = [bool](@($patrones | Where-Object { "$_" -in $todasWebs }).Count)
+                    $delicados = @(@($m.permissions) | Where-Object { "$_" -in "cookies", "debugger", "nativeMessaging", "proxy", "webRequestBlocking", "management", "desktopCapture" } | ForEach-Object { "$_" })
+                    $tienda = "$($m.update_url)" -match "clients2\.google\.com|edge\.microsoft\.com|brave"
                     $claveExt = "$nav|$($ext.Name)"
                     if ($vistas.Contains($claveExt)) {
                         $vistas[$claveExt]["perfiles"] = $vistas[$claveExt]["perfiles"] + 1
                     } else {
                         $vistas[$claveExt] = [ordered]@{ navegador = $nav; id = $ext.Name; nombre = $nombreExt;
-                            version = "$($m.version)"; todas_las_webs = $todas; perfiles = 1 }
+                            version = "$($m.version)"; todas_las_webs = $todas; perfiles = 1
+                            permisos_delicados = $delicados; de_la_tienda = $tienda }
                     }
                 }
             }
@@ -331,20 +334,46 @@ $extensiones = Intentar "extensiones" {
 
 # --- Copias de seguridad ------------------------------------------------------------------------------
 $copias = Intentar "copias" {
-    $patron = "Veeam|Acronis|Cobian|Backblaze|Carbonite|Macrium|EaseUS|Duplicati|Synology|Arcserve|Iperius|Datto|Nakivo|AOMEI|Paragon|Bacula|IDrive|Altaro|Code42|Druva|CrashPlan|Ahsay"
+    # Programas de copia (no de particiones, recuperación de datos ni sincronización).
+    $patron = "Veeam|Acronis|Cobian|Backblaze|Carbonite|Macrium|EaseUS Todo Backup|Duplicati|Active Backup|Arcserve|Iperius|Datto|Nakivo|AOMEI Backupper|Paragon Backup|Bacula|IDrive|Altaro|Code42|Druva|CrashPlan|Ahsay|Uranium Backup|SyncBack|Kopia|Restic|Arq Backup|MSP360|CloudBerry|Cove Data Protection|Backup Exec|UrBackup|Cyber Protect"
     $nombres = @()
-    if ($software) { $nombres = @($software | Where-Object { $_.nombre -match $patron } | ForEach-Object { $_.nombre }) }
+    if ($software) {
+        $nombres = @($software | Where-Object { $_.nombre -match $patron -and $_.nombre -notmatch "Partition|Data Recovery|Drive Client|Disk Manager" } |
+            ForEach-Object { $_.nombre })
+    }
+    # Tareas de copia con su última ejecución y resultado (0 = correcta): que exista no basta, tiene que funcionar.
     $tareas = @()
     try {
         $tareas = @(Get-ScheduledTask -ErrorAction SilentlyContinue |
             Where-Object { $_.TaskPath -notlike "\Microsoft\*" -and ($_.TaskName -match "backup|copia|respaldo" -or $_.TaskPath -match "Backup") } |
-            ForEach-Object { [ordered]@{ nombre = $_.TaskName; ruta = $_.TaskPath; estado = "$($_.State)" } })
+            ForEach-Object {
+                $info = $_ | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue
+                $ultima = if ($info -and $info.LastRunTime -and $info.LastRunTime.Year -gt 2000) { $info.LastRunTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") } else { $null }
+                [ordered]@{ nombre = $_.TaskName; ruta = $_.TaskPath; estado = "$($_.State)"; ultima = $ultima
+                            resultado = if ($info) { [int64]$info.LastTaskResult } else { $null } }
+            })
+    } catch { }
+    # Copia de seguridad de Windows (wbadmin): última copia correcta según su registro de eventos.
+    $copiaWindows = $null
+    try {
+        $evento = Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-Backup"; Id = 4 } -MaxEvents 1 -ErrorAction Stop
+        if ($evento) { $copiaWindows = $evento.TimeCreated.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") }
+    } catch { }
+    # Documentos y Escritorio dentro de OneDrive (copia de seguridad de carpetas de OneDrive): sincronización con
+    # versiones y papelera, no una copia independiente.
+    $enOneDrive = $false
+    try {
+        $raicesOd = @($env:OneDrive, $env:OneDriveCommercial, $env:OneDriveConsumer) | Where-Object { $_ }
+        foreach ($carpeta in [Environment]::GetFolderPath("MyDocuments"), [Environment]::GetFolderPath("Desktop")) {
+            foreach ($od in $raicesOd) { if ($carpeta -and $carpeta.StartsWith($od, [StringComparison]::OrdinalIgnoreCase)) { $enOneDrive = $true } }
+        }
     } catch { }
     [ordered]@{
         software             = $nombres
         tareas_programadas   = $tareas
+        copia_windows_ultima = $copiaWindows
         historial_archivos   = Test-Path "$env:LOCALAPPDATA\Microsoft\Windows\FileHistory\Configuration\Config1.xml"
-        onedrive_carpetas    = [bool](LeerRegistro "HKCU:\Software\Microsoft\OneDrive\Accounts\Business1" "UserFolder")
+        onedrive_carpetas    = $enOneDrive -or [bool](LeerRegistro "HKCU:\Software\Microsoft\OneDrive\Accounts\Business1" "KfmFoldersProtectedNow")
     }
 }
 
@@ -378,7 +407,36 @@ $wifi = Intentar "wifi" {
     foreach ($l in (& netsh.exe wlan show interfaces 2>$null)) {
         if ($l -match "^\s*SSID\s*:\s*(.+)$") { $conectada = $Matches[1].Trim(); break }
     }
-    [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles }
+    # Redes al alcance (lo que anuncia cada punto de acceso). Solo se guardan las que el equipo tiene guardadas
+    # y las que emite el mismo router (p. ej. su red de invitados); las de los vecinos no se guardan.
+    $cercanas = $null
+    if ($adaptador) {
+        $vistas = @(); $actual = $null
+        foreach ($l in (& netsh.exe wlan show networks mode=bssid 2>$null)) {
+            if ($l -match "^SSID \d+\s*:\s*(.*)$") {
+                $actual = @{ red = $Matches[1].Trim(); valores = @(); bssids = @() }; $vistas += $actual; continue
+            }
+            if (-not $actual) { continue }
+            if ($l -match "^\s+BSSID \d+\s*:\s*(([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})") { $actual.bssids += $Matches[1].ToLower(); continue }
+            if ($actual.bssids.Count -eq 0 -and $l -match "^\s+[^:]+?\s*:\s*(.+)$") { $actual.valores += $Matches[1].Trim() }
+        }
+        if ($vistas.Count) {
+            $propias = @($perfiles | ForEach-Object { $_.red }) + @($conectada) | Where-Object { $_ }
+            # Mismo router: coinciden los octetos 2 a 5 de la dirección (el 1.º y el último cambian entre sus redes).
+            $routers = @($vistas | Where-Object { $_.red -in $propias } | ForEach-Object { $_.bssids } |
+                ForEach-Object { $_.Substring(3, 11) })
+            $cercanas = @(foreach ($v in $vistas) {
+                $mismo = [bool](@($v.bssids | Where-Object { $_.Substring(3, 11) -in $routers }).Count)
+                if ($v.red -notin $propias -and -not $mismo) { continue }
+                [ordered]@{
+                    red = $v.red; guardada = ($v.red -in $propias); mismo_router = $mismo
+                    autenticacion = if ($v.valores.Count -gt 1) { $v.valores[1] } else { $null }
+                    cifrado = if ($v.valores.Count -gt 2) { $v.valores[2] } else { $null }
+                }
+            })
+        }
+    }
+    [ordered]@{ adaptador = $adaptador; conectada = $conectada; perfiles = $perfiles; cercanas = $cercanas }
 }
 
 # --- Red local (opcional) -----------------------------------------------------------------------------
@@ -579,6 +637,62 @@ function ConsultaSnmp([string]$ip, [string]$comunidad, [int]$ms = 800) {
     return $r
 }
 
+# UPnP (SSDP): la misma búsqueda que hace Windows para mostrar los aparatos de la red. Solo se lee la descripción
+# pública que cada aparato anuncia (marca, modelo, versión) y si el router deja abrir puertos por UPnP. El nombre
+# que le haya puesto el usuario (friendlyName) no se guarda: puede llevar nombres de personas.
+function DescubrirUpnp([hashtable]$redes) {
+    $hallados = @{}
+    $udp = New-Object System.Net.Sockets.UdpClient
+    try {
+        $udp.Client.ReceiveTimeout = 700
+        $msg = [Text.Encoding]::ASCII.GetBytes("M-SEARCH * HTTP/1.1`r`nHOST: 239.255.255.250:1900`r`nMAN: `"ssdp:discover`"`r`nMX: 2`r`nST: ssdp:all`r`n`r`n")
+        $null = $udp.Send($msg, $msg.Length, "239.255.255.250", 1900)
+        $fin = (Get-Date).AddSeconds(3)
+        while ((Get-Date) -lt $fin) {
+            $remoto = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+            try { $datos = $udp.Receive([ref]$remoto) } catch { continue }
+            $ipR = $remoto.Address.ToString()
+            if (-not $redes.ContainsKey($ipR)) { continue }
+            $texto = [Text.Encoding]::ASCII.GetString($datos)
+            if (-not $hallados.ContainsKey($ipR)) { $hallados[$ipR] = [ordered]@{ server = $null; location = $null; igd = $false } }
+            if ($texto -match "(?im)^SERVER:\s*(.+)$") { $hallados[$ipR].server = $Matches[1].Trim() }
+            if ($texto -match "(?im)^LOCATION:\s*(\S+)" -and -not $hallados[$ipR].location) { $hallados[$ipR].location = $Matches[1].Trim() }
+            if ($texto -match "InternetGatewayDevice|WANIPConnection|WANPPPConnection") { $hallados[$ipR].igd = $true }
+        }
+    } catch { } finally { $udp.Close() }
+    foreach ($ipR in @($hallados.Keys)) {
+        $u = $hallados[$ipR]
+        $descripcion = $null
+        try {
+            $uri = [Uri]$u.location
+            if ($uri.Scheme -eq "http" -and $uri.Host -eq $ipR) {
+                $pet = [Net.HttpWebRequest]::Create($uri)
+                $pet.Timeout = 2000; $pet.ReadWriteTimeout = 2000
+                $resp = $pet.GetResponse()
+                try {
+                    $lector = New-Object IO.StreamReader($resp.GetResponseStream())
+                    $buffer = New-Object char[] 65536
+                    $n = $lector.Read($buffer, 0, $buffer.Length)
+                    $descripcion = New-Object string($buffer, 0, [math]::Max($n, 0))
+                } finally { $resp.Close() }
+            }
+        } catch { }
+        $campos = [ordered]@{}
+        foreach ($c in "manufacturer", "modelName", "modelNumber", "firmwareVersion", "softwareVersion") {
+            if ($descripcion -and $descripcion -match "<$c>\s*([^<]{1,80})\s*</$c>") { $campos[$c] = $Matches[1].Trim() }
+        }
+        if ($descripcion -match "InternetGatewayDevice") { $u.igd = $true }
+        $hallados[$ipR] = [ordered]@{
+            server     = $u.server
+            fabricante = $campos["manufacturer"]
+            modelo     = (@($campos["modelName"], $campos["modelNumber"]) | Where-Object { $_ } | Select-Object -Unique) -join " "
+            firmware   = if ($campos["firmwareVersion"]) { $campos["firmwareVersion"] } else { $campos["softwareVersion"] }
+            igd        = $u.igd
+        }
+    }
+    return $hallados
+}
+
 $redLocal = $null
 if ($Red) {
     $redLocal = Intentar "red" {
@@ -665,6 +779,9 @@ if ($Red) {
                 $c.Close()
             }
         }
+        $upnp = @{}
+        try { $upnp = DescubrirUpnp $segmentoDe } catch { }
+        foreach ($x in $upnp.Keys) { if ($x -notin $todos) { $todos = @($todos) + $x } }
         $dispositivos = @()
         foreach ($d in $todos) {
             $abiertos = @($abiertosDe[$d] | Sort-Object)
@@ -687,6 +804,7 @@ if ($Red) {
                 if ($resp) { $resp["comunidad"] = "del_cliente"; $snmp = $resp }
             }
             if ($snmp) { $serviciosRed["snmp"] = $snmp }
+            if ($upnp.ContainsKey($d)) { $serviciosRed["upnp"] = $upnp[$d] }
             $nombre = $null
             try { $nombre = [System.Net.Dns]::GetHostEntry($d).HostName } catch { }
             $mac = $vecinos[$d]
@@ -989,7 +1107,40 @@ $navegadores = [ordered]@{
     chrome_periodo    = LeerRegistro "HKLM:\SOFTWARE\Policies\Google\Update" "AutoUpdateCheckPeriodMinutes"
     edge_actualizar   = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate" "UpdateDefault"
     firefox_bloqueado = LeerRegistro "HKLM:\SOFTWARE\Policies\Mozilla\Firefox" "DisableAppUpdate"
+    # Navegación segura (Safe Browsing / SmartScreen) impuesta o quitada por directiva, y control de extensiones
+    chrome_navegacion_segura = LeerRegistro "HKLM:\SOFTWARE\Policies\Google\Chrome" "SafeBrowsingProtectionLevel"
+    edge_smartscreen  = LeerRegistro "HKLM:\SOFTWARE\Policies\Microsoft\Edge" "SmartScreenEnabled"
+    chrome_extensiones_controladas = (Test-Path "HKLM:\SOFTWARE\Policies\Google\Chrome\ExtensionInstallAllowlist") -or
+        (Test-Path "HKLM:\SOFTWARE\Policies\Google\Chrome\ExtensionInstallBlocklist")
+    edge_extensiones_controladas = (Test-Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallAllowlist") -or
+        (Test-Path "HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallBlocklist")
+    perfiles_sin_navegacion_segura = $null
+    perfiles_revisados = $null
 }
+# Navegación segura desactivada a mano en algún perfil: solo se busca ese ajuste en el fichero Preferences
+# (no se lee ni se guarda nada más de él: ni historial, ni cuentas, ni contraseñas).
+try {
+    $sinSegura = 0; $revisadosNav = 0
+    $raices = "Google\Chrome\User Data", "Microsoft\Edge\User Data", "BraveSoftware\Brave-Browser\User Data"
+    foreach ($u in @(Get-ChildItem "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notin "Public", "Default", "Default User", "All Users" })) {
+        foreach ($r in $raices) {
+            $raizNav = Join-Path $u.FullName ("AppData\Local\" + $r)
+            if (-not (Test-Path -LiteralPath $raizNav)) { continue }
+            foreach ($perfil in @(Get-ChildItem -LiteralPath $raizNav -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -eq "Default" -or $_.Name -like "Profile *" })) {
+                $pref = Join-Path $perfil.FullName "Preferences"
+                if (-not (Test-Path -LiteralPath $pref)) { continue }
+                $revisadosNav++
+                $texto = [IO.File]::ReadAllText($pref)
+                if ($texto -match '"safebrowsing"\s*:\s*\{[^{}]*"enabled"\s*:\s*false') { $sinSegura++ }
+                $texto = $null
+            }
+        }
+    }
+    $navegadores["perfiles_revisados"] = $revisadosNav
+    $navegadores["perfiles_sin_navegacion_segura"] = $sinSegura
+} catch { }
 
 # --- Inicios de sesión fallidos -----------------------------------------------------------------------
 # Resumen de los últimos 7 días del registro de seguridad (evento 4625): cuántos por cuenta, por origen y por
