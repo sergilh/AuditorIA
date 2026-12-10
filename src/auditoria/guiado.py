@@ -228,6 +228,8 @@ class Guia:
         finally:
             # El resultado en bruto no se deja suelto: ya está importado (y cifrado si hay clave).
             shutil.rmtree(temporal, ignore_errors=True)
+            if temporal.exists():
+                self.mostrar(f"AVISO: no se pudo borrar la copia temporal {temporal}; bórrala a mano.")
 
     def comprobaciones(self) -> None:
         self.mostrar("\n4. Comprobaciones por áreas" + (" con los agentes de IA" if self.usar_ia else
