@@ -246,7 +246,7 @@ def comprobar_mx(r: Resolutor, dominio: str) -> Resultado:
     if hosts == [""] or any(m.split() == ["0", "."] for m in mx):
         return Resultado(Estado.CUMPLE, "MX nulo: el dominio declara que no recibe correo.", evidencia={"mx": mx})
     proveedores = sorted({p for h in hosts for suf, p in _PROVEEDORES_MX.items() if h == suf or h.endswith("." + suf)})
-    resumen = f"{len(mx)} registro(s) MX" + (f"; proveedor: {', '.join(proveedores)}." if proveedores else ".")
+    resumen = (f"{len(mx)} registro MX" if len(mx) == 1 else f"{len(mx)} registros MX") + (f"; proveedor: {', '.join(proveedores)}." if proveedores else ".")
     return Resultado(Estado.CUMPLE, resumen, evidencia={"mx": mx, "proveedores": proveedores})
 
 

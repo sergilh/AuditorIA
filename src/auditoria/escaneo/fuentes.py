@@ -75,7 +75,7 @@ class ClienteWebReal:
         finally:
             conexion.close()
 
-    def certificado(self, host: str) -> Certificado:
+    def certificado(self, host: str, _reintento: bool = True) -> Certificado:
         contexto = ssl.create_default_context()
         try:
             with _conectar(host, 443, self.tiempo_limite) as sock:
@@ -83,6 +83,11 @@ class ClienteWebReal:
                     datos = tls.getpeercert()
         except ssl.SSLCertVerificationError as exc:
             return Certificado(valido=False, error=exc.verify_message or str(exc))
+        except ConnectionResetError as exc:
+            if _reintento:  # algunos servidores cortan de vez en cuando el saludo: se reintenta una vez
+                time.sleep(2)
+                return self.certificado(host, _reintento=False)
+            raise ErrorFuente(f"No se pudo obtener el certificado de {host}: {exc}") from exc
         except (OSError, ssl.SSLError) as exc:
             raise ErrorFuente(f"No se pudo obtener el certificado de {host}: {exc}") from exc
         caduca = datetime.fromtimestamp(ssl.cert_time_to_seconds(datos["notAfter"]), tz=timezone.utc)

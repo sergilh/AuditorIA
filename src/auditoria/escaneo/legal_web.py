@@ -112,6 +112,22 @@ def _sin_enlaces(cuerpo: str) -> bool:
     return len(_enlaces(cuerpo)) < 3
 
 
+def _enlaces_sitio(ctx: Contexto, url: str, portada: RespuestaHTTP, dominio: str) -> list[tuple[str, str]] | None:
+    """Enlaces de la portada; si la portada se pinta con JavaScript, las páginas de su sitemap.xml (o None)."""
+    if not _sin_enlaces(portada.cuerpo):
+        return _enlaces(portada.cuerpo)
+    mapa = _pagina(ctx, urljoin(url, "/sitemap.xml"))
+    if not mapa:
+        return None
+    locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", mapa.cuerpo, re.IGNORECASE)
+    return [(html.unescape(x), "") for x in locs[:1000]] or None
+
+
+def _sin_texto(pagina: RespuestaHTTP | None) -> bool:
+    """Página vacía para quien no ejecuta JavaScript (la web solo trae el esqueleto)."""
+    return not pagina or len(_texto(pagina.cuerpo)) < 200
+
+
 def _texto(cuerpo: str) -> str:
     sin_scripts = re.sub(r"<(script|style)\b.*?</\1>", " ", cuerpo, flags=re.IGNORECASE | re.DOTALL)
     return " ".join(html.unescape(_ETIQUETAS.sub(" ", sin_scripts)).split())
@@ -136,10 +152,12 @@ def _pagina(ctx: Contexto, url: str) -> RespuestaHTTP | None:
 
 def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
     url, portada = _portada(ctx, dominio)
-    if _sin_enlaces(portada.cuerpo):
+    js = _sin_enlaces(portada.cuerpo)
+    enlaces = _enlaces_sitio(ctx, url, portada, dominio)
+    enlace = _buscar(enlaces, _AVISO, url, dominio) if enlaces else None
+    if js and not enlace:
         return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar el aviso legal a mano.",
                          [f"Portada: {url}"])
-    enlace = _buscar(_enlaces(portada.cuerpo), _AVISO, url, dominio)
     nif_portada = _NIF.search(_texto(portada.cuerpo))
     if not enlace:
         if nif_portada:
@@ -148,6 +166,10 @@ def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
         return Resultado(Estado.NO_CUMPLE, "La portada no enlaza a ningún aviso legal (LSSI, art. 10).",
                          [f"Portada revisada: {url}"], {"aviso_legal": None, "nif": False})
     pagina = _pagina(ctx, enlace)
+    if js and _sin_texto(pagina):
+        return Resultado(Estado.NO_EVALUADO, "La web se genera con JavaScript: el aviso legal existe, pero hay que "
+                         "comprobar a mano que lleve el NIF.", [f"Aviso legal (del mapa del sitio): {enlace}"],
+                         {"aviso_legal": enlace})
     nif = bool(nif_portada) or bool(pagina and _NIF.search(_texto(pagina.cuerpo)))
     evidencia = {"aviso_legal": enlace, "nif": nif}
     if nif:
@@ -159,14 +181,20 @@ def comprobar_aviso_legal(ctx: Contexto, dominio: str) -> Resultado:
 
 def comprobar_privacidad(ctx: Contexto, dominio: str) -> Resultado:
     url, portada = _portada(ctx, dominio)
-    if _sin_enlaces(portada.cuerpo):
+    js = _sin_enlaces(portada.cuerpo)
+    enlaces = _enlaces_sitio(ctx, url, portada, dominio)
+    enlace = _buscar(enlaces, _PRIVACIDAD, url, dominio) if enlaces else None
+    if js and not enlace:
         return Resultado(Estado.NO_EVALUADO, "La portada se genera con JavaScript: revisar la política de privacidad "
                          "a mano.", [f"Portada: {url}"])
-    enlace = _buscar(_enlaces(portada.cuerpo), _PRIVACIDAD, url, dominio)
     if not enlace:
         return Resultado(Estado.NO_CUMPLE, "La portada no enlaza a ninguna política de privacidad (RGPD, art. 13).",
                          [f"Portada revisada: {url}"], {"privacidad": None})
     pagina = _pagina(ctx, enlace)
+    if js and _sin_texto(pagina):
+        return Resultado(Estado.NO_EVALUADO, "La web se genera con JavaScript: la política de privacidad existe, pero "
+                         "hay que revisar su contenido a mano.", [f"Política (del mapa del sitio): {enlace}"],
+                         {"privacidad": enlace})
     texto = _texto(pagina.cuerpo).lower() if pagina else ""
     faltan = [nombre for nombre, patron in (("responsable", r"responsable"),
                                             ("derechos", r"derecho|acceso.{0,40}supresi|rectificaci"),

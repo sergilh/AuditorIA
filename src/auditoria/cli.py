@@ -975,6 +975,9 @@ def _construir_instantanea(base, dominio, empresa="", escaneo=None, m365=None, g
     for fuente, opcion in (("escaneo", escaneo), ("m365", m365), ("google", google)):
         fichero = Path(opcion) if opcion else base / f"{dominio}.{fuente}.json"
         if not fichero.exists():
+            if fuente == "escaneo":
+                mostrar(f"  {'escaneo':<10} no hay escaneo externo en {fichero.resolve()}: lanza «escanear {dominio}» "
+                        "desde esta misma carpeta para que correo, dominio y web entren en la auditoría")
             continue
         hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
         nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
@@ -1408,6 +1411,19 @@ def _titulo_agente(nombre):
     return AGENTES[nombre][0]
 
 
+def _carpeta_informes(desde=None):
+    """La carpeta «informes» de la raíz del repositorio, aunque se lance desde una subcarpeta (p. ej. recolector\\windows).
+
+    Así todo lo de un cliente acaba siempre en el mismo sitio. Fuera del repositorio, «informes» en la carpeta actual."""
+    from pathlib import Path
+
+    actual = Path(desde or Path.cwd()).resolve()
+    for carpeta in (actual, *list(actual.parents)[:4]):
+        if (carpeta / "pyproject.toml").exists() and (carpeta / "src" / "auditoria").is_dir():
+            return carpeta / "informes"
+    return Path("informes")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="auditoria", description="Diagnóstico de ciberseguridad para pymes")
     sub = parser.add_subparsers(dest="orden", required=True)
@@ -1608,6 +1624,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="Sin analista de riesgos, redactor ni revisor (solo los agentes de área)")
     au.set_defaults(func=_cmd_auditar)
     args = parser.parse_args(argv)
+    if getattr(args, "carpeta", None) == "informes":
+        args.carpeta = str(_carpeta_informes())
     from auditoria.perfil import AltaCancelada
 
     try:

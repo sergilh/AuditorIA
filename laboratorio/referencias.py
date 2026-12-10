@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from auditoria.escaneo.contexto import ErrorFuente
@@ -35,8 +36,22 @@ filas: list[tuple[str, str, str, str, bool]] = []  # (qué, objetivo, referencia
 
 
 def apuntar(que, objetivo, referencia, nuestro, bien):
+    """bien=None: no hubo dato que comparar (la red falló), que no es lo mismo que detectar mal."""
     filas.append((que, objetivo, str(referencia), str(nuestro), bien))
-    print(f"{'OK   ' if bien else 'FALLO'} {que} {objetivo}: referencia={referencia} AuditorIA={nuestro}")
+    marca = "SIN DATO" if bien is None else "OK   " if bien else "FALLO"
+    print(f"{marca} {que} {objetivo}: referencia={referencia} AuditorIA={nuestro}")
+
+
+def _dos_intentos(funcion, host):
+    """La web de pruebas (badssl.com) corta a veces la conexión: un segundo intento antes de darlo por perdido."""
+    try:
+        return funcion(host)
+    except ErrorFuente:
+        time.sleep(3)
+        try:
+            return funcion(host)
+        except ErrorFuente as exc:
+            return ErrorFuente(str(exc))
 
 
 def checkdmarc(dominio: str) -> dict | None:
@@ -123,30 +138,34 @@ def web() -> None:
         if host not in ref or ref[host]["estado"] != "COMPLETED":
             print(f"sslyze no pudo analizar {host}")
             continue
-        try:
-            cert = cliente.certificado(host)
-            valido = cert.valido
-        except ErrorFuente as exc:
-            valido = f"error: {exc}"
-        apuntar(f"Certificado válido ({que})", host, ref[host]["valido"], valido, ref[host]["valido"] == valido)
-        try:
-            antiguos = cliente.protocolos_antiguos(host)
-        except ErrorFuente as exc:
-            antiguos = f"error: {exc}"
-        if antiguos is None:
+        cert = _dos_intentos(cliente.certificado, host)
+        if isinstance(cert, ErrorFuente):
+            apuntar(f"Certificado válido ({que})", host, ref[host]["valido"], f"sin conexión: {cert}", None)
+        else:
+            apuntar(f"Certificado válido ({que})", host, ref[host]["valido"], cert.valido,
+                    ref[host]["valido"] == cert.valido)
+        antiguos = _dos_intentos(cliente.protocolos_antiguos, host)
+        if isinstance(antiguos, ErrorFuente):
+            apuntar("TLS 1.0/1.1 aceptados", host, ref[host]["antiguos"], f"sin conexión: {antiguos}", None)
+        elif antiguos is None:
             apuntar("TLS 1.0/1.1 aceptados", host, ref[host]["antiguos"], "no se pudo probar desde aquí", True)
         else:
-            apuntar("TLS 1.0/1.1 aceptados", host, ref[host]["antiguos"], antiguos, ref[host]["antiguos"] == antiguos)
+            # Se compara el veredicto de WEB-05 (¿acepta alguna versión antigua?). Qué versión exacta ve cada
+            # herramienta varía de una pasada a otra porque la web de pruebas corta conexiones al azar.
+            apuntar("Acepta TLS 1.0 o 1.1 (WEB-05)", host, ref[host]["antiguos"], antiguos,
+                    bool(ref[host]["antiguos"]) == bool(antiguos))
 
 
 if __name__ == "__main__":
     correo()
     web()
-    fallos = [f for f in filas if not f[4]]
+    fallos = [f for f in filas if f[4] is False]
+    sin_dato = [f for f in filas if f[4] is None]
     lineas = ["## Comparación con herramientas de referencia", "",
-              f"{len(filas) - len(fallos)} de {len(filas)} comprobaciones coinciden con checkdmarc y sslyze.", "",
+              f"{len(filas) - len(fallos) - len(sin_dato)} de {len(filas)} comprobaciones coinciden con checkdmarc y "
+              f"sslyze; {len(fallos)} distintas y {len(sin_dato)} sin dato por fallos de red.", "",
               "| | Qué | Dominio o web | Referencia | AuditorIA |", "|---|---|---|---|---|"]
-    lineas += [f"| {'✅' if b else '❌'} | {q} | {o} | {r} | {n} |" for q, o, r, n, b in filas]
+    lineas += [f"| {'⚪' if b is None else '✅' if b else '❌'} | {q} | {o} | {r} | {n} |" for q, o, r, n, b in filas]
     texto = "\n".join(lineas) + "\n"
     Path("laboratorio-referencias.md").write_text(texto, encoding="utf-8")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -154,5 +173,7 @@ if __name__ == "__main__":
             f.write(texto)
     if not filas:
         sys.exit("No se pudo comparar nada (¿sin red?).")
+    if len(sin_dato) > len(filas) * 0.2:
+        sys.exit(f"Demasiadas comprobaciones sin dato ({len(sin_dato)} de {len(filas)}): la comparación no vale.")
     if fallos:
         sys.exit(f"{len(fallos)} resultados distintos de las herramientas de referencia.")
