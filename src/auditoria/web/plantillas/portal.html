@@ -14,13 +14,15 @@ Si no sabes algo, elige «No lo sé»: también es útil. Puedes cerrar la pági
 <h1>{{ control.titulo }}</h1>
 <form method="post" action="/c/{{ token }}/responder">
 <input type="hidden" name="control" value="{{ control.id }}">
-{% for p in preguntas %}<label>{{ p }}<textarea name="respuestas"></textarea></label>{% endfor %}
+<p class="suave">Para responder, piensa en:</p>
+<ul>{% for p in control.preguntas %}<li>{{ p }}</li>{% endfor %}</ul>
 <p><b>¿Qué describe mejor vuestra situación?</b></p>
 <label><input type="radio" name="opcion" value="1" required> {{ control.criterios.cumple }}</label>
 <label><input type="radio" name="opcion" value="2"> {{ control.criterios.parcial }}</label>
 <label><input type="radio" name="opcion" value="3"> {{ control.criterios.no_cumple }}</label>
 <label><input type="radio" name="opcion" value="4"> No aplica en nuestra empresa</label>
 <label><input type="radio" name="opcion" value="0"> No lo sé</label>
+<label>Detalle (opcional, una línea: qué usáis, desde cuándo...)<textarea name="detalle" rows="2" maxlength="1000"></textarea></label>
 <p><button>Guardar y seguir</button></p>
 </form></div>
 {% else %}

@@ -25,6 +25,19 @@ Pendiente: publicar la web con usuarios y HTTPS sobre Supabase, entrevista con I
 
 Requiere Python 3.11 o superior.
 
+### Diagnóstico de un cliente en una orden (recomendado)
+
+```powershell
+python -m auditoria.cli cliente almaia.tech            # o: empezar almaia.tech
+python -m auditoria.cli cliente almaia.tech --estado   # solo ver qué está hecho y qué falta
+```
+
+Enseña en qué punto está cada paso y hace lo que falta, en orden: alta y autorización → escaneo externo → equipos y red (en Windows lanza el recolector como administrador con el aviso de siempre; el resultado se importa y la copia temporal sin cifrar se borra) → comprobaciones por áreas → entrevista corta → informe → panel. Se puede cortar con «salir» o Ctrl+C y relanzar: retoma donde se quedó. Sin autorización firmada solo hace lo público y la entrevista. No usa IA ni gasta créditos salvo con `--ia`.
+
+La **entrevista corta** solo pregunta lo que la herramienta no ha podido comprobar (lo verificado y lo que el perfil deja fuera no se pregunta), una sola vez por tema (preguntas guía + elegir un número, y un detalle opcional), y primero lo crítico y grave. No baja el control: lo declarado nunca sustituye a lo verificado y un control crítico solo declarado se queda en «parcial». `entrevistar --todas` pregunta también lo comprobado.
+
+**Contraseña de datos sin variable (Windows):** `python -m auditoria.cli clave-datos crear` genera una y la guarda protegida por Windows (DPAPI: solo la abre tu usuario en ese equipo); `clave-datos guardar` guarda la que ya tienes en `AUDITORIA_CLAVE_DATOS` (después puedes borrar la variable, que Windows guarda sin proteger). `clave-datos ver` dice de dónde sale y `clave-datos mostrar` la enseña para apuntarla.
+
 ### Demostración en una orden
 
 ```bash
