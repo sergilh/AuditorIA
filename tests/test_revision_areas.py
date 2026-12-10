@@ -164,3 +164,12 @@ def test_bloqueo_por_suspension_con_clave():
     assert _bloqueo_por_suspension(b, "portatil") == 600
     assert _bloqueo_por_suspension({**b, "clave_al_volver": {"ac": 0, "dc": 1}}, "sobremesa") is None
     assert _bloqueo_por_suspension({**b, "suspension_segundos": {"ac": 0, "dc": 300}}, "portatil") is None
+
+
+def test_informes_siempre_en_la_raiz_del_repositorio(tmp_path):
+    from auditoria.cli import _carpeta_informes
+
+    (tmp_path / "pyproject.toml").write_text("")
+    (tmp_path / "src" / "auditoria").mkdir(parents=True)
+    (tmp_path / "recolector" / "windows").mkdir(parents=True)
+    assert _carpeta_informes(tmp_path / "recolector" / "windows") == (tmp_path / "informes").resolve()
