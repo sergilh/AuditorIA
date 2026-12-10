@@ -60,9 +60,15 @@ def test_flujo_completo_cifrado_en_disco(tmp_path, con_clave, capsys):
                  "--dominio", "gestoria-demo.es", "--salida", str(tmp_path / "inf.md")]) == 0
     assert "cifrado" in capsys.readouterr().out
 
-    legibles = [p for p in tmp_path.rglob("*") if p.is_file() and p.name != ".demo"
+    from auditoria import registro
+
+    legibles = [p for p in tmp_path.rglob("*") if p.is_file() and p.name not in (".demo", registro.NOMBRE)
                 and not cifrado.esta_cifrado(p.read_bytes())]
     assert legibles == []
+    # El registro de accesos va cifrado línea a línea (para poder seguir añadiendo) y su cadena es correcta.
+    lineas = (tmp_path / registro.NOMBRE).read_text().splitlines()
+    assert lineas and all(x.startswith("C:") for x in lineas)
+    assert registro.verificar(tmp_path)[0]
     for p in tmp_path.rglob("*"):
         if p.is_file() and p.name != ".demo":
             assert b"PORTATIL-COMERCIAL" not in p.read_bytes()

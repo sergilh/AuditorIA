@@ -38,6 +38,8 @@ La **entrevista corta** solo pregunta lo que la herramienta no ha podido comprob
 
 **Contraseña de datos sin variable (Windows):** `python -m auditoria.cli clave-datos crear` genera una y la guarda protegida por Windows (DPAPI: solo la abre tu usuario en ese equipo); `clave-datos guardar` guarda la que ya tienes en `AUDITORIA_CLAVE_DATOS` (después puedes borrar la variable, que Windows guarda sin proteger). `clave-datos ver` dice de dónde sale y `clave-datos mostrar` la enseña para apuntarla.
 
+**Seguridad de la propia herramienta** (detalles en [docs/seguridad.md](docs/seguridad.md)): scripts firmados (`scripts/firmar_scripts.ps1`) con huellas publicables, el cliente ve y acepta lo que entrega, borrado automático de los datos en bruto 30 días después de la entrega (`auditoria conservacion`) y registro de accesos sellado en cadena (`auditoria registro --verificar`).
+
 ### Demostración en una orden
 
 ```bash

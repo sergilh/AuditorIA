@@ -34,12 +34,28 @@ param(
     [switch]$SinInternet,      # con -Red, no hacer las pruebas de salida a internet
     [string]$ComunidadSnmp,    # con -Red: comunidad SNMP de solo lectura que dé el cliente (no se guarda)
     [switch]$SinSnmpPublico,   # con -Red: no comprobar si los aparatos responden a la comunidad de fábrica "public"
-    [string]$Salida = "."
+    [string]$Salida = ".",
+    [switch]$SinConfirmar       # no preguntar antes de entregar (lo usa la sonda, que pregunta ella al final)
 )
 
 $ErrorActionPreference = "Stop"
 $VERSION_FORMATO = 1
 $errores = [ordered]@{}
+
+# --- De dónde viene este script: firma digital (si la tiene) y huella, para que el cliente lo pueda comprobar ---
+$scriptPropio = [ordered]@{ firmado = $false; firmante = $null; sha256 = $null }
+try {
+    $scriptPropio.sha256 = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
+    $firmaPropia = Get-AuthenticodeSignature -LiteralPath $PSCommandPath
+    if ($firmaPropia.Status -eq "Valid") {
+        $scriptPropio.firmado = $true
+        $scriptPropio.firmante = $firmaPropia.SignerCertificate.Subject
+        Write-Host "Recolector de AuditorIA firmado digitalmente por: $($scriptPropio.firmante)"
+    } else {
+        Write-Host "Recolector de AuditorIA sin firma digital. Huella SHA-256 (compárala con la que publica tu consultor):"
+        Write-Host "  $($scriptPropio.sha256)"
+    }
+} catch { }
 
 function Intentar([string]$seccion, [scriptblock]$bloque) {
     # Si el bloque no devuelve nada, null de verdad: el «vacío» de PowerShell sale en el JSON como {} (un objeto).
@@ -1269,12 +1285,45 @@ $resultado = [ordered]@{
     internet          = $salidaInternet
     directorio        = $directorio
     errores           = $errores
+    script            = $scriptPropio
 }
 
 $null = New-Item -ItemType Directory -Force -Path $Salida
 $fichero = Join-Path (Resolve-Path $Salida) ("auditoria-{0}-{1}.json" -f $env:COMPUTERNAME, (Get-Date -Format "yyyyMMdd-HHmm"))
 $json = $resultado | ConvertTo-Json -Depth 8
 [IO.File]::WriteAllText($fichero, $json, (New-Object Text.UTF8Encoding($false)))
+# --- Lo ve y lo acepta quien lo entrega -----------------------------------------------------------------
+function PuedePreguntar {
+    if ($SinConfirmar) { return $false }
+    try { return [Environment]::UserInteractive -and -not [Console]::IsInputRedirected } catch { return $false }
+}
+function Contar($x) { if ($null -eq $x) { 0 } elseif ($x -is [Collections.IDictionary]) { $x.Count } else { @($x).Count } }
+if (PuedePreguntar) {
+    Write-Host ""
+    Write-Host "Qué contiene el fichero (solo configuración; no hay documentos, correos, contraseñas ni historial):"
+    Write-Host ("  - Este equipo: {0}, {1}" -f $env:COMPUTERNAME, $sistema.nombre)
+    Write-Host ("  - Programas instalados: {0} (nombre y versión)" -f (Contar $resultado.software))
+    Write-Host ("  - Cuentas de este equipo: {0} (nombre y si es administradora; se cambian por códigos al importar)" -f (Contar $resultado.cuentas_locales))
+    if ($redLocal) { Write-Host ("  - Aparatos de la red: {0} (IP, fabricante, puertos abiertos)" -f (Contar $redLocal.dispositivos)) }
+    Write-Host "  - Ajustes de seguridad: cifrado, antivirus, cortafuegos, actualizaciones, copias, wifi (sin claves)"
+    while ($true) {
+        $r = (Read-Host "¿Entregar este fichero? S = sí, V = verlo antes, N = no (se borra)").Trim().ToUpper()
+        if ($r -eq "V") { Start-Process notepad.exe -ArgumentList "`"$fichero`"" -Wait; continue }
+        if ($r -eq "N") {
+            Remove-Item -LiteralPath $fichero -Force
+            Write-Host "No se entrega nada: el fichero se ha borrado."
+            exit 2
+        }
+        if ($r -eq "S") { break }
+    }
+    $resultado["consentimiento"] = [ordered]@{
+        aceptado_por = "$env:USERDOMAIN\$env:USERNAME"
+        fecha        = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        revisado     = $true
+    }
+    $json = $resultado | ConvertTo-Json -Depth 8
+    [IO.File]::WriteAllText($fichero, $json, (New-Object Text.UTF8Encoding($false)))
+}
 Write-Host "Listo. Fichero para la auditoría: $fichero"
 if (-not $esAdmin) { Write-Host "Aviso: sin permisos de administrador no se ha podido leer el cifrado del disco." }
 if ($errores.Count) { Write-Host ("Secciones con avisos: " + ($errores.Keys -join ", ")) }

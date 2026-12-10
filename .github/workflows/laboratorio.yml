@@ -28,13 +28,13 @@ jobs:
       - run: pip install -e .
       - name: Recolector antes de estropear
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Salida antes
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -SinConfirmar -Salida antes
       - name: Estropear el equipo a propósito
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File laboratorio/estropear_windows.ps1
       - name: Recolector después de estropear
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Salida despues
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -SinConfirmar -Salida despues
       - name: Lo que dice Windows por su cuenta
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File laboratorio/oraculo_windows.ps1 -Salida oraculo.json

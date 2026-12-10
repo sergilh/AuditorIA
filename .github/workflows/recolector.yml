@@ -13,6 +13,8 @@ on:
       - "src/auditoria/cifrado.py"
       - "src/auditoria/guiado.py"
       - "scripts/probar_guiado_windows.py"
+      - "scripts/firmar_scripts.ps1"
+      - "scripts/probar_firma.ps1"
       - ".github/workflows/recolector.yml"
   workflow_dispatch:
 
@@ -28,7 +30,7 @@ jobs:
       # Windows PowerShell 5.1, la que tienen los equipos de los clientes. Sin -Red: no se escanea la red de GitHub.
       - name: Recolector (Windows PowerShell 5.1)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Internet -Salida salida
+        run: powershell -ExecutionPolicy Bypass -File recolector/windows/recolector.ps1 -Dominio -Internet -SinConfirmar -Salida salida
       - run: python scripts/validar_recolector.py salida --internet
       - name: Sintaxis de la sonda, rangos de red y SNMP (agente falso local)
         shell: powershell
@@ -60,6 +62,9 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/script_ssh.ps1 > ssh.sh
           bash -s < ssh.sh > ssh.json
           python -c "import json; d = json.load(open('ssh.json', encoding='utf-8')); assert d['sistema_operativo'] == 'linux', d; print(d['equipo'])"
+      - name: Firma de los scripts (certificado de prueba)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts/probar_firma.ps1
       - name: Orden guiada en Windows (clave protegida y recolector como administrador)
         run: python scripts/probar_guiado_windows.py
       # Resultado cifrado con la clave pública del consultor: no debe quedar nada legible en el equipo.
