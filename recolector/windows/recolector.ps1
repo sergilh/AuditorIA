@@ -197,6 +197,15 @@ $usuarioActual = [ordered]@{
 }
 $uac = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "EnableLUA"
 
+# Valor de un ajuste del plan de energía activo para corriente (ac) y batería (dc). No depende del idioma:
+# los dos últimos números 0x... de «powercfg /qh» son siempre el valor actual en corriente y en batería.
+function AjusteEnergia([string]$grupo, [string]$ajuste) {
+    $texto = (powercfg /qh SCHEME_CURRENT $grupo $ajuste 2>$null | Out-String)
+    $numeros = @([regex]::Matches($texto, '0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt64($_.Groups[1].Value, 16) })
+    if ($numeros.Count -lt 2) { return $null }
+    [ordered]@{ ac = $numeros[$numeros.Count - 2]; dc = $numeros[$numeros.Count - 1] }
+}
+
 # --- Bloqueo de sesión --------------------------------------------------------------------------------
 $bloqueo = [ordered]@{
     inactividad_segundos     = LeerRegistro "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" "InactivityTimeoutSecs"
@@ -205,6 +214,9 @@ $bloqueo = [ordered]@{
     salvapantallas_con_clave = LeerRegistro "HKCU:\Control Panel\Desktop" "ScreenSaverIsSecure"
     directiva_segundos       = LeerRegistro "HKCU:\Software\Policies\Microsoft\Windows\Control Panel\Desktop" "ScreenSaveTimeOut"
     directiva_con_clave      = LeerRegistro "HKCU:\Software\Policies\Microsoft\Windows\Control Panel\Desktop" "ScreenSaverIsSecure"
+    # Lo habitual en Windows 10/11: el equipo se suspende solo y pide la contraseña al volver.
+    suspension_segundos      = Intentar "suspension" { AjusteEnergia "SUB_SLEEP" "STANDBYIDLE" }
+    clave_al_volver          = Intentar "clave_al_volver" { AjusteEnergia "SUB_NONE" "CONSOLELOCK" }
 }
 
 # --- Macros de Office ---------------------------------------------------------------------------------

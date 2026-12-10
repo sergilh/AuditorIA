@@ -24,20 +24,41 @@ DIAS_ADMIN_INTEGRADO = 30
 COBERTURA_MINIMA = 0.8  # para dar un «cumple» hace falta el dato de al menos el 80 % de los equipos
 
 
+_FEMENINOS = {"carpeta", "cuenta", "herramienta", "cámara", "copia", "impresora", "red", "wifi", "contraseña",
+              "tarea", "extensión", "aplicación", "directiva", "plantilla"}
+
+
+def _unico(uno: str) -> str:
+    """«el único equipo» o «la única carpeta», según el género del sustantivo."""
+    if uno.split()[0].lower() in _FEMENINOS:
+        return f"la única {uno}"
+    return f"el único {uno}"
+
+
+def _mayuscula(frase: str) -> str:
+    """Primera letra en mayúscula sin tocar el resto (capitalize() pasaría «Windows» a «windows»)."""
+    return frase[:1].upper() + frase[1:]
+
+
 def _cuantos(n: int, uno: str, varios: str, todos: bool = False) -> str:
     if n == 1:
-        return f"El único {uno}" if todos else f"1 {uno}"
+        return _mayuscula(_unico(uno)) if todos else f"1 {uno}"
     return f"Los {n} {varios}" if todos else f"{n} {varios}"
 
 
 def _los(n: int, uno: str, varios: str) -> str:
     """«los 3 equipos» o «el único equipo» (en minúscula; se capitaliza donde haga falta)."""
-    return f"el único {uno}" if n == 1 else f"los {n} {varios}"
+    if n == 1:
+        return _unico(uno)
+    return f"l{'as' if uno.split()[0].lower() in _FEMENINOS else 'os'} {n} {varios}"
 
 
 def _ninguno(n: int, uno: str, varios: str) -> str:
     """«Ninguno de los 3 puestos» o «El único puesto no» (el verbo va detrás, en singular)."""
-    return f"El único {uno} no" if n == 1 else f"Ninguno de los {n} {varios}"
+    if n == 1:
+        return f"{_mayuscula(_unico(uno))} no"
+    fem = uno.split()[0].lower() in _FEMENINOS
+    return f"Ningun{'a' if fem else 'o'} de l{'as' if fem else 'os'} {n} {varios}"
 
 
 def _singular(frase: str) -> str:
@@ -326,7 +347,7 @@ def panel_sin_cifrar(eqs, inst):
     evidencia = {"con_panel_web": len(con_web), "solo_http": len(solo_http)}
     detalles = [f"Panel web sin HTTPS: {', '.join(_nombre_disp(d) for d in solo_http)}"] if solo_http else []
     if not solo_http:
-        return Resultado(Estado.CUMPLE, f"{_los(len(con_web), 'dispositivo', 'dispositivos').capitalize()} con panel web "
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(con_web), 'dispositivo', 'dispositivos'))} con panel web "
                          f"{'lo ofrece' if len(con_web) == 1 else 'lo ofrecen'} por HTTPS.",
                          detalles, evidencia)
     if graves:
@@ -412,7 +433,7 @@ def linux_bastionado(eqs, _inst):
             detalles.append(f"{e['nombre']}: {', '.join(problemas)}")
     evidencia = {"servidores_linux": len(linux), "con_problemas": len(faltas), "root_por_ssh": len(graves)}
     if not faltas:
-        return Resultado(Estado.CUMPLE, f"{_los(len(linux), 'equipo Linux', 'equipos Linux').capitalize()} "
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(linux), 'equipo Linux', 'equipos Linux'))} "
                          f"{'cumple' if len(linux) == 1 else 'cumplen'} lo básico: SSH sin root, cortafuegos, parches y antivirus.",
                          detalles, evidencia)
     estado = Estado.NO_CUMPLE if graves or mas_de_una else Estado.PARCIAL
@@ -501,7 +522,7 @@ def registros_equipos(eqs, _inst):
         return None
     evidencia = {"equipos": revisados, "con_problemas": len(malos)}
     if not malos:
-        return Resultado(Estado.CUMPLE, f"{_los(revisados, 'equipo revisado', 'equipos revisados').capitalize()} "
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(revisados, 'equipo revisado', 'equipos revisados'))} "
                          f"{'registra' if revisados == 1 else 'registran'} inicios de sesión, procesos y cambios de cuentas "
                          f"y {'guarda' if revisados == 1 else 'guardan'} los registros.", detalles, evidencia)
     estado = Estado.NO_CUMPLE if len(malos) * 2 > revisados else Estado.PARCIAL
@@ -524,7 +545,7 @@ def registros_centralizados(eqs, _inst):
     detalles = [f"Envío de registros: {', '.join(agentes)}"] if agentes else []
     sin = [e["nombre"] for e in base if not enviados(e)]
     if sin:
-        detalles.append(f"{que.capitalize()} sin enviar sus registros: {', '.join(sin[:20])}")
+        detalles.append(f"{_mayuscula(que)} sin enviar sus registros: {', '.join(sin[:20])}")
     evidencia = {que: len(base), "envian": len(ok), "agentes": agentes}
     if len(ok) == len(base):
         return Resultado(Estado.CUMPLE, f"Todos los {que} revisados envían sus registros a un sistema central ({', '.join(agentes)}).",
@@ -883,7 +904,7 @@ def equipos_sin_revisar(eqs, inst):
                      "leidos_por_sonda": sum(1 for o in objetivos if o.get("estado") == "leido")}
         detalles = [f"Ordenadores sin revisar: {', '.join(faltan)}"] if faltan else []
         if not faltan:
-            return Resultado(Estado.CUMPLE, f"{_los(total, 'ordenador conocido', 'ordenadores conocidos').capitalize()} (directorio y red) "
+            return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(total, 'ordenador conocido', 'ordenadores conocidos'))} (directorio y red) "
                              f"{'está revisado' if total == 1 else 'están revisados'}.",
                              detalles, evidencia)
         return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
@@ -897,7 +918,7 @@ def equipos_sin_revisar(eqs, inst):
     evidencia = {"ordenadores_en_red": len(ordenadores), "revisados": len(eqs), "sin_revisar": len(faltan)}
     detalles = [f"Ordenadores en la red sin revisar: {', '.join(faltan)}"] if faltan else []
     if not faltan:
-        return Resultado(Estado.CUMPLE, f"{_los(len(ordenadores), 'ordenador Windows visto', 'ordenadores Windows vistos').capitalize()} "
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(ordenadores), 'ordenador Windows visto', 'ordenadores Windows vistos'))} "
                          f"en la red {'está revisado' if len(ordenadores) == 1 else 'están revisados'}.", detalles, evidencia)
     return Resultado(Estado.PARCIAL if len(faltan) <= 2 else Estado.NO_CUMPLE,
                      f"{_cuantos(len(faltan), 'ordenador', 'ordenadores')} de la red sin revisar con el recolector.", detalles, evidencia)

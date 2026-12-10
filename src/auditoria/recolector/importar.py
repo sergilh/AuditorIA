@@ -131,6 +131,22 @@ def _lista(v) -> list:
 
 # --- Windows ------------------------------------------------------------------------------------------
 
+def _bloqueo_por_suspension(b: dict, tipo: str) -> int | None:
+    """Segundos hasta que el equipo se suspende y pide la contraseña al volver (None si no ocurre siempre).
+
+    En un sobremesa cuenta la corriente; en un portátil, lo peor entre corriente y batería."""
+    suspension, clave = b.get("suspension_segundos"), b.get("clave_al_volver")
+    if not isinstance(suspension, dict) or not isinstance(clave, dict):
+        return None
+    valores = []
+    for fuente in (("ac",) if tipo != "portatil" else ("ac", "dc")):
+        segundos = _int(suspension.get(fuente))
+        if not segundos or str(clave.get(fuente)) != "1":
+            return None  # nunca se suspende, o no pide contraseña al volver
+        valores.append(segundos)
+    return max(valores)
+
+
 def _windows(d: dict, inst: Instantanea) -> Equipo:
     eq, so = d.get("equipo") or {}, d.get("sistema") or {}
     errores = d.get("errores") or {}
@@ -176,6 +192,7 @@ def _windows(d: dict, inst: Instantanea) -> Equipo:
         candidatos.append(_int(b.get("directiva_segundos")))
     if str(b.get("salvapantallas_activo")) == "1" and str(b.get("salvapantallas_con_clave")) == "1":
         candidatos.append(_int(b.get("salvapantallas_segundos")))
+    candidatos.append(_bloqueo_por_suspension(b, tipo))
     validos = [c for c in candidatos if c]
     e.bloqueo_segundos = min(validos) if validos else None
     e.bloqueo_conocido = True  # en Windows, sin estos valores no hay bloqueo por inactividad configurado

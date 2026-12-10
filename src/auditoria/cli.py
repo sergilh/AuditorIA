@@ -975,6 +975,9 @@ def _construir_instantanea(base, dominio, empresa="", escaneo=None, m365=None, g
     for fuente, opcion in (("escaneo", escaneo), ("m365", m365), ("google", google)):
         fichero = Path(opcion) if opcion else base / f"{dominio}.{fuente}.json"
         if not fichero.exists():
+            if fuente == "escaneo":
+                mostrar(f"  {'escaneo':<10} no hay escaneo externo en {fichero.resolve()}: lanza «escanear {dominio}» "
+                        "desde esta misma carpeta para que correo, dominio y web entren en la auditoría")
             continue
         hallazgos = [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
         nuevas = desde_hallazgos(inst, hallazgos, catalogo, fuente)
