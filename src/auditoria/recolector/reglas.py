@@ -124,7 +124,10 @@ def bloqueo(eqs, _inst):
             pares.append((e["nombre"], None))
         else:
             s = e["bloqueo_segundos"]
-            pares.append((e["nombre"], s is not None and s <= BLOQUEO_MAXIMO))
+            bien = s is not None and s <= BLOQUEO_MAXIMO
+            # Para quien lo revise: qué se ha visto (nada configurado o cuántos minutos).
+            visto = "" if bien else (" (nunca se bloquea solo)" if s is None else f" (se bloquea a los {s // 60} min)")
+            pares.append((e["nombre"] + visto, bien))
     return _agregado(pares, "bloqueo de sesión", "se bloquean solos en 15 minutos o menos",
                      "Sin bloqueo automático o con más de 15 minutos")
 
@@ -293,6 +296,12 @@ def _dispositivos(inst: Instantanea) -> list[dict]:
 
 def _nombre_disp(d: dict) -> str:
     return f"{d.get('ip')}" + (f" ({d['nombre'].split('.')[0]})" if d.get("nombre") else "")
+
+
+def _mac_privada(prefijo) -> bool:
+    """Dirección MAC aleatoria («privada»): el segundo carácter es 2, 6, A o E (bit de administración local)."""
+    texto = str(prefijo or "").replace(":", "").replace("-", "")
+    return len(texto) >= 2 and texto[1].upper() in "26AE"
 
 
 def _es_ordenador(d: dict) -> bool:
@@ -917,6 +926,19 @@ def equipos_sin_revisar(eqs, inst):
               and (not d.get("nombre") or d["nombre"].split(".")[0].upper() not in revisados)]
     evidencia = {"ordenadores_en_red": len(ordenadores), "revisados": len(eqs), "sin_revisar": len(faltan)}
     detalles = [f"Ordenadores en la red sin revisar: {', '.join(faltan)}"] if faltan else []
+    # Aparatos sin ningún puerto abierto: no se sabe qué son. Un portátil con el cortafuegos cerrado también
+    # se ve así, por eso se listan para que el consultor lo confirme con el cliente.
+    sin_identificar = [d for d in disp if d not in ordenadores and not d.get("es_puerta_enlace")
+                       and not _lista_ps(d.get("puertos"))]
+    if sin_identificar:
+        privadas = [d for d in sin_identificar if _mac_privada(d.get("fabricante_mac"))]
+        detalles.append(
+            f"{len(sin_identificar)} {'aparato' if len(sin_identificar) == 1 else 'aparatos'} sin identificar "
+            f"({', '.join(_nombre_disp(d) for d in sin_identificar[:10])})"
+            + (f"; {len(privadas)} con dirección MAC privada, lo habitual en móviles, tablets y portátiles por wifi"
+               if privadas else "")
+            + ". Confirmar con el cliente que no hay ordenadores de trabajo entre ellos.")
+        evidencia["sin_identificar"] = len(sin_identificar)
     if not faltan:
         return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(ordenadores), 'ordenador Windows visto', 'ordenadores Windows vistos'))} "
                          f"en la red {'está revisado' if len(ordenadores) == 1 else 'están revisados'}.", detalles, evidencia)

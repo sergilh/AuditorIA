@@ -186,3 +186,10 @@ def test_seccion_vacia_de_powershell_es_sin_dato(tmp_path):
                                 "compartidos": {}, "cifrado": {}}), encoding="utf-8")
     datos = leer(ruta)
     assert datos["compartidos"] is None and datos["cifrado"] is None
+
+
+def test_aparatos_sin_identificar_y_mac_privada():
+    from auditoria.recolector.reglas import _mac_privada
+
+    assert _mac_privada("B21C2A") and _mac_privada("5E32AF") and _mac_privada("463F32")
+    assert not _mac_privada("00606B")

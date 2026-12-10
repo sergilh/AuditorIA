@@ -67,9 +67,9 @@
     cumple: Todos los portátiles cifrados y claves de recuperación guardadas fuera del equipo.
     parcial: Algunos portátiles cifrados, o claves de recuperación sin guardar.
     no_cumple: Portátiles sin cifrar.
-  recomendacion: Activar BitLocker o FileVault en todos los portátiles y guardar las claves de recuperación en la cuenta de empresa (Microsoft Entra, Google) o en el gestor de contraseñas.
+  recomendacion: Activar BitLocker (Windows Pro), el cifrado de dispositivo (Windows Home, en Configuración > Privacidad y seguridad) o FileVault (Mac) en todos los portátiles y guardar las claves de recuperación en la cuenta de empresa (Microsoft Entra, Google) o en el gestor de contraseñas.
   esfuerzo: bajo
-  coste_orientativo: "0 € (BitLocker/FileVault incluidos en Windows Pro y macOS)"
+  coste_orientativo: "0 € (incluido en Windows y macOS; si un Windows Home no ofrece cifrado de dispositivo, pasar a Pro: unos 100 €)"
   referencias:
     cis: ["3.6"]
     nist_csf: [PR.DS-01]
