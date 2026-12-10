@@ -22,7 +22,8 @@ from fastapi.templating import Jinja2Templates
 
 from auditoria import cifrado
 from auditoria.catalogo import AREAS, ORDEN_AREAS, cargar_catalogo
-from auditoria.entrevista.entrevistador import Entrevistador, controles_de_entrevista, resueltos_sin_preguntar
+from auditoria.entrevista.entrevistador import (Entrevistador, controles_de_entrevista, por_importancia,
+                                               resueltos_sin_preguntar)
 from auditoria.entrevista.sin_ia import ModeloSinIA
 from auditoria.evidencias.evaluador import Veredicto, aplicar_veredicto
 from auditoria.evidencias.lector import ErrorPrueba, leer_prueba
@@ -146,7 +147,8 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
         verificados = resueltos_sin_preguntar(verificadores, no_aplican(
             catalogo, Perfil.model_validate(sesion.perfil) if sesion.perfil else None))
         sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
-        temas = [c for c in controles_de_entrevista(catalogo, None, sin_escaneo) if c.id not in verificados]
+        temas = por_importancia([c for c in controles_de_entrevista(catalogo, None, sin_escaneo)
+                                 if c.id not in verificados])
         hechos = {cid for cid, e in sesion.controles.items() if "hallazgo" in e}
         return sesion, temas, hechos
 
@@ -727,9 +729,34 @@ def _sin_revisar(sesion) -> int:
     return sum(1 for e in sesion.controles.values() for p in e.get("pruebas", []) if p.get("revisor") == "pendiente")
 
 
-def arrancar(carpeta: str = "informes", puerto: int = 8765, usar_ia: bool = False) -> None:
+def puerto_ocupado(puerto: int) -> bool:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", puerto))
+        except OSError:
+            return True
+    return False
+
+
+def arrancar(carpeta: str = "informes", puerto: int = 8765, usar_ia: bool = False, abrir: str | None = None) -> None:
+    """abrir: ruta del panel que se abre en el navegador (p. ej. /clientes/DOMINIO) al arrancar."""
+    import threading
+    import webbrowser
+
+    url = f"http://127.0.0.1:{puerto}"
+    if puerto_ocupado(puerto):
+        # Lo normal es que el panel ya esté abierto en otra ventana: se usa ese en vez de fallar.
+        print(f"El panel ya está abierto en otra ventana ({url}). Lo abro en el navegador; para pararlo, "
+              "pulsa Ctrl+C en esa ventana.")
+        if abrir is not None:
+            webbrowser.open(url + abrir)
+        return
     import uvicorn
 
     usar_ia = usar_ia and bool(os.environ.get("ANTHROPIC_API_KEY"))
-    print(f"AuditorIA en http://127.0.0.1:{puerto}  (Ctrl+C para parar; solo accesible desde este equipo)")
+    print(f"AuditorIA en {url}  (Ctrl+C para parar; solo accesible desde este equipo)")
+    if abrir is not None:
+        threading.Timer(1.5, webbrowser.open, args=(url + abrir,)).start()
     uvicorn.run(crear_app(Path(carpeta), usar_ia=usar_ia), host="127.0.0.1", port=puerto, log_level="warning")

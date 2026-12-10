@@ -1,5 +1,5 @@
 from auditoria.cli import main
-from auditoria.entrevista.entrevistador import Entrevistador, Sesion, controles_de_entrevista
+from auditoria.entrevista.entrevistador import Entrevistador, Sesion, controles_de_entrevista, por_importancia
 from auditoria.entrevista.sin_ia import AVISO_SIN_IA, ModeloSinIA
 from auditoria.modelos import Estado, Respaldo
 
@@ -19,7 +19,7 @@ def respuestas_para(control, opcion):
 
 
 def test_todas_las_preguntas_y_eleccion(catalogo):
-    controles = controles_de_entrevista(catalogo, ["copias"])
+    controles = por_importancia(controles_de_entrevista(catalogo, ["copias"]))
     opciones = (["3", "1", "4", "0", "2"] * 3)[:len(controles)]
     respuestas = [r for c, o in zip(controles, opciones) for r in respuestas_para(c, o)]
     sesion, salida = correr(catalogo, respuestas, ["copias"])
@@ -43,7 +43,7 @@ def test_todas_las_preguntas_y_eleccion(catalogo):
 
 
 def test_detalle_opcional_con_intro(catalogo):
-    control = controles_de_entrevista(catalogo, ["mfa"])[0]
+    control = por_importancia(controles_de_entrevista(catalogo, ["mfa"]))[0]
     sesion, _ = correr(catalogo, ["3", "", "salir"], ["mfa"])
     h = sesion.hallazgos()[0]
     assert h.control_id == control.id and h.estado == Estado.NO_CUMPLE and "sin detalles" in h.resumen
@@ -96,7 +96,7 @@ def test_exit_tambien_sale(catalogo):
 
 def test_ningun_tema_supera_el_limite_de_turnos(catalogo):
     for area in {c.area for c in controles_de_entrevista(catalogo)}:
-        controles = controles_de_entrevista(catalogo, [area])
+        controles = por_importancia(controles_de_entrevista(catalogo, [area]))
         respuestas = [r for c in controles for r in respuestas_para(c, "2")]
         sesion, _ = correr(catalogo, respuestas, [area])
         for c in controles:

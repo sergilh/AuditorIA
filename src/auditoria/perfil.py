@@ -90,7 +90,8 @@ def preguntar_perfil(preguntar_base: Callable[[str], str], mostrar: Callable[[st
     mostrar("\nAutorización. Sin autorización firmada solo se hacen consultas públicas y la entrevista: "
             "no se conecta a Microsoft 365 ni a ningún sistema del cliente.")
     autorizacion = Autorizacion()
-    defecto = f"{dominio}, escaneo pasivo, entrevista, Microsoft 365 o Google Workspace de solo lectura"
+    defecto = (f"{dominio}, escaneo pasivo, entrevista, Microsoft 365 o Google Workspace de solo lectura, "
+               "recolector de equipos y red interna de la oficina (solo lectura)")
     if si_no("¿El cliente ha firmado la autorización del diagnóstico?"):
         autorizacion = Autorizacion(
             firmada=True,

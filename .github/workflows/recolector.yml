@@ -11,6 +11,8 @@ on:
       - "scripts/script_ssh.ps1"
       - "scripts/snmp_falso.py"
       - "src/auditoria/cifrado.py"
+      - "src/auditoria/guiado.py"
+      - "scripts/probar_guiado_windows.py"
       - ".github/workflows/recolector.yml"
   workflow_dispatch:
 
@@ -58,6 +60,8 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/script_ssh.ps1 > ssh.sh
           bash -s < ssh.sh > ssh.json
           python -c "import json; d = json.load(open('ssh.json', encoding='utf-8')); assert d['sistema_operativo'] == 'linux', d; print(d['equipo'])"
+      - name: Orden guiada en Windows (clave protegida y recolector como administrador)
+        run: python scripts/probar_guiado_windows.py
       # Resultado cifrado con la clave pública del consultor: no debe quedar nada legible en el equipo.
       - name: Claves del consultor
         env:

@@ -22,7 +22,9 @@ En Windows (PowerShell), para la sesión actual:
 $env:AUDITORIA_CLAVE_DATOS = Read-Host "Contraseña de datos"
 ```
 
-O de forma permanente para tu usuario: `Configuración > Sistema > Información > Configuración avanzada del sistema > Variables de entorno`. Guarda la contraseña también en un gestor de contraseñas: **si se pierde, los datos no se pueden recuperar**.
+**Recomendado en Windows:** en vez de la variable permanente (que Windows guarda sin proteger en el registro), `python -m auditoria.cli clave-datos crear` genera una contraseña fuerte y la guarda protegida con DPAPI en `%APPDATA%\AuditorIA\clave-datos.dpapi`: solo la puede abrir tu usuario en ese equipo, y la herramienta la usa sola. Si ya tienes la variable, `clave-datos guardar` la pasa a DPAPI y después puedes borrar la variable. `clave-datos mostrar` la enseña para apuntarla (pide confirmación). La variable, si está definida, manda.
+
+Guarda la contraseña también en un gestor de contraseñas: **si se pierde (o se reinstala Windows sin haberla apuntado), los datos no se pueden recuperar**.
 
 - Los ficheros guardados antes de poner la contraseña se cifran con `auditoria cifrar` (por defecto, la carpeta `informes/`).
 - El panel web y todas las órdenes leen los ficheros cifrados sin hacer nada más. Sin la contraseña, avisan y no muestran nada.

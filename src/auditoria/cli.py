@@ -782,8 +782,9 @@ def _avisar_cifrado() -> None:
         print(f"AVISO: {exc}", file=sys.stderr)
         return
     if not activo:
-        print(f"AVISO: los datos de clientes se guardan SIN CIFRAR. Define {cifrado.VARIABLE} con una contraseña "
-              "larga (ver docs/seguridad.md).", file=sys.stderr)
+        print(f"AVISO: los datos de clientes se guardan SIN CIFRAR. Crea una contraseña con «python -m auditoria.cli "
+              f"clave-datos crear» o define {cifrado.VARIABLE} con una contraseña larga (ver docs/seguridad.md).",
+              file=sys.stderr)
 
 
 def _cmd_demo(args) -> int:
@@ -860,12 +861,8 @@ def _cmd_demo(args) -> int:
     except ImportError:
         print('Para abrir el panel falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
         return 0
-    url = f"http://127.0.0.1:{args.puerto}/clientes/{dominio}"
-    print(f"\nAbriendo el panel en {url}")
-    import threading
-
-    threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    arrancar(str(base), args.puerto, False)
+    print(f"\nAbriendo el panel en http://127.0.0.1:{args.puerto}/clientes/{dominio}")
+    arrancar(str(base), args.puerto, False, abrir=f"/clientes/{dominio}")
     return 0
 
 
@@ -885,7 +882,42 @@ def _cmd_web(args) -> int:
         print('Falta la parte web: python -m pip install -e ".[web]"', file=sys.stderr)
         return 2
     _avisar_cifrado()
-    arrancar(args.carpeta, args.puerto, args.ia)
+    arrancar(args.carpeta, args.puerto, args.ia, abrir="/")
+    return 0
+
+
+def _cmd_cliente(args) -> int:
+    """Diagnóstico guiado de un cliente: enseña qué falta y lo hace en orden. Se retoma donde se quedó."""
+    from pathlib import Path
+
+    from auditoria.escaneo.correo_dns import normalizar_dominio
+    from auditoria.guiado import Guia, hay_clave_ia
+
+    try:
+        dominio = normalizar_dominio(args.dominio)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if args.ia and not hay_clave_ia():
+        print("--ia necesita ANTHROPIC_API_KEY (créditos de la API). Sigo sin IA.", file=sys.stderr)
+        args.ia = False
+    _avisar_cifrado()
+    base = Path(args.carpeta)
+    base.mkdir(parents=True, exist_ok=True)
+    guia = Guia(dominio, base, ejecutar=main, usar_ia=args.ia, raiz=_raiz_repositorio() or Path.cwd())
+    if args.estado:
+        guia.enseñar()
+        return 0
+    codigo = guia.recorrer()
+    if codigo != 0 or args.sin_panel:
+        return codigo
+    try:
+        from auditoria.web.app import arrancar
+    except ImportError:
+        print(f'Informe en {base / (dominio + ".html")}. Para el panel: python -m pip install -e ".[web]"')
+        return 0
+    print("\n7. Panel: se abre en el navegador (Ctrl+C aquí para cerrarlo).")
+    arrancar(str(base), args.puerto, args.ia, abrir=f"/clientes/{dominio}")
     return 0
 
 
@@ -1322,6 +1354,57 @@ def _cmd_claves(args) -> int:
     return 0
 
 
+def _cmd_clave_datos(args) -> int:
+    """Contraseña de datos guardada con la protección de Windows (DPAPI), para no depender de la variable."""
+    import getpass
+    import os
+    import secrets
+
+    if args.accion == "ver":
+        print({"variable": f"en la variable {cifrado.VARIABLE}", "windows": "guardada en Windows (protegida, solo "
+               "este usuario en este equipo)", None: "no hay: los datos se guardan SIN CIFRAR"}[cifrado.origen()])
+        return 0
+    if args.accion == "quitar":
+        print("Quitada de Windows." if cifrado.quitar_de_windows() else "No había ninguna guardada en Windows.")
+        return 0
+    if args.accion == "mostrar":
+        if cifrado.origen() != "windows":
+            print("Solo se puede mostrar la guardada en Windows.", file=sys.stderr)
+            return 2
+        if input("Se verá en pantalla. Asegúrate de que nadie mira. ¿Mostrarla? [s/N] ").strip().lower() not in ("s", "si", "sí"):
+            return 1
+        print(cifrado._contrasena())
+        return 0
+    if args.accion == "crear":
+        if cifrado.origen() is not None:
+            print("Ya hay contraseña de datos (" + cifrado.origen() + "). Cambiarla dejaría sin abrir los ficheros "
+                  "ya cifrados; si de verdad quieres otra, primero «clave-datos quitar».", file=sys.stderr)
+            return 2
+        contrasena = secrets.token_urlsafe(24)
+    else:  # guardar: la de la variable, si existe, o una que se escribe sin que se vea
+        contrasena = os.environ.get(cifrado.VARIABLE) or ""
+        if contrasena:
+            print(f"Se guarda la contraseña que tienes en {cifrado.VARIABLE}.")
+        else:
+            contrasena = getpass.getpass("Contraseña de datos (no se ve al escribir): ")
+            if getpass.getpass("Repítela: ") != contrasena:
+                print("No coinciden; no se guarda nada.", file=sys.stderr)
+                return 2
+    try:
+        ruta = cifrado.guardar_en_windows(contrasena)
+    except cifrado.ErrorCifrado as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"Guardada con la protección de Windows en {ruta} (solo la abre tu usuario en este equipo).")
+    if args.accion == "crear":
+        print("\nApúntala ahora en tu gestor de contraseñas: es la única forma de abrir los datos desde otro equipo "
+              f"o si reinstalas Windows. No se volverá a enseñar salvo con «clave-datos mostrar»:\n\n    {contrasena}\n")
+    if os.environ.get(cifrado.VARIABLE):
+        print(f"Ya puedes borrar la variable {cifrado.VARIABLE} (Windows la guarda sin proteger):\n"
+              f'    [Environment]::SetEnvironmentVariable("{cifrado.VARIABLE}", $null, "User")')
+    return 0
+
+
 def _cmd_descifrar(args) -> int:
     """Copia legible de un fichero cifrado (por ejemplo, el informe para entregarlo al cliente)."""
     from pathlib import Path
@@ -1340,6 +1423,17 @@ def _cmd_descifrar(args) -> int:
     return 0
 
 
+def _hay_datos_nuevos(base, dominio, instantanea) -> bool:
+    """True si algo de lo que entra en la instantánea es posterior a ella (para no auditar datos viejos)."""
+    limite = instantanea.stat().st_mtime
+    candidatos = [base / f"{dominio}.{s}" for s in ("escaneo.json", "m365.json", "m365.crudo.json", "google.json",
+                                                     "fichas.json")]
+    carpeta = base / "recolector" / dominio
+    if carpeta.exists():
+        candidatos += list(carpeta.glob("*.json"))
+    return any(c.exists() and c.stat().st_mtime > limite for c in candidatos)
+
+
 def _cmd_auditar(args) -> int:
     """Auditoría multiagente sobre la instantánea de evidencias."""
     from pathlib import Path
@@ -1352,6 +1446,9 @@ def _cmd_auditar(args) -> int:
 
     base = Path(args.carpeta)
     ruta = base / f"{args.dominio}.instantanea.json"
+    if ruta.exists() and not args.rehacer and _hay_datos_nuevos(base, args.dominio, ruta):
+        print("Hay datos más nuevos que la instantánea (escaneo, conectores, equipos o fichas): se rehace.")
+        args.rehacer = True
     if ruta.exists() and not args.rehacer:
         inst = Instantanea.cargar(ruta)
     else:
@@ -1457,17 +1554,25 @@ def _empresa_de_sesion(ruta) -> str:
     return ruta.stem
 
 
+def _raiz_repositorio(desde=None):
+    """Carpeta raíz de AuditorIA si se lanza desde dentro (o una subcarpeta), si no None."""
+    from pathlib import Path
+
+    actual = Path(desde or Path.cwd()).resolve()
+    for carpeta in (actual, *list(actual.parents)[:4]):
+        if (carpeta / "pyproject.toml").exists() and (carpeta / "src" / "auditoria").is_dir():
+            return carpeta
+    return None
+
+
 def _carpeta_informes(desde=None):
     """La carpeta «informes» de la raíz del repositorio, aunque se lance desde una subcarpeta (p. ej. recolector\\windows).
 
     Así todo lo de un cliente acaba siempre en el mismo sitio. Fuera del repositorio, «informes» en la carpeta actual."""
     from pathlib import Path
 
-    actual = Path(desde or Path.cwd()).resolve()
-    for carpeta in (actual, *list(actual.parents)[:4]):
-        if (carpeta / "pyproject.toml").exists() and (carpeta / "src" / "auditoria").is_dir():
-            return carpeta / "informes"
-    return Path("informes")
+    raiz = _raiz_repositorio(desde)
+    return raiz / "informes" if raiz else Path("informes")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1508,6 +1613,15 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--salida", default="informes/informe.md", help="Fichero de salida (se crean .md y .html)")
     i.add_argument("--anterior", help="Instantánea .hallazgos.json del diagnóstico anterior, para comparar")
     i.set_defaults(func=_cmd_informe)
+    cg = sub.add_parser("cliente", aliases=["empezar"],
+                        help="RECOMENDADO: diagnóstico guiado de un cliente paso a paso (se retoma donde se quedó)")
+    cg.add_argument("dominio")
+    cg.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
+    cg.add_argument("--ia", action="store_true", help="Usar los agentes y la entrevista con IA (gasta créditos)")
+    cg.add_argument("--estado", action="store_true", help="Solo enseñar qué está hecho y qué falta")
+    cg.add_argument("--sin-panel", action="store_true", help="No abrir el panel al terminar")
+    cg.add_argument("--puerto", type=int, default=8765)
+    cg.set_defaults(func=_cmd_cliente)
     g = sub.add_parser("diagnosticar", help="Diagnóstico completo: escaneo, entrevista e informe")
     g.add_argument("dominio")
     g.add_argument("--empresa", help="Nombre de la empresa")
@@ -1647,6 +1761,12 @@ def main(argv: list[str] | None = None) -> int:
     cl.add_argument("--carpeta", default="informes")
     cl.add_argument("--reemplazar", action="store_true", help="Cambiar las claves (los .cifrado antiguos no se abrirán)")
     cl.set_defaults(func=_cmd_claves)
+    cd = sub.add_parser("clave-datos", help="Guarda la contraseña de datos protegida por Windows (no hace falta la "
+                                            "variable ni recordarla)")
+    cd.add_argument("accion", choices=["crear", "guardar", "ver", "mostrar", "quitar"],
+                    help="crear: genera una y la guarda; guardar: guarda la de la variable o una que escribas; "
+                         "ver: de dónde sale; mostrar: enseñarla para apuntarla; quitar: borrarla de Windows")
+    cd.set_defaults(func=_cmd_clave_datos)
     de = sub.add_parser("descifrar", help="Saca una copia legible de un fichero cifrado (p. ej. el informe)")
     de.add_argument("fichero")
     de.add_argument("--salida", help="Dónde guardar la copia (por defecto, NOMBRE-legible junto al original)")

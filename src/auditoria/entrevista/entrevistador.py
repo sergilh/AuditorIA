@@ -17,7 +17,7 @@ from auditoria import __version__
 from auditoria.catalogo import ORDEN_AREAS
 from auditoria.entrevista.modelo import ErrorModelo, ErrorModeloFatal, ModeloConversacion, Turno
 from auditoria.escaneo.orquestador import severidad_para
-from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo
+from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo, Severidad
 
 _SALIR = {"salir", "exit", "quit", "q", "terminar"}
 _ORDENES = _SALIR | {"saltar"}
@@ -93,6 +93,13 @@ def resueltos_sin_preguntar(automaticos: list[list[Hallazgo]], fuera_de_alcance:
     return resueltos | {h.control_id for h in fuera_de_alcance if h.estado == Estado.NO_APLICA}
 
 
+def por_importancia(controles: list[Control]) -> list[Control]:
+    """Primero lo crítico y lo grave, después el resto (dentro de cada bloque, por áreas).
+
+    Así, si la entrevista se corta, lo que queda sin responder es lo de menos peso en el riesgo."""
+    return sorted(controles, key=lambda c: c.severidad_si_falla not in (Severidad.CRITICA, Severidad.ALTA))
+
+
 SEGUNDOS_POR_TEMA = 30  # entrevista sin IA: leer las opciones y elegir
 
 
@@ -156,9 +163,10 @@ class Entrevistador:
         """omitir: controles ya verificados por otra vía (por ejemplo, el conector de Microsoft 365).
         incluir: controles automáticos que el escaneo dejó sin evaluar y se preguntan al cliente."""
         omitir = omitir or set()
-        pendientes = [c for c in controles_de_entrevista(self.catalogo, areas, incluir)
-                      if (c.id not in sesion.controles or set(sesion.controles[c.id]) == {"pruebas"})
-                      and c.id not in omitir]
+        pendientes = por_importancia([c for c in controles_de_entrevista(self.catalogo, areas, incluir)
+                                      if (c.id not in sesion.controles or set(sesion.controles[c.id]) == {"pruebas"})
+                                      and c.id not in omitir])
+        importantes = sum(1 for c in pendientes if c.severidad_si_falla in (Severidad.CRITICA, Severidad.ALTA))
         if not sesion.controles:
             self.mostrar(self.aviso)
         else:
@@ -167,6 +175,9 @@ class Entrevistador:
             minutos = max(1, round(len(pendientes) * SEGUNDOS_POR_TEMA / 60))
             self.mostrar(f"Solo se pregunta lo que la herramienta no ha podido comprobar: {len(pendientes)} temas "
                          f"(unos {minutos} min). Se guarda tras cada respuesta.")
+        if 0 < importantes < len(pendientes):
+            self.mostrar(f"Primero van los {importantes} temas más importantes; si tienes que parar, lo que quede "
+                         "será lo de menos peso y se retoma después.")
         try:
             for i, control in enumerate(pendientes, 1):
                 self.mostrar(f"\n— Tema {i} de {len(pendientes)}: {control.titulo}")
