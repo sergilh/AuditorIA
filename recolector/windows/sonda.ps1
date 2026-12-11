@@ -212,7 +212,7 @@ $null = New-Item -ItemType Directory -Force -Path $carpetaEquipos
 function Puerto([string]$destino, [int]$puerto, [int]$ms = 800) {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
-        $t = $c.ConnectAsync($destino, $puerto)
+        $t = $c.ConnectAsync([string]$destino, [int]$puerto)
         if ($t.Wait($ms) -and $c.Connected) { return $true }
         return $false
     } catch { return $false } finally { $c.Close() }
