@@ -136,7 +136,10 @@ auditoria firmar empresa.es --consultor "Nombre" --anterior informes/2025/empres
 ```bash
 auditoria documento plan empresa.es   # plan de auditoría para firmar con el cliente al empezar
 auditoria documento acta empresa.es   # acta de cierre: cobertura, limitaciones, entregables y cierre de accesos
+auditoria documento carta empresa.es  # carta para que el cliente la enseñe a sus clientes o aseguradora
 ```
+
+Informes por público (idea tomada de Aikido): el **informe completo** para el informático (con **arreglos listos para copiar** en el anexo: SPF para su proveedor, DMARC por etapas, cabeceras para Apache o nginx, subdominios que borrar...), el **resumen de 2 páginas** para dirección, la **carta para terceros** (alcance y estado por área en dos palabras, sin nada que sirva a un atacante; borrador hasta que el informe esté firmado) y el **informe de seguimiento** con `--anterior` cuando se vuelve a revisar tras arreglar.
 
 El consultor tiene la última palabra sobre cada control. No se puede firmar mientras quede algo revisado por IA sin confirmar, y cualquier cambio posterior (un ajuste o una prueba nueva) anula la firma. Cada informe guarda una instantánea `.hallazgos.json`; pasándola con `--anterior` el informe del año siguiente incluye la evolución por área y los controles que mejoran o empeoran.
 

@@ -1362,7 +1362,7 @@ def _cmd_documento(args) -> int:
 
     almacen = AlmacenLocal(Path(args.carpeta))
     try:
-        if args.tipo == "acta" and not almacen.existe(args.dominio):
+        if args.tipo in ("acta", "carta") and not almacen.existe(args.dominio):
             raise ValueError(f"No hay datos de {args.dominio} en {args.carpeta}: haz antes el alta y la recogida.")
         md = documentos.desde_almacen(almacen, cargar_catalogo(), args.dominio, args.tipo)
         ruta = almacen.ruta(args.dominio, f"{args.tipo}.md")
@@ -1898,9 +1898,10 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--consultor", help="Quién lo marca")
     fc.add_argument("--ver", action="store_true", help="Solo enseñar lo marcado")
     fc.set_defaults(func=_cmd_fichas)
-    do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar) o plantilla de "
+    do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar), carta de "
+                                          "diagnóstico para que el cliente la enseñe a terceros o plantilla de "
                                           "normas de uso de la IA para el cliente")
-    do.add_argument("tipo", choices=["plan", "acta", "normas-ia"])
+    do.add_argument("tipo", choices=["plan", "acta", "carta", "normas-ia"])
     do.add_argument("dominio")
     do.add_argument("--carpeta", default="informes")
     do.set_defaults(func=_cmd_documento)
