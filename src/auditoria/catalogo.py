@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
@@ -9,6 +10,7 @@ import yaml
 from auditoria.modelos import Control
 
 RAIZ_CATALOGO = Path(__file__).resolve().parents[2] / "catalogo"
+# AUDITORIA_CATALOGO permite probar otro catálogo (p. ej. catalogo-plan) sin tocar el por defecto.
 
 # Orden de la entrevista y del informe: de lo general y fácil de contestar a lo más técnico.
 AREAS = {
@@ -39,8 +41,10 @@ class ErrorCatalogo(ValueError):
     pass
 
 
-def cargar_catalogo(directorio: Path = RAIZ_CATALOGO) -> dict[str, Control]:
+def cargar_catalogo(directorio: Path | None = None) -> dict[str, Control]:
     """Lee todos los YAML del directorio y devuelve los controles por id."""
+    if directorio is None:
+        directorio = Path(os.environ["AUDITORIA_CATALOGO"]) if os.environ.get("AUDITORIA_CATALOGO") else RAIZ_CATALOGO
     controles: dict[str, Control] = {}
     ficheros = sorted(directorio.glob("*.yaml"))
     if not ficheros:
