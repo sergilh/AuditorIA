@@ -840,16 +840,16 @@ def _cmd_lite_servidor(args) -> int:
     """API pública del lite para el chatbot. Escucha en local: se publica detrás de un proxy con HTTPS."""
     import os
 
-    import uvicorn
-
-    from auditoria.web.lite_api import app_desde_entorno
-
     if args.prueba:
         os.environ["AUDITORIA_LITE_PRUEBA"] = "1"
     host = args.host
     if os.environ.get("AUDITORIA_LITE_PRUEBA") == "1" and host != "127.0.0.1":
         print("En modo prueba el código va en la respuesta: solo se permite escuchar en 127.0.0.1.", file=sys.stderr)
         return 2
+    import uvicorn
+
+    from auditoria.web.lite_api import app_desde_entorno
+
     try:
         app = app_desde_entorno(args.carpeta)
     except (RuntimeError, ValueError) as exc:
