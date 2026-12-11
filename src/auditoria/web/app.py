@@ -51,7 +51,9 @@ CABECERAS = {
                                "form-action 'self'; frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",  # el enlace del portal lleva el token: que no salga en el Referer
+    # same-origin: el enlace del portal lleva el token y no sale de este panel. Con "no-referrer" el navegador
+    # manda Origin "null" en los formularios y la comprobación de origen rechazaba el alta.
+    "Referrer-Policy": "same-origin",
     "Cache-Control": "no-store",  # datos de clientes: que el navegador no los guarde en caché
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
