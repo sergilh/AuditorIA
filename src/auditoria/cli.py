@@ -825,7 +825,8 @@ def _cmd_lite(args) -> int:
         else:
             ctx = Contexto(resolutor=ResolutorDNS(), web=ClienteWebReal(solo_publicas=True), ct=FuenteCrtSh(),
                            rdap=FuenteRDAP(), exposicion=FuenteInternetDB() if args.con_exposicion else None)
-        res = lite.diagnosticar(args.dominio, respuestas, ctx, catalogo, con_exposicion=args.con_exposicion)
+        res = lite.diagnosticar(args.dominio, respuestas, ctx, catalogo, con_exposicion=args.con_exposicion,
+                                modo="abierto" if args.abierto else "gancho")
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -1947,6 +1948,9 @@ def main(argv: list[str] | None = None) -> int:
     lt.add_argument("--demo", action="store_true", help="Con la empresa ficticia, sin red")
     lt.add_argument("--con-exposicion", action="store_true",
                     help="Incluir servicios expuestos (Shodan InternetDB; la versión gratuita no permite uso comercial)")
+    lt.add_argument("--abierto", action="store_true",
+                    help="Enseñar todos los fallos con su arreglo (por defecto, como gancho, de lo comprobado solo el "
+                         "más grave y del resto cuántos hay)")
     lt.add_argument("--json", action="store_true")
     lt.set_defaults(func=_cmd_lite)
     ls = sub.add_parser("lite-servidor", help="API pública del diagnóstico lite para el chatbot de la web")

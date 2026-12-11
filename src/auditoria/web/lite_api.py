@@ -17,6 +17,8 @@ Configuración (variables de entorno):
 - AUDITORIA_LITE_CONTACTOS: fichero JSONL donde se guardan los contactos que aceptan (por defecto
   informes/lite-contactos.jsonl, cifrado si hay AUDITORIA_CLAVE_DATOS).
 - AUDITORIA_LITE_PROXIES: IP del proxy inverso (Caddy, nginx) del que se acepta X-Forwarded-For.
+- AUDITORIA_LITE_MODO: «gancho» (por defecto: de lo comprobado se enseña lo más grave y del resto solo
+  cuántos hay, el tema y la gravedad) o «abierto» (todo).
 - AUDITORIA_LITE_PRUEBA=1: sin correo; el código vuelve en la respuesta. Solo para probar en local.
 """
 
@@ -221,11 +223,14 @@ def crear_app_lite(
     proxies: list[str] | None = None,
     prueba: bool = False,
     reloj: Callable[[], float] = time.time,
+    modo: str = "gancho",
 ) -> FastAPI:
     """escanear(dominio) hace el escaneo pasivo; enviar(destino, asunto, cuerpo) manda el correo.
 
     Con prueba=True no se envía nada y el código vuelve en la respuesta (solo para probar en local).
     """
+    if modo not in lite.MODOS:
+        raise ValueError(f"AUDITORIA_LITE_MODO tiene que ser {' o '.join(lite.MODOS)}.")
     if not prueba and enviar is None:
         raise ValueError("Sin envío de correo solo se puede arrancar en modo prueba.")
     if "*" in (origenes or []):
@@ -335,7 +340,8 @@ def crear_app_lite(
                 escaneos.release()
             with estado.cerrojo:
                 estado.cache[dominio] = (reloj(), escaneo)
-        res = lite.evaluar(dominio, escaneo, respuestas, catalogo)
+        # En modo gancho lo bloqueado ni siquiera entra en el resultado: no viaja al navegador ni al correo.
+        res = lite.evaluar(dominio, escaneo, respuestas, catalogo, modo)
         cuerpo = lite.texto(res)
         if not prueba:
             enviar(correo, f"Diagnóstico rápido de ciberseguridad de {dominio}", cuerpo)
@@ -370,4 +376,4 @@ def app_desde_entorno(carpeta: str = "informes") -> FastAPI:
         raise RuntimeError("Configura AUDITORIA_SMTP_HOST (y usuario, contraseña y remitente) o usa "
                            "AUDITORIA_LITE_PRUEBA=1 para probar en local sin correo.")
     return crear_app_lite(escanear, catalogo, enviar=enviar_smtp, contactos=contactos, origenes=origenes,
-                          proxies=proxies, prueba=prueba)
+                          proxies=proxies, prueba=prueba, modo=os.environ.get("AUDITORIA_LITE_MODO", "gancho"))
