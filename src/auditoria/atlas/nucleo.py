@@ -1,6 +1,6 @@
 """ATLAS: el orquestador. Es el único punto por el que una orden llega a un servicio.
 
-Orden de comprobaciones (cada una puede parar la ejecución):
+Orden de comprobaciones (cada una puede parar la ejecución). ATLAS solo aplica reglas; las claves las lleva cada servicio:
 1. El servicio existe y está registrado.
 2. El cliente tiene autorización firmada que cubre el servicio y el método pedido.
 3. El presupuesto tiene margen.
@@ -20,7 +20,6 @@ from auditoria.atlas import politica, salida
 from auditoria.atlas.aprobaciones import Aprobaciones
 from auditoria.atlas.presupuesto import Presupuesto
 from auditoria.atlas.red import comprobar as comprobar_destino
-from auditoria.atlas.secretos import Secretos
 from auditoria.atlas.zonas import Zona
 
 
@@ -42,14 +41,10 @@ class Contexto:
 
     cliente: str
     presupuesto: Presupuesto
-    secretos: Secretos
     _servicio: str
     _destinos: frozenset[str]
     _aprobaciones: Aprobaciones
     _carpeta: Path
-
-    def clave(self, nombre: str) -> str:
-        return self.secretos.obtener(self._servicio, nombre)
 
     def destino(self, url: str) -> str:
         return comprobar_destino(url, self._destinos)
@@ -72,8 +67,9 @@ class Servicio(Protocol):
 
 @dataclass
 class Atlas:
+    """Solo reglas y aprobaciones. No guarda datos de clientes ni claves: cada servicio lleva las suyas."""
+
     carpeta: Path
-    secretos: Secretos = field(default_factory=Secretos)
     _servicios: dict[str, Servicio] = field(default_factory=dict)
     _autorizaciones: dict[str, politica.Autorizacion] = field(default_factory=dict)
     _aprobaciones: Aprobaciones = field(default_factory=Aprobaciones)
@@ -81,7 +77,6 @@ class Atlas:
     def registrar(self, servicio: Servicio) -> None:
         if servicio.nombre in self._servicios:
             raise ValueError(f"Ya hay un servicio llamado {servicio.nombre}.")
-        self.secretos.declarar(servicio.nombre, servicio.regla.datos)
         self._servicios[servicio.nombre] = servicio
 
     def autorizar(self, auth: politica.Autorizacion) -> None:
@@ -100,7 +95,7 @@ class Atlas:
         politica.comprobar_autorizacion(auth, regla, orden.cliente)
         politica.comprobar_metodo(regla, orden.metodo, auth)
         ctx = Contexto(cliente=orden.cliente, presupuesto=Presupuesto(regla.tope_presupuesto_usd),
-                       secretos=self.secretos, _servicio=regla.nombre, _destinos=regla.hosts_permitidos,
+                       _servicio=regla.nombre, _destinos=regla.hosts_permitidos,
                        _aprobaciones=self._aprobaciones, _carpeta=self.carpeta)
         registro.registrar(self.carpeta, f"atlas: inicio {regla.nombre} ({orden.metodo})", orden.cliente)
         try:

@@ -1,5 +1,7 @@
 """Pruebas de ATLAS: cada freno tiene que funcionar y fallar cerrado."""
 
+from pathlib import Path
+
 import pytest
 
 from auditoria.atlas import politica, red, salida, zonas
@@ -28,9 +30,7 @@ class ServicioPrueba:
 
 
 def _atlas(tmp_path, servicio=None, con_auth=True):
-    secretos = Secretos(lector={"CLAVE_IA": "sk-prueba-1234567890abcdef"}.get,
-                        anotar=lambda s, n: None)
-    a = Atlas(carpeta=tmp_path, secretos=secretos)
+    a = Atlas(carpeta=tmp_path)
     a.registrar(servicio or ServicioPrueba())
     if con_auth:
         a.autorizar(AUTH)
@@ -135,6 +135,11 @@ def test_nada_sale_a_zona_3_sin_aprobar_salvo_por_el_paso_de_aprobacion():
 
 
 # --- Secretos ----------------------------------------------------------------------------------------------
+
+def test_atlas_no_guarda_claves():
+    a = Atlas(carpeta=Path("/tmp"))
+    assert not hasattr(a, "secretos")
+
 
 def test_secreto_solo_para_quien_lo_tiene_declarado():
     s = Secretos(lector={"CLAVE_IA": "valor-largo-123456"}.get)
