@@ -60,3 +60,17 @@ en su portal.
 - Parar: cerrar la sesión y borrar lo que se copió (`auditoria borrar DOMINIO --confirmar`).
 - Anotar el motivo en el registro de accesos.
 - Avisar al cliente por teléfono y reanudar solo con autorización renovada si cambió algo.
+
+## Vías alternativas por control
+
+Si una fuente no puede evaluar un control, la herramienta usa otra que lo cubra (`combinar_hallazgos`:
+gana el resultado evaluado y verificado; un «sin evaluar» nunca borra un resultado).
+
+Controles con más de una fuente:
+- MFA-01, MFA-02, ACC-02, COR-06, IA-07, INC-04, PRO-12: Microsoft 365 o Google, según el cliente.
+- PRO-01, PRO-03, PAR-03: Microsoft 365 y el recolector de equipos.
+- PAR-02, PAR-01: Microsoft 365 (Defender), el recolector y el escaneo de software.
+
+Controles sin alternativa (quedan «sin evaluar» con motivo y pregunta al cliente):
+- MFA-05, ACC-06, DAT-03, PRO-11, IA-11: solo Microsoft 365.
+- CON-07: solo Have I Been Pwned (de pago).
