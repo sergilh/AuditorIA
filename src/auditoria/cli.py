@@ -792,6 +792,75 @@ def _avisar_cifrado() -> None:
               file=sys.stderr)
 
 
+def _cmd_lite(args) -> int:
+    """Diagnóstico lite: escaneo pasivo reducido + 10 preguntas de sí o no."""
+    from auditoria import lite
+
+    catalogo = cargar_catalogo()
+    respuestas: dict[str, str] = {}
+    if args.respuestas:
+        for par in args.respuestas.split(","):
+            clave, _, valor = par.partition("=")
+            respuestas[clave.strip()] = valor.strip()
+    else:
+        print("Responde sí, no o no sé (s/n/ns). Las de la segunda tanda se pueden dejar en blanco.")
+        for p in lite.PREGUNTAS:
+            while True:
+                r = input(f"{'' if p.tanda == 1 else '(opcional) '}{p.texto} ").strip()
+                if not r and p.tanda == 2:
+                    break
+                try:
+                    lite.normalizar_respuestas({**{q.id: "si" for q in lite.PREGUNTAS if q.tanda == 1},
+                                                p.id: r})
+                except ValueError:
+                    print("  Contesta s, n o ns.")
+                    continue
+                respuestas[p.id] = r
+                break
+    try:
+        if args.demo:
+            from auditoria.escaneo.demo import contexto_demo
+
+            ctx = contexto_demo(args.dominio)
+        else:
+            ctx = Contexto(resolutor=ResolutorDNS(), web=ClienteWebReal(solo_publicas=True), ct=FuenteCrtSh(),
+                           rdap=FuenteRDAP(), exposicion=FuenteInternetDB() if args.con_exposicion else None)
+        res = lite.diagnosticar(args.dominio, respuestas, ctx, catalogo, con_exposicion=args.con_exposicion)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    if args.json:
+        print(res.model_dump_json(indent=2))
+    else:
+        print(lite.texto(res))
+    return 0
+
+
+def _cmd_lite_servidor(args) -> int:
+    """API pública del lite para el chatbot. Escucha en local: se publica detrás de un proxy con HTTPS."""
+    import os
+
+    if args.prueba:
+        os.environ["AUDITORIA_LITE_PRUEBA"] = "1"
+    host = args.host
+    if os.environ.get("AUDITORIA_LITE_PRUEBA") == "1" and host != "127.0.0.1":
+        print("En modo prueba el código va en la respuesta: solo se permite escuchar en 127.0.0.1.", file=sys.stderr)
+        return 2
+    import uvicorn
+
+    from auditoria.web.lite_api import app_desde_entorno
+
+    try:
+        app = app_desde_entorno(args.carpeta)
+    except (RuntimeError, ValueError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(f"API del diagnóstico lite en http://{host}:{args.puerto}  (Ctrl+C para parar)")
+    uvicorn.run(app, host=host, port=args.puerto, log_level="warning", access_log=False, server_header=False,
+                proxy_headers=False, limit_concurrency=64, timeout_keep_alive=5)
+    return 0
+
+
 def _cmd_demo(args) -> int:
     """Monta de una vez la empresa de demostración completa y abre el panel con el informe hecho."""
     import argparse
@@ -1872,6 +1941,20 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("--puerto", type=int, default=8765)
     dm.add_argument("--sin-web", action="store_true", help="Solo prepara los datos y el informe, sin abrir el panel")
     dm.set_defaults(func=_cmd_demo)
+    lt = sub.add_parser("lite", help="Diagnóstico lite gratuito: escaneo pasivo reducido y 10 preguntas")
+    lt.add_argument("dominio")
+    lt.add_argument("--respuestas", help="Respuestas sin preguntar: doble_factor=si,copias=no,... (si, no, nose)")
+    lt.add_argument("--demo", action="store_true", help="Con la empresa ficticia, sin red")
+    lt.add_argument("--con-exposicion", action="store_true",
+                    help="Incluir servicios expuestos (Shodan InternetDB; la versión gratuita no permite uso comercial)")
+    lt.add_argument("--json", action="store_true")
+    lt.set_defaults(func=_cmd_lite)
+    ls = sub.add_parser("lite-servidor", help="API pública del diagnóstico lite para el chatbot de la web")
+    ls.add_argument("--host", default="127.0.0.1", help="Por defecto solo local; publicarla detrás de un proxy HTTPS")
+    ls.add_argument("--puerto", type=int, default=8100)
+    ls.add_argument("--carpeta", default="informes", help="Dónde se guardan los contactos que aceptan")
+    ls.add_argument("--prueba", action="store_true", help="Sin correo: el código vuelve en la respuesta (solo local)")
+    ls.set_defaults(func=_cmd_lite_servidor)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")

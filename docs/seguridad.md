@@ -97,6 +97,11 @@ Cuando el consultor firma el informe, empieza a contar el plazo de conservación
 
 `informes/registro-accesos.jsonl` anota cada orden y cada página o acción del panel y del portal sobre un cliente: fecha, usuario y equipo de Windows, cliente y acción (nunca contenido ni el enlace secreto del portal). Solo se añade. Cada línea lleva el sello de la anterior; con contraseña de datos el sello es un HMAC con una clave derivada de ella y la línea va cifrada, así que sin la contraseña no se puede leer ni rehacer la cadena. `auditoria registro` enseña las últimas entradas y `auditoria registro --verificar` comprueba que no se ha cambiado, quitado ni movido nada. Para detectar también que alguien recorte el final, anota de vez en cuando el «último sello» que da `--verificar`.
 
+## Diagnóstico lite (API pública)
+
+Es la única parte pensada para estar en internet. Protecciones contra SSRF, abuso, fuerza bruta e
+inyección en [lite.md](lite.md#seguridad). Nunca se publica en el mismo proceso que el panel.
+
 ## Inteligencia artificial
 
 - Los agentes de IA solo leen la instantánea de evidencias. No tienen acceso a los sistemas del cliente ni herramientas que cambien nada.
