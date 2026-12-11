@@ -16,7 +16,7 @@ def test_demo_monta_todo_sin_red(tmp_path, monkeypatch):
     monkeypatch.setattr("socket.create_connection", sin_red)
     assert main(["demo", "--sin-web", "--carpeta", str(tmp_path)]) == 0
     d = "gestoria-demo.es"
-    for sufijo in ("escaneo", "m365", "azure", "filtraciones", "recolector", "agentes"):
+    for sufijo in ("escaneo", "m365", "filtraciones", "recolector", "agentes"):
         assert (tmp_path / f"{d}.{sufijo}.json").exists(), sufijo
     informe = (tmp_path / f"{d}.md").read_text(encoding="utf-8")
     assert "Gestoría Demo, S.L." in informe and "firmada por" in informe

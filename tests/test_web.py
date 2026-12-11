@@ -170,8 +170,10 @@ def test_plan_y_acta(web):
     assert "Carta de diagnóstico" in carta and "DEMOSTRACIÓN" in carta and "BORRADOR" in carta
 
 
-def test_demo_azure_y_filtraciones(web):
-    assert web.post("/clientes/pyme.es/demo/azure").status_code == 200
+def test_demo_filtraciones_y_nube_fuera_del_diagnostico(web):
+    assert web.post("/clientes/pyme.es/demo/filtraciones").status_code == 200
+    # La nube no entra en el diagnóstico: va como servicio aparte.
+    assert web.post("/clientes/pyme.es/demo/azure").status_code == 404
     assert web.post("/clientes/pyme.es/demo/filtraciones").status_code == 200
     pagina = web.get("/clientes/pyme.es").text
     assert "COP-06" in pagina and "CON-07" in pagina

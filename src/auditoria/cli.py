@@ -233,7 +233,8 @@ def _cmd_informe(args) -> int:
 
 # Lo que cada paso deja en la carpeta del cliente (DOMINIO.<sufijo>.json). El informe del cliente es uno solo,
 # DOMINIO.html, y se rehace con todo lo que haya cada vez que se añade algo.
-FUENTES_CLIENTE = ("escaneo", "filtraciones", "m365", "azure", "google", "recolector", "auditoria")
+# La nube (Azure) no entra en el diagnóstico: va como servicio aparte (comando `azure`).
+FUENTES_CLIENTE = ("escaneo", "filtraciones", "m365", "google", "recolector", "auditoria")
 
 
 def _fuentes_cliente(base, dominio):
@@ -883,7 +884,7 @@ def _cmd_demo(args) -> int:
     base.mkdir(parents=True, exist_ok=True)
     print(f"DEMOSTRACIÓN: {args.empresa} ({dominio}). Todos los datos son ficticios; no se conecta a nada real.\n")
 
-    print("1/7 Alta del cliente y autorización firmada")
+    print("1/6 Alta del cliente y autorización firmada")
     sesion = Sesion.abrir(base / f"{dominio}.sesion.json", args.empresa)
     sesion.empresa = args.empresa
     sesion.perfil = Perfil(sector="Asesoría y gestoría", empleados=args.empleados,
@@ -895,36 +896,30 @@ def _cmd_demo(args) -> int:
                                                      alcance=f"{dominio}, nube, equipos y red interna")).model_dump()
     sesion.guardar()
 
-    print("2/7 Escaneo externo del dominio (correo, DNS, web y exposición)")
+    print("2/6 Escaneo externo del dominio (correo, DNS, web y exposición)")
     from auditoria.escaneo.demo import contexto_demo
 
     _guardar_hallazgos(base / f"{dominio}.escaneo.json", escanear_dominio(dominio, contexto_demo(dominio), catalogo))
 
-    print("3/7 Microsoft 365 y Defender")
+    print("3/6 Microsoft 365 y Defender")
     m365 = argparse.Namespace(m365_demo="premium")
     _guardar_hallazgos(base / f"{dominio}.m365.json",
                        _silencio(lambda: _ejecutar_m365(m365, catalogo, base / f"{dominio}.m365.crudo.json")))
 
-    print("4/7 Azure")
-    from auditoria.conectores.azure import evaluar_azure
-    from auditoria.conectores.demo import ClienteAzureDemo
-
-    _guardar_hallazgos(base / f"{dominio}.azure.json", evaluar_azure(ClienteAzureDemo(), catalogo)[0])
-
-    print("5/7 Cuentas en filtraciones (web oscura)")
+    print("4/6 Cuentas en filtraciones (web oscura)")
     from auditoria.escaneo.filtraciones import ClienteHibpDemo, hallazgo
 
     _guardar_hallazgos(base / f"{dominio}.filtraciones.json",
                        [hallazgo(ClienteHibpDemo(), dominio, catalogo, demostracion=True)])
 
-    print("6/7 Sonda: equipos, servidores, red y vulnerabilidades")
+    print("5/6 Sonda: equipos, servidores, red y vulnerabilidades")
     rc = argparse.Namespace(dominio=dominio, ficheros=[], carpeta=str(base), empresa=args.empresa, demo=True,
                             sin_vulnerabilidades=False)
     if _silencio(lambda: _cmd_recolector(rc)) != 0:
         print("No se pudo cargar la sonda de demostración.", file=sys.stderr)
         return 1
 
-    print("7/7 Agentes por área (sin IA en la demo) e informe")
+    print("6/6 Agentes por área (sin IA en la demo) e informe")
     au = argparse.Namespace(dominio=dominio, carpeta=str(base), empresa=args.empresa, agentes=None, sin_ia=True,
                             presupuesto=None, config=None, rehacer=True, sin_cierre=True)
     _silencio(lambda: _cmd_auditar(au))
@@ -1818,7 +1813,7 @@ def _cmd_auditar(args) -> int:
             return 2
         inst.guardar(ruta)
     previos = []
-    for sufijo in ("escaneo", "filtraciones", "m365", "azure", "google", "recolector"):
+    for sufijo in ("escaneo", "filtraciones", "m365", "google", "recolector"):
         fichero = base / f"{args.dominio}.{sufijo}.json"
         if fichero.exists():
             previos += [Hallazgo.model_validate(h) for h in _leer_json(fichero)]
