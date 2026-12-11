@@ -10,6 +10,12 @@ Reglas que no se tocan:
 - Todo es pasivo y con información pública: no hace falta autorización del dominio.
 - La exposición a internet (Shodan InternetDB) queda fuera por defecto: la fuente gratuita no permite
   uso comercial.
+
+Modo «gancho» (por defecto, como el pentest de Aikido): se dice siempre cuántos fallos hay y de qué
+gravedad, pero de los graves comprobados desde fuera solo se enseña uno entero como muestra; del resto
+se dice el tema y la gravedad, y el detalle y el arreglo quedan para el diagnóstico completo. Lo que el
+cliente ha contestado y lo leve se enseña siempre entero. Lo bloqueado no viaja en la respuesta (ni en
+el JSON), así que no se puede leer desde el navegador. Modo «abierto»: se enseña todo como antes.
 """
 
 from __future__ import annotations
@@ -203,6 +209,12 @@ AVISO = ("Resultado generado de forma automática por Almaia a partir de "
 CIERRE = ("Esto es solo una muestra: el diagnóstico completo revisa 148 puntos en 19 áreas, incluidos los "
           "ordenadores, la red, el correo por dentro y la nube, y entrega un plan de acción.")
 MAXIMO_HALLAZGOS = 5
+MUESTRAS = 1  # en modo gancho, fallos comprobados que se enseñan enteros (los más graves)
+Modo = Literal["gancho", "abierto"]
+MODOS: tuple[str, ...] = ("gancho", "abierto")
+# Tema de cada fallo bloqueado: lo único que se dice de él, además de la gravedad.
+_TEMAS = {"COR": "el correo", "DNS": "el dominio", "EXT": "el dominio", "LEG": "las obligaciones legales de la web",
+          "WEB": "la web"}
 _ORDEN = {Severidad.CRITICA: 0, Severidad.ALTA: 1, Severidad.MEDIA: 2, Severidad.BAJA: 3}
 
 
@@ -214,6 +226,13 @@ class HallazgoLite(BaseModel):
     origen: Literal["comprobado", "segun_respuestas"]
     control_id: str | None = None
     detalle: str = ""  # resumen técnico del escaneo, solo para lo comprobado
+    tema: str = ""
+
+
+class BloqueadoLite(BaseModel):
+    """Fallo real comprobado que no se detalla en la versión gratuita: solo tema y gravedad."""
+    tema: str
+    severidad: Severidad
 
 
 class ResultadoLite(BaseModel):
@@ -225,6 +244,9 @@ class ResultadoLite(BaseModel):
     fallos: int  # total de fallos encontrados, se enseñen o no
     hallazgos: list[HallazgoLite]  # los más graves, como mucho MAXIMO_HALLAZGOS
     bien: list[str]  # lo comprobado que está bien, para que el resultado sea justo
+    modo: Modo = "abierto"
+    recuento: dict[str, int] = {}  # fallos por gravedad (critica, alta, media, baja), todos
+    bloqueados: list[BloqueadoLite] = []  # modo gancho: fallos comprobados sin detalle
     aviso: str = AVISO
     cierre: str = CIERRE
     fuentes: list[str] = list(FUENTES)
@@ -263,7 +285,8 @@ def _de_escaneo(h: Hallazgo) -> HallazgoLite | None:
         return None
     t = TEXTOS[h.control_id]
     return HallazgoLite(titulo=t.titulo, riesgo=t.riesgo, arreglo=t.arreglo, severidad=h.severidad,
-                        origen="comprobado", control_id=h.control_id, detalle=h.resumen)
+                        origen="comprobado", control_id=h.control_id, detalle=h.resumen,
+                        tema=_TEMAS.get(h.control_id[:3], "la web"))
 
 
 def _de_respuesta(p: PreguntaLite, r: Respuesta) -> HallazgoLite | None:
@@ -274,16 +297,39 @@ def _de_respuesta(p: PreguntaLite, r: Respuesta) -> HallazgoLite | None:
                         origen="segun_respuestas", control_id=p.control_id, detalle=f"Dato: {p.dato}.")
 
 
+def _grave(f: HallazgoLite) -> bool:
+    return f.severidad in (Severidad.CRITICA, Severidad.ALTA)
+
+
+def _gancho(fallos: list[HallazgoLite]) -> tuple[list[HallazgoLite], list[BloqueadoLite]]:
+    """Reparte los fallos (ya ordenados) entre lo que se enseña y lo que se bloquea.
+
+    Se enseña todo lo que el cliente ha contestado (ya lo sabe) y los MUESTRAS fallos comprobados más graves,
+    como prueba de que el análisis es real. Del resto de lo comprobado solo se dice el tema y la gravedad.
+    """
+    visibles: list[HallazgoLite] = []
+    bloqueados: list[BloqueadoLite] = []
+    for f in fallos:
+        if f.origen == "segun_respuestas" or sum(1 for v in visibles if v.origen == "comprobado") < MUESTRAS:
+            visibles.append(f)
+        else:
+            bloqueados.append(BloqueadoLite(tema=f.tema, severidad=f.severidad))
+    return visibles, bloqueados
+
+
 def evaluar(dominio: str, escaneo: list[Hallazgo], respuestas: dict[str, Respuesta],
-            catalogo: dict[str, Control]) -> ResultadoLite:
+            catalogo: dict[str, Control], modo: Modo = "gancho") -> ResultadoLite:
     """Junta el escaneo y las respuestas en el resultado del lite. No llama a la red."""
+    if modo not in MODOS:
+        raise ValueError(f"Modo desconocido: {modo!r}")
     fallos = [x for x in (_de_escaneo(h) for h in escaneo) if x]
     fallos += [x for x in (_de_respuesta(_PREGUNTAS[k], r) for k, r in respuestas.items()) if x]
     # Lo más grave primero; a igual gravedad, lo comprobado antes que lo declarado.
     fallos.sort(key=lambda f: (_ORDEN[f.severidad], f.origen != "comprobado"))
     evaluados = [h for h in escaneo if h.estado not in (Estado.NO_EVALUADO, Estado.NO_APLICA)]
     bien = [catalogo[h.control_id].titulo for h in evaluados if h.estado == Estado.CUMPLE and h.control_id in catalogo]
-    graves = sum(1 for f in fallos if f.severidad in (Severidad.CRITICA, Severidad.ALTA))
+    graves = sum(1 for f in fallos if _grave(f))
+    recuento = {s.value: sum(1 for f in fallos if f.severidad == s) for s in _ORDEN}
     if graves:
         semaforo = "rojo"
         titular = (f"Hemos encontrado {graves} {'punto grave' if graves == 1 else 'puntos graves'} que conviene "
@@ -294,18 +340,23 @@ def evaluar(dominio: str, escaneo: list[Hallazgo], respuestas: dict[str, Respues
     else:
         semaforo = "verde"
         titular = "Lo que hemos podido ver desde fuera y tus respuestas están bien."
+    if modo == "gancho":
+        visibles, bloqueados = _gancho(fallos)
+    else:
+        visibles, bloqueados = fallos[:MAXIMO_HALLAZGOS], []
     return ResultadoLite(
         dominio=dominio, semaforo=semaforo, titular=titular, comprobaciones=len(evaluados),
-        preguntas_respondidas=len(respuestas), fallos=len(fallos), hallazgos=fallos[:MAXIMO_HALLAZGOS], bien=bien,
+        preguntas_respondidas=len(respuestas), fallos=len(fallos), hallazgos=visibles, bien=bien,
+        modo=modo, recuento=recuento, bloqueados=bloqueados,
     )
 
 
 def diagnosticar(dominio: str, respuestas: dict[str, str], ctx: Contexto, catalogo: dict[str, Control],
-                 con_exposicion: bool = False) -> ResultadoLite:
+                 con_exposicion: bool = False, modo: Modo = "gancho") -> ResultadoLite:
     dominio = normalizar_dominio(dominio)
     normalizadas = normalizar_respuestas(respuestas)
     escaneo = escanear_dominio(dominio, ctx, controles_lite(catalogo, con_exposicion))
-    return evaluar(dominio, escaneo, normalizadas, catalogo)
+    return evaluar(dominio, escaneo, normalizadas, catalogo, modo)
 
 
 _ICONO = {"rojo": "🔴", "ambar": "🟠", "verde": "🟢"}
@@ -318,16 +369,52 @@ def texto(res: ResultadoLite) -> str:
     lineas = [f"{_ICONO[res.semaforo]} **{res.dominio}: {res.titular}**", "",
               f"Hemos hecho {res.comprobaciones} comprobaciones automáticas con información pública y hemos "
               f"tenido en cuenta {res.preguntas_respondidas} respuestas.", ""]
+    if res.modo == "gancho" and res.fallos:
+        lineas += ["**En total:** " + _recuento(res.recuento) + ".", ""]
     if res.hallazgos:
         titulo = "Lo más importante" if res.fallos <= len(res.hallazgos) else (
             f"Lo más importante ({len(res.hallazgos)} de {res.fallos} puntos a mejorar)")
+        if res.modo == "gancho" and res.fallos > len(res.hallazgos):
+            titulo = f"Te enseñamos {len(res.hallazgos)} de {res.fallos}"
         lineas += [f"**{titulo}:**", ""]
         for i, h in enumerate(res.hallazgos, 1):
             origen = "comprobado" if h.origen == "comprobado" else "según tus respuestas"
             lineas += [f"{i}. **{h.titulo}** ({_GRAVEDAD[h.severidad]}, {origen}). {h.riesgo}",
                        f"   Cómo se arregla: {h.arreglo}"]
         lineas.append("")
+    if res.bloqueados:
+        n = len(res.bloqueados)
+        temas = _enumerar(list(dict.fromkeys(b.tema for b in res.bloqueados)))
+        por_gravedad = {k: sum(1 for b in res.bloqueados if b.severidad.value == k) for k in res.recuento}
+        lineas += [f"🔒 **Y {n} {'punto más' if n == 1 else 'puntos más'} que hemos comprobado en {temas}** "
+                   f"({_recuento(por_gravedad, total=False)}). Qué {'es' if n == 1 else 'son'} exactamente y cómo "
+                   f"se arregla{'' if n == 1 else 'n'} paso a paso va en el diagnóstico completo.", ""]
+        grupos: dict[tuple[str, Severidad], int] = {}
+        for b in res.bloqueados:
+            grupos[(b.tema, b.severidad)] = grupos.get((b.tema, b.severidad), 0) + 1
+        for (tema, sev), cuantos in grupos.items():
+            lineas.append(f"- 🔒 {_puntos(cuantos, sev)} en {tema}")
+        lineas.append("")
     if res.bien:
         lineas += ["**Lo que está bien:** " + "; ".join(res.bien[:6]) + ".", ""]
     lineas += [res.cierre, "", f"_{res.aviso}_"]
     return "\n".join(lineas)
+
+
+def _enumerar(cosas: list[str]) -> str:
+    return cosas[0] if len(cosas) == 1 else ", ".join(cosas[:-1]) + " y " + cosas[-1]
+
+
+def _puntos(n: int, sev: Severidad) -> str:
+    """«1 punto grave», «3 puntos a mejorar»."""
+    return f"{n} {'punto' if n == 1 else 'puntos'} " + _recuento({sev.value: n}, total=False).split(" ", 1)[1]
+
+
+def _recuento(recuento: dict[str, int], total: bool = True) -> str:
+    nombres = {"critica": ("crítico", "críticos"), "alta": ("grave", "graves"),
+               "media": ("a mejorar", "a mejorar"), "baja": ("menor", "menores")}
+    partes = [f"{n} {nombres[k][0] if n == 1 else nombres[k][1]}" for k, n in recuento.items() if n]
+    suma = sum(recuento.values())
+    if not total:
+        return _enumerar(partes)
+    return f"{suma} {'punto' if suma == 1 else 'puntos'} a revisar: " + _enumerar(partes)

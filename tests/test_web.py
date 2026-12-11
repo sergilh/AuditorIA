@@ -166,6 +166,8 @@ def test_plan_y_acta(web):
     acta = web.get("/clientes/pyme.es/documento/acta").text
     assert "Acta de cierre" in acta and "DEMOSTRACIÓN" in acta and "pendiente de firma" in acta
     assert "Sin evaluar" in acta and "Riesgos principales" in acta and "Cuenta de administrador temporal" in acta
+    carta = web.get("/clientes/pyme.es/documento/carta").text
+    assert "Carta de diagnóstico" in carta and "DEMOSTRACIÓN" in carta and "BORRADOR" in carta
 
 
 def test_demo_azure_y_filtraciones(web):

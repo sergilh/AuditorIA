@@ -75,6 +75,80 @@ _ESTADO_SONDA = {
 }
 
 
+def carta_diagnostico(catalogo: dict[str, Control], dominio: str, hallazgos: dict[str, Hallazgo], empresa: str = "",
+                      perfil: Perfil | None = None, firma: dict | None = None, inst=None,
+                      hoy: date | None = None) -> str:
+    """Carta para que la empresa enseñe a SUS clientes, aseguradoras o proveedores (como la «letter of
+    attestation» de Aikido). Dice qué se revisó, cuándo y con qué marco, y el estado por área en dos palabras,
+    sin ningún detalle que sirva a un atacante (ni controles que fallan, ni equipos, ni versiones).
+    """
+    hoy = hoy or date.today()
+    perfil = perfil or Perfil()
+    recogidas = list(inst.recogidas) if inst is not None else []
+    fechas = sorted(r.fecha.isoformat() if hasattr(r.fecha, "isoformat") else str(r.fecha) for r in recogidas)
+    inicio = perfil.autorizacion.fecha or (fechas[0] if fechas else "")
+    fin = (firma or {}).get("fecha") or (fechas[-1] if fechas else hoy.isoformat())
+    nombre = empresa or dominio
+    s = _portada("Carta de diagnóstico de ciberseguridad", empresa, dominio, hoy,
+                 [f"**Periodo revisado:** del {_fecha(inicio)} al {_fecha(fin)}"])
+    demo = [r for r in recogidas if getattr(r, "demostracion", False)]
+    if demo or any("demostración" in (h.resumen or "").lower() for h in hallazgos.values()):
+        s += ["> Contiene datos de DEMOSTRACIÓN. No es una carta válida.", ""]
+    if not firma:
+        s += ["> BORRADOR: el informe todavía no está firmado por el auditor. No entregar hasta la firma.", ""]
+
+    s += ["## A quien corresponda", "",
+          f"Almaia ha realizado un diagnóstico de ciberseguridad de **{nombre}** ({dominio}) en las fechas "
+          "indicadas, con revisión técnica de los sistemas y de la organización. Esta carta resume el alcance y el "
+          "resultado general; el informe completo es confidencial y está en poder de la empresa.", ""]
+
+    s += ["## Marco de referencia", "",
+          "- CIS Controls v8.1 (grupo de implementación 1), estructurado según NIST CSF 2.0.",
+          "- Correspondencias con la Directiva NIS2 (art. 21), el RGPD (art. 32), el Esquema Nacional de "
+          "Seguridad e ISO/IEC 27001:2022.", ""]
+
+    s += ["## Alcance y estado por área", "",
+          "| Área | Revisada | Estado |", "|---|---|---|"]
+    for area in ORDEN_AREAS:
+        controles = [c for c in catalogo.values() if c.area == area]
+        if not controles:
+            continue
+        estados = [hallazgos[c.id].estado for c in controles if c.id in hallazgos]
+        aplican = [e for e in estados if e != Estado.NO_APLICA]
+        evaluados = [e for e in aplican if e != Estado.NO_EVALUADO]
+        if not aplican and estados:
+            s.append(f"| {AREAS[area]} | — | No aplica |")
+            continue
+        if not evaluados:
+            s.append(f"| {AREAS[area]} | No | Fuera del alcance de este diagnóstico |")
+            continue
+        criticos_mal = any(c.critico and c.id in hallazgos and hallazgos[c.id].estado == Estado.NO_CUMPLE
+                           for c in controles)
+        cumplen = sum(1 for e in evaluados if e == Estado.CUMPLE) / len(evaluados)
+        if cumplen == 1:
+            estado = "Correcto"
+        elif cumplen >= 0.75 and not criticos_mal:
+            estado = "Correcto, con mejoras menores en el plan de acción"
+        else:
+            estado = "Con mejoras importantes en el plan de acción"
+        s.append(f"| {AREAS[area]} | Sí | {estado} |")
+    s.append("")
+
+    s += ["## Qué significa", "",
+          "- **Correcto**: las medidas revisadas se cumplen.",
+          "- **Correcto, con mejoras menores**: se cumplen al menos tres de cada cuatro medidas y ninguna de las "
+          "críticas falla; lo que queda está en el plan de acción.",
+          "- **Con mejoras importantes**: faltan medidas relevantes, que están identificadas y priorizadas en el plan "
+          "de acción entregado a la empresa.",
+          "- La carta refleja la situación en las fechas revisadas y se recomienda renovarla cada 12 meses. "
+          "No es una certificación ni garantiza que no haya incidentes.", ""]
+    if firma:
+        s += [f"Informe firmado por {firma['consultor']} el {_fecha(firma['fecha'])} "
+              f"(huella SHA-256 `{firma['huella'][:16]}…`), para comprobar que esta carta corresponde a él.", ""]
+    s += _firmas(["Por Almaia"])
+    return "\n".join(s) + "\n"
+
+
 def _fecha(valor: str | None) -> str:
     if not valor:
         return "—"
@@ -402,7 +476,8 @@ def normas_ia(dominio: str, empresa: str = "", detectadas: list[tuple[str, str]]
     return "\n".join(s) + "\n"
 
 
-TIPOS = {"plan": "plan de auditoría", "acta": "acta de cierre", "normas-ia": "normas de uso de la IA"}
+TIPOS = {"plan": "plan de auditoría", "acta": "acta de cierre", "normas-ia": "normas de uso de la IA",
+         "carta": "carta de diagnóstico para terceros"}
 
 
 def a_html(md: str, titulo: str) -> str:
@@ -435,6 +510,9 @@ def desde_almacen(almacen, catalogo: dict[str, Control], dominio: str, tipo: str
         catalogo, *[almacen.hallazgos(dominio, f) for f in fuentes], sesion.hallazgos()), sesion.revision)
     ruta = almacen.ruta(dominio, "instantanea.json")
     inst = Instantanea.cargar(ruta) if ruta.exists() else None
+    if tipo == "carta":
+        return carta_diagnostico(catalogo, dominio, hallazgos, sesion.empresa, perfil,
+                                 firma_vigente(sesion.revision, hallazgos), inst)
     riesgos = evaluar_riesgos(cargar_escenarios(catalogo), catalogo, hallazgos, perfil)
     documentos = sum(len(e.get("pruebas", [])) for e in sesion.controles.values())
     return acta_cierre(catalogo, dominio, hallazgos, sesion.empresa, perfil,

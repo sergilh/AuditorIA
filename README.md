@@ -120,7 +120,7 @@ Scripts de solo lectura en `recolector/` que se ejecutan una vez en cada equipo 
 
 `python -m auditoria.cli auditar DOMINIO` lanza diez agentes, uno por área (identidad, equipos, parches, red, correo, exposición, copias, datos, gobierno y uso de IA), sobre la instantánea de evidencias. Cada agente solo ve las evidencias de su área, solo puede leer, y cada conclusión tiene que citar evidencias reales: si no, el programa se la devuelve para que la corrija. Además de los controles, señalan riesgos y piden los datos que faltan. Los nombres de usuario les llegan con seudónimo.
 
-Después, tres papeles de cierre (Sonnet 5.5, una llamada cada uno): el **analista de riesgos** explica por qué cada riesgo alto está así en esa empresa y propone escenarios propios combinando hallazgos (sin cambiar los niveles del método); el **redactor** escribe el resumen ejecutivo para el gerente; y el **revisor de calidad** comprueba que no dice nada que no esté en los datos (si lo rechaza dos veces, el resumen no se usa). Todo aparece en el informe, marcado como pendiente de revisión del consultor. `--sin-cierre` lo omite.
+Después, los papeles de cierre (Sonnet 5.5, una llamada cada uno): el **analista de riesgos** explica por qué cada riesgo alto está así en esa empresa y propone escenarios propios combinando hallazgos (sin cambiar los niveles del método); el **verificador** (como la fase «demostrar» de Aikido), que no ha visto el razonamiento de nadie, vuelve a comprobar cada riesgo solo con el contenido de las evidencias que cita y quita del informe lo que no se sostiene; el **redactor** escribe el resumen ejecutivo para el gerente; y el **revisor de calidad** comprueba que no dice nada que no esté en los datos (si lo rechaza dos veces, el resumen no se usa). Todo aparece en el informe, marcado como pendiente de revisión del consultor. `--sin-cierre` lo omite.
 
 Modelos, pasos y gasto máximo están en `src/auditoria/agentes/agentes.yaml` (por defecto Haiku 5.5 y 3 $ como tope). Con `--sin-ia` no gasta nada y cada área se queda con las comprobaciones automáticas. El resultado entra en `informe --agentes` y en `diagnosticar`.
 
@@ -136,7 +136,10 @@ auditoria firmar empresa.es --consultor "Nombre" --anterior informes/2025/empres
 ```bash
 auditoria documento plan empresa.es   # plan de auditoría para firmar con el cliente al empezar
 auditoria documento acta empresa.es   # acta de cierre: cobertura, limitaciones, entregables y cierre de accesos
+auditoria documento carta empresa.es  # carta para que el cliente la enseñe a sus clientes o aseguradora
 ```
+
+Informes por público (idea tomada de Aikido): el **informe completo** para el informático (con **arreglos listos para copiar** en el anexo: SPF para su proveedor, DMARC por etapas, cabeceras para Apache o nginx, subdominios que borrar...), el **resumen de 2 páginas** para dirección, la **carta para terceros** (alcance y estado por área en dos palabras, sin nada que sirva a un atacante; borrador hasta que el informe esté firmado) y el **informe de seguimiento** con `--anterior` cuando se vuelve a revisar tras arreglar.
 
 El consultor tiene la última palabra sobre cada control. No se puede firmar mientras quede algo revisado por IA sin confirmar, y cualquier cambio posterior (un ajuste o una prueba nueva) anula la firma. Cada informe guarda una instantánea `.hallazgos.json`; pasándola con `--anterior` el informe del año siguiente incluye la evolución por área y los controles que mejoran o empeoran.
 

@@ -35,5 +35,6 @@ agentes:
 # Cierre: una llamada cada uno, sobre los hallazgos ya reunidos.
 cierre:
   analista_riesgos: {modelo: claude-sonnet-5-5, esfuerzo: medium}
+  verificador: {modelo: claude-sonnet-5-5, esfuerzo: medium}  # recomprueba cada riesgo con sus evidencias
   redactor: {modelo: claude-sonnet-5-5, esfuerzo: medium}
   revisor: {modelo: claude-sonnet-5-5, esfuerzo: medium}

@@ -92,6 +92,62 @@ def test_texto_no_incluye_detalle_tecnico_ajeno():
     assert "phishing.example" not in t and "<script>" not in t
 
 
+def _respuestas_mixtas():
+    return lite.normalizar_respuestas({**OBLIGATORIAS, "doble_factor": "no", "formacion": "nose"})
+
+
+def test_gancho_por_defecto_ensena_una_muestra_y_cuenta_el_resto():
+    res = lite.evaluar("gestoria-demo.es", _escaneo_demo(), _respuestas_mixtas(), CATALOGO)
+    assert res.modo == "gancho"
+    comprobados = [h for h in res.hallazgos if h.origen == "comprobado"]
+    assert len(comprobados) == lite.MUESTRAS
+    # Lo que contestó el cliente se enseña siempre entero.
+    assert {h.titulo for h in res.hallazgos if h.origen == "segun_respuestas"} == {
+        "El correo no tiene doble factor", "La plantilla no está formada contra engaños"}
+    # Las cuentas son exactas: nada se esconde ni se inventa en el número.
+    assert len(res.hallazgos) + len(res.bloqueados) == res.fallos == sum(res.recuento.values())
+    assert res.bloqueados
+    abierto = lite.evaluar("gestoria-demo.es", _escaneo_demo(), _respuestas_mixtas(), CATALOGO, "abierto")
+    assert abierto.fallos == res.fallos and abierto.recuento == res.recuento
+
+
+def test_gancho_muestra_lo_mas_grave_de_lo_comprobado():
+    malos = [Hallazgo(control_id=c, estado=Estado.NO_CUMPLE, respaldo=Respaldo.VERIFICADO, severidad=sev, resumen="x")
+             for c, sev in (("WEB-03", Severidad.MEDIA), ("COR-02", Severidad.CRITICA), ("DNS-05", Severidad.ALTA))]
+    res = lite.evaluar("empresa.es", malos, lite.normalizar_respuestas(OBLIGATORIAS), CATALOGO)
+    assert [h.control_id for h in res.hallazgos] == ["COR-02"]
+    assert [(b.tema, b.severidad) for b in res.bloqueados] == [("el dominio", Severidad.ALTA),
+                                                                 ("la web", Severidad.MEDIA)]
+    t = lite.texto(res)
+    assert "Te enseñamos 1 de 3" in t and "🔒" in t and "1 punto grave en el dominio" in t
+    # Del bloqueado no sale nada que diga qué es.
+    assert lite.TEXTOS["DNS-05"].titulo not in t and lite.TEXTOS["WEB-03"].arreglo not in t
+
+
+def test_gancho_lo_bloqueado_no_viaja_en_el_json():
+    res = lite.evaluar("gestoria-demo.es", _escaneo_demo(), _respuestas_mixtas(), CATALOGO)
+    volcado = res.model_dump_json()
+    for b in res.bloqueados:
+        assert set(b.model_dump()) == {"tema", "severidad"}
+    ids_visibles = {h.control_id for h in res.hallazgos}
+    for cid, t in lite.TEXTOS.items():
+        if cid not in ids_visibles:
+            assert t.titulo not in volcado and t.arreglo not in volcado
+
+
+def test_modo_abierto_como_antes():
+    res = lite.evaluar("gestoria-demo.es", _escaneo_demo(), _respuestas_mixtas(), CATALOGO, "abierto")
+    assert not res.bloqueados and len(res.hallazgos) == min(res.fallos, lite.MAXIMO_HALLAZGOS)
+    assert "🔒" not in lite.texto(res)
+    with pytest.raises(ValueError):
+        lite.evaluar("empresa.es", [], {}, CATALOGO, "otro")
+
+
+def test_gancho_sin_fallos_comprobados_no_bloquea_nada():
+    res = lite.evaluar("empresa.es", [], _respuestas_mixtas(), CATALOGO)
+    assert not res.bloqueados and res.fallos == len(res.hallazgos) == 2
+
+
 # ------------------------------------------------------------------ correo
 
 @pytest.mark.parametrize("correo", ["ana@empresa.es", "ANA@Empresa.es", "a.b+c@mail.empresa.es"])
@@ -185,6 +241,28 @@ def test_flujo_completo_en_prueba():
     r = c.post("/lite", json={"dominio": "empresa.es", "correo": "ana@empresa.es", "codigo": codigo,
                               "respuestas": OBLIGATORIAS})
     assert r.status_code == 403
+
+
+def test_api_en_modo_gancho_no_devuelve_lo_bloqueado():
+    c, _ = _app()
+    codigo = _codigo(c).json()["codigo"]
+    datos = c.post("/lite", json={"dominio": "empresa.es", "correo": "ana@empresa.es", "codigo": codigo,
+                                  "respuestas": OBLIGATORIAS}).json()
+    r = datos["resultado"]
+    assert r["modo"] == "gancho" and r["bloqueados"]
+    assert all(set(b) == {"tema", "severidad"} for b in r["bloqueados"])
+    assert len(r["hallazgos"]) + len(r["bloqueados"]) == r["fallos"]
+    assert "🔒" in datos["texto"]
+
+
+def test_api_modo_abierto_y_modo_desconocido():
+    c, _ = _app(modo="abierto")
+    codigo = _codigo(c).json()["codigo"]
+    r = c.post("/lite", json={"dominio": "empresa.es", "correo": "ana@empresa.es", "codigo": codigo,
+                              "respuestas": OBLIGATORIAS}).json()["resultado"]
+    assert r["modo"] == "abierto" and not r["bloqueados"]
+    with pytest.raises(ValueError):
+        _app(modo="todo")
 
 
 def test_con_correo_el_codigo_no_vuelve_y_se_envia():
@@ -365,3 +443,10 @@ def test_orden_lite_demo(capsys):
                      "doble_factor=no,verificar_pagos=si,formacion=si,plan_incidentes=si,copias=si"]) == 0
     salida = capsys.readouterr().out
     assert "🔴" in salida and "doble factor" in salida
+
+
+def test_orden_lite_abierto(capsys):
+    from auditoria import cli
+    assert cli.main(["lite", "gestoria-demo.es", "--demo", "--abierto", "--respuestas",
+                     "doble_factor=si,verificar_pagos=si,formacion=si,plan_incidentes=si,copias=si"]) == 0
+    assert "🔒" not in capsys.readouterr().out

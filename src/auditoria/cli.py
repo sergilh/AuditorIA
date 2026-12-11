@@ -825,7 +825,8 @@ def _cmd_lite(args) -> int:
         else:
             ctx = Contexto(resolutor=ResolutorDNS(), web=ClienteWebReal(solo_publicas=True), ct=FuenteCrtSh(),
                            rdap=FuenteRDAP(), exposicion=FuenteInternetDB() if args.con_exposicion else None)
-        res = lite.diagnosticar(args.dominio, respuestas, ctx, catalogo, con_exposicion=args.con_exposicion)
+        res = lite.diagnosticar(args.dominio, respuestas, ctx, catalogo, con_exposicion=args.con_exposicion,
+                                modo="abierto" if args.abierto else "gancho")
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -1361,7 +1362,7 @@ def _cmd_documento(args) -> int:
 
     almacen = AlmacenLocal(Path(args.carpeta))
     try:
-        if args.tipo == "acta" and not almacen.existe(args.dominio):
+        if args.tipo in ("acta", "carta") and not almacen.existe(args.dominio):
             raise ValueError(f"No hay datos de {args.dominio} en {args.carpeta}: haz antes el alta y la recogida.")
         md = documentos.desde_almacen(almacen, cargar_catalogo(), args.dominio, args.tipo)
         ruta = almacen.ruta(args.dominio, f"{args.tipo}.md")
@@ -1662,9 +1663,12 @@ def _cierre_auditoria(base, dominio, inst, catalogo, config, previos, resultado,
         modelos = {papel: ModeloClaude(modelo=c["modelo"]) for papel, c in config.cierre.items()}
     gasto = Gasto(config.presupuesto, config.precios)
     gasto.total = resultado.coste
-    print("\nCierre: analista de riesgos, redactor y revisor de calidad...")
+    print("\nCierre: analista de riesgos, verificador, redactor y revisor de calidad...")
     cierre = cerrar(inst, catalogo, hallazgos, riesgos, acciones, resultado.riesgos(), modelos, config.cierre, gasto)
     resultado.coste += cierre.coste
+    ver = cierre.verificacion
+    if ver.get("estado") == "hecha":
+        print(f"  Verificador: {ver['confirmados']} riesgos confirmados, {len(ver['descartados'])} descartados")
     print(f"  {cierre.estado} · {len(cierre.riesgos_extra)} riesgos propios de la empresa · {cierre.coste:.3f} $"
           f"{' · ' + cierre.error if cierre.error else ''}")
     return cierre
@@ -1894,9 +1898,10 @@ def main(argv: list[str] | None = None) -> int:
     fc.add_argument("--consultor", help="Quién lo marca")
     fc.add_argument("--ver", action="store_true", help="Solo enseñar lo marcado")
     fc.set_defaults(func=_cmd_fichas)
-    do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar) o plantilla de "
+    do = sub.add_parser("documento", help="Plan de auditoría (al empezar), acta de cierre (al entregar), carta de "
+                                          "diagnóstico para que el cliente la enseñe a terceros o plantilla de "
                                           "normas de uso de la IA para el cliente")
-    do.add_argument("tipo", choices=["plan", "acta", "normas-ia"])
+    do.add_argument("tipo", choices=["plan", "acta", "carta", "normas-ia"])
     do.add_argument("dominio")
     do.add_argument("--carpeta", default="informes")
     do.set_defaults(func=_cmd_documento)
@@ -1947,6 +1952,9 @@ def main(argv: list[str] | None = None) -> int:
     lt.add_argument("--demo", action="store_true", help="Con la empresa ficticia, sin red")
     lt.add_argument("--con-exposicion", action="store_true",
                     help="Incluir servicios expuestos (Shodan InternetDB; la versión gratuita no permite uso comercial)")
+    lt.add_argument("--abierto", action="store_true",
+                    help="Enseñar todos los fallos con su arreglo (por defecto, como gancho, de lo comprobado solo el "
+                         "más grave y del resto cuántos hay)")
     lt.add_argument("--json", action="store_true")
     lt.set_defaults(func=_cmd_lite)
     ls = sub.add_parser("lite-servidor", help="API pública del diagnóstico lite para el chatbot de la web")

@@ -4,6 +4,21 @@ Muestra gratuita que capta clientes: unas comprobaciones pasivas del dominio y d
 sobre lo que más suelen tener mal las pymes. Devuelve un semáforo con los 3 a 5 fallos más graves en
 lenguaje de negocio y la invitación al diagnóstico completo.
 
+## Gancho: se ve cuánto hay, el detalle al contratar
+
+Igual que el pentest de Aikido (que enseña gratis el resultado pero guarda los hallazgos graves y el
+informe completo para quien paga), el lite funciona por defecto en modo **gancho**:
+
+- Se dice siempre **cuántos fallos hay y de qué gravedad**, con el número exacto (nada se exagera).
+- Se enseña entero **lo que el cliente ha contestado** (ya lo sabe) y **el fallo comprobado más grave**,
+  como prueba de que el análisis es real.
+- Del resto de lo comprobado solo se dice el **tema y la gravedad** («🔒 2 puntos a mejorar en la web»).
+  Qué es y cómo se arregla va en el diagnóstico completo.
+- Lo bloqueado **no viaja** en la respuesta de la API ni en el correo: no se puede leer desde el navegador.
+
+`--abierto` (orden `lite`) o `AUDITORIA_LITE_MODO=abierto` (API) enseñan todo como antes, por ejemplo
+para la llamada comercial. `lite.MUESTRAS` fija cuántos fallos comprobados se enseñan enteros.
+
 ## Qué revisa
 
 - **Comprobado** con información pública (sin tocar los sistemas, no hace falta autorización): SPF,
@@ -23,6 +38,7 @@ reales**: nada se exagera.
 
 ```
 python -m auditoria.cli lite gestoria-demo.es --demo
+python -m auditoria.cli lite gestoria-demo.es --demo --abierto      # todo, sin candados
 python -m auditoria.cli lite empresa.es --respuestas doble_factor=no,verificar_pagos=si,formacion=no,plan_incidentes=nose,copias=si
 ```
 
@@ -42,7 +58,7 @@ python -m auditoria.cli lite-servidor --puerto 8100     # real: necesita SMTP
 Variables: `AUDITORIA_SMTP_HOST`, `AUDITORIA_SMTP_PUERTO` (587), `AUDITORIA_SMTP_USUARIO`,
 `AUDITORIA_SMTP_CONTRASENA`, `AUDITORIA_SMTP_REMITENTE`, `AUDITORIA_LITE_ORIGENES`
 (p. ej. `https://almaia.tech`), `AUDITORIA_LITE_PROXIES` (IP del proxy inverso),
-`AUDITORIA_LITE_CONTACTOS` y `AUDITORIA_CLAVE_DATOS` para cifrar los contactos.
+`AUDITORIA_LITE_CONTACTOS`, `AUDITORIA_LITE_MODO` (`gancho` o `abierto`) y `AUDITORIA_CLAVE_DATOS` para cifrar los contactos.
 
 ## Seguridad
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from auditoria import arreglos
 from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
@@ -298,6 +299,12 @@ def generar_informe(d: DatosInforme) -> str:
         for x in sorted(ag["riesgos_agentes"], key=lambda x: orden.index(x.get("gravedad", "baja"))):
             w(f"- **[{x.get('gravedad')}] {x.get('titulo')}**: {x.get('descripcion')}")
         w("")
+    ver = ag.get("verificacion") or {}
+    if ver.get("estado") == "hecha" and (ag.get("riesgos_agentes") or ag.get("riesgos_extra") or ver.get("descartados")):
+        n = len(ver.get("descartados", []))
+        w(f"*Cada riesgo de esta sección lo ha vuelto a comprobar un verificador independiente (IA) solo con las "
+          f"evidencias que cita; {'no se ha descartado ninguno' if not n else f'se han descartado {n} que no se sostenían'}.*")
+        w("")
 
     # 4. Plan de acción
     w("## 4. Plan de acción")
@@ -394,6 +401,7 @@ def generar_informe(d: DatosInforme) -> str:
     w("")
 
     # 6. Anexo técnico
+    arreglos_listos = arreglos.arreglos(d.dominio, d.hallazgos) if d.dominio else {}
     w("## 6. Anexo técnico")
     w("")
     for c in todos:
@@ -414,6 +422,10 @@ def generar_informe(d: DatosInforme) -> str:
             w(f"- {det}")
         if e in (Estado.NO_CUMPLE, Estado.PARCIAL, Estado.NO_EVALUADO):
             w(f"\n**Recomendación:** {c.recomendacion}")
+        if listo := arreglos_listos.get(c.id):
+            w("")
+            for linea in arreglos.markdown(listo):
+                w(linea)
         refs = c.referencias
         partes = [f"{n} {', '.join(v)}" for n, v in (("CIS", refs.cis), ("NIST CSF", refs.nist_csf),
                                                      ("NIS2", refs.nis2), ("RGPD", refs.rgpd), ("ENS", refs.ens),
