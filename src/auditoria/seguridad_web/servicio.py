@@ -7,7 +7,7 @@ from pathlib import Path
 
 from auditoria import cifrado
 from auditoria.seguridad_web import comprobaciones as comp
-from auditoria.seguridad_web import revision, verificador, wordpress
+from auditoria.seguridad_web import revision, superficie, verificador, wordpress
 from auditoria.seguridad_web.alcance import Alcance, ClientePrudente, Parado
 from auditoria.seguridad_web.modelos import EstadoRevision, ResultadoWeb
 from auditoria.seguridad_web.motores import MOTORES
@@ -52,7 +52,8 @@ def _host_principal(cliente: ClientePrudente, alcance: Alcance) -> str:
 def analizar(dominio: str, cliente_base, alcance: Alcance, resolutor, fuente_wp=None, kev: set[str] | None = None,
              parada: Path | None = None, por_segundo: float = 2.0, max_peticiones: int = 400,
              max_paginas: int = MAX_PAGINAS, previo: ResultadoWeb | None = None, demo: bool = False,
-             verificacion: str = "", dormir=None) -> ResultadoWeb:
+             verificacion: str = "", dormir=None, escaneo=None, catalogo=None) -> ResultadoWeb:
+    """escaneo: Contexto con DNS, CT, RDAP (y exposición si se paga) para la superficie externa y lo legal."""
     extra = {"dormir": dormir} if dormir else {}
     cliente = ClientePrudente(cliente_base, alcance, parada=parada, por_segundo=por_segundo,
                               max_peticiones=max_peticiones, **extra)
@@ -62,11 +63,20 @@ def analizar(dominio: str, cliente_base, alcance: Alcance, resolutor, fuente_wp=
     try:
         base = _host_principal(cliente, alcance)
         recorrido = recorrer(cliente, base + "/", alcance, max_paginas=max_paginas)
+        if escaneo is not None:
+            escaneo.web = cliente  # lo legal de la web también pasa por alcance, ritmo y parada
         ctx = comp.ContextoWeb(cliente=cliente, alcance=alcance, dominio=dominio, base=base, recorrido=recorrido,
-                               resolutor=resolutor, fuente_wp=fuente_wp, kev=kev or set())
+                               resolutor=resolutor, fuente_wp=fuente_wp, kev=kev or set(), escaneo=escaneo)
         comp.tecnologias(ctx)
+        extra = [wordpress.wordpress]
+        if escaneo is not None:
+            if catalogo is None:
+                from auditoria.catalogo import cargar_catalogo
+
+                catalogo = cargar_catalogo()
+            extra.append(lambda c: superficie.superficie(c, catalogo, escaneo))
         hallazgos, motivo = ([], recorrido.parado) if recorrido.parado else \
-            comp.ejecutar_todas(ctx, extra=[wordpress.wordpress])
+            comp.ejecutar_todas(ctx, extra=extra)
         if not motivo:
             motivo = verificador.verificar(ctx, hallazgos)
         res.paginas = sorted(recorrido.paginas)

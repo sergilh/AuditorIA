@@ -1625,9 +1625,12 @@ def _cmd_seguridad_web(args) -> int:
                                                       WebSeguridadDemo)
 
             print("    (DEMOSTRACIÓN: web ficticia, no se conecta a internet)")
+            from auditoria.escaneo.demo import contexto_demo
+
             base, fuente, kev, resolutor = WebSeguridadDemo(), FuenteWordPressDemo(), KEV_DEMO, \
                 ResolutorSeguridadDemo()
             verificacion, dormir = "demostración", (lambda _s: None)
+            escaneo = None if args.sin_superficie else contexto_demo(dominio)
         else:
             from auditoria.escaneo.fuentes import ClienteWebReal
             from auditoria.escaneo.resolutor import ErrorDNS, ResolutorDNS
@@ -1668,12 +1671,19 @@ def _cmd_seguridad_web(args) -> int:
                 print(f"AVISO: sin catálogo KEV ({exc}).", file=sys.stderr)
                 kev = set()
             verificacion, dormir = f"registro TXT {alc.NOMBRE_TXT}.{dominio} comprobado", None
+            escaneo = None
+            if not args.sin_superficie:
+                from auditoria.escaneo.contexto import Contexto
+                from auditoria.escaneo.fuentes import FuenteCrtSh, FuenteInternetDB, FuenteRDAP
+
+                escaneo = Contexto(resolutor=resolutor, ct=FuenteCrtSh(), rdap=FuenteRDAP(),
+                                   exposicion=FuenteInternetDB() if args.con_exposicion else None)
         print(f"Revisando {', '.join(alcance.hosts)} a {args.ritmo:g} peticiones/s como mucho (tope "
               f"{args.max_peticiones}). Para parar: Ctrl+C o `seguridad-web parar {dominio}` en otra ventana.")
         res = servicio.analizar(dominio, base, alcance, resolutor, fuente_wp=fuente, kev=kev, parada=parada,
                                 por_segundo=args.ritmo, max_peticiones=args.max_peticiones,
                                 previo=servicio.abrir(carpeta, dominio), demo=args.demo, verificacion=verificacion,
-                                dormir=dormir)
+                                dormir=dormir, escaneo=escaneo)
         ruta = servicio.guardar(carpeta, res)
         registro.registrar(carpeta, "seguridad-web: análisis", dominio, f"{res.peticiones} peticiones")
         print(servicio.resumen_texto(res))
@@ -2191,6 +2201,10 @@ def main(argv: list[str] | None = None) -> int:
     sw.add_argument("--hosts", help="Subdominios extra (tienen que figurar en la autorización), separados por comas")
     sw.add_argument("--ritmo", type=float, default=2.0, help="Peticiones por segundo como mucho (0,1 a 5)")
     sw.add_argument("--max-peticiones", type=int, default=400, help="Tope de peticiones de la revisión")
+    sw.add_argument("--sin-superficie", action="store_true",
+                    help="Con analizar: sin correo, DNS, subdominios ni partes legales (solo la web)")
+    sw.add_argument("--con-exposicion", action="store_true",
+                    help="Con analizar: servicios abiertos según Shodan (para uso comercial, API de pago)")
     sw.add_argument("--motor", default="externo", help="Con importar: daybreak, codex-security u otro nombre")
     sw.add_argument("--revisor", help="Con revisar: tu nombre")
     sw.add_argument("--aprobar", help="Con revisar: ids a aprobar, separados por comas")

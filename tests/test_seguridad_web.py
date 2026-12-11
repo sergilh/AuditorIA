@@ -83,7 +83,7 @@ def test_demo_encuentra_los_fallos_tipicos_y_no_sale_del_alcance():
     web = Contador(WebSeguridadDemo())
     res = _analizar(web)
     tipos = {h.tipo for h in res.hallazgos}
-    assert {"fichero", "listado", "cookies", "mixto", "login-http", "libreria", "wp-plugin-vulnerable",
+    assert {"fichero-env", "listado", "cookies", "mixto", "login-http", "libreria", "wp-plugin-vulnerable",
             "wp-core-antiguo", "wp-usuarios", "wp-xmlrpc", "base-cabeceras", "base-tls"} <= tipos
     assert all(u.split("/")[2] in (D, f"www.{D}") for u in web.urls)
     assert not any("logout" in u or "action=" in u for u in web.urls)  # no entra en «Salir»

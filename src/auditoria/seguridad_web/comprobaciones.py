@@ -54,6 +54,7 @@ class ContextoWeb:
     fuente_wp: object = None
     kev: set[str] = field(default_factory=set)
     tecnologias: dict = field(default_factory=dict)
+    escaneo: Contexto | None = None  # fuentes públicas (DNS, CT, RDAP) para la superficie; su web es el cliente
     _pagina_inexistente: RespuestaHTTP | None = None
     _inexistente_probada: bool = False
 
@@ -122,35 +123,43 @@ def base(ctx: ContextoWeb) -> list[HallazgoWeb]:
 # --- Ficheros que no deberían verse ---------------------------------------------------------------------
 
 _WPCONFIG = r"DB_PASSWORD|DB_USER|DB_NAME"
-FICHEROS: list[tuple[str, str, Severidad, str, str]] = [
+_COPIA_WP = "Copia de wp-config.php legible (acceso a la base de datos)"
+_BD = "Copia de la base de datos descargable"
+# (ruta, patrón que lo confirma, gravedad, título, CWE, clase → tipo «fichero-<clase>»)
+FICHEROS: list[tuple[str, str, Severidad, str, str, str]] = [
     ("/.env", r"(?m)^[A-Z][A-Z0-9_]{2,}\s*=", S.CRITICA,
-     "Fichero .env con la configuración (y normalmente contraseñas) a la vista", "CWE-538"),
+     "Fichero .env con la configuración (y normalmente contraseñas) a la vista", "CWE-538", "env"),
     ("/.git/HEAD", r"^ref: refs/", S.ALTA, "Repositorio .git publicado: se puede descargar el código de la web",
-     "CWE-527"),
-    ("/wp-config.php.bak", _WPCONFIG, S.CRITICA, "Copia de wp-config.php legible (acceso a la base de datos)",
-     "CWE-530"),
-    ("/wp-config.php~", _WPCONFIG, S.CRITICA, "Copia de wp-config.php legible (acceso a la base de datos)",
-     "CWE-530"),
-    ("/wp-config.php.old", _WPCONFIG, S.CRITICA, "Copia de wp-config.php legible (acceso a la base de datos)",
-     "CWE-530"),
-    ("/wp-config.php.save", _WPCONFIG, S.CRITICA, "Copia de wp-config.php legible (acceso a la base de datos)",
-     "CWE-530"),
-    ("/.htpasswd", r"(?m)^[\w.@-]+:\S{6,}", S.ALTA, "Fichero de contraseñas .htpasswd a la vista", "CWE-538"),
+     "CWE-527", "git"),
+    ("/.svn/entries", r"\A\s*\d{1,2}\s*\Z", S.ALTA, "Repositorio .svn publicado: se puede descargar el código",
+     "CWE-527", "svn"),
+    ("/wp-config.php.bak", _WPCONFIG, S.CRITICA, _COPIA_WP, "CWE-530", "config"),
+    ("/wp-config.php~", _WPCONFIG, S.CRITICA, _COPIA_WP, "CWE-530", "config"),
+    ("/wp-config.php.old", _WPCONFIG, S.CRITICA, _COPIA_WP, "CWE-530", "config"),
+    ("/wp-config.php.save", _WPCONFIG, S.CRITICA, _COPIA_WP, "CWE-530", "config"),
+    ("/.htpasswd", r"(?m)^[\w.@-]+:\S{6,}", S.ALTA, "Fichero de contraseñas .htpasswd a la vista", "CWE-538",
+     "config"),
     ("/phpinfo.php", r"phpinfo\(\)|PHP Version", S.MEDIA, "Página phpinfo publicada (configuración del servidor)",
-     "CWE-200"),
+     "CWE-200", "phpinfo"),
     ("/info.php", r"phpinfo\(\)|PHP Version", S.MEDIA, "Página phpinfo publicada (configuración del servidor)",
-     "CWE-200"),
+     "CWE-200", "phpinfo"),
     ("/server-status", r"Apache Server Status", S.MEDIA, "Estado interno de Apache a la vista (server-status)",
-     "CWE-200"),
+     "CWE-200", "estado"),
     ("/debug.log", r"PHP (?:Notice|Warning|Fatal|Parse|Deprecated)", S.MEDIA, "Registro de errores publicado",
-     "CWE-532"),
+     "CWE-532", "log"),
     ("/wp-content/debug.log", r"PHP (?:Notice|Warning|Fatal|Parse|Deprecated)", S.MEDIA,
-     "Registro de errores de WordPress publicado (debug.log)", "CWE-532"),
-    ("/adminer.php", r"Adminer", S.ALTA, "Panel de base de datos (Adminer) abierto a internet", "CWE-306"),
-    ("/phpmyadmin/", r"phpMyAdmin", S.ALTA, "Panel de base de datos (phpMyAdmin) abierto a internet", "CWE-306"),
-    ("/backup.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, "Copia de la base de datos descargable", "CWE-530"),
-    ("/database.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, "Copia de la base de datos descargable", "CWE-530"),
-    ("/dump.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, "Copia de la base de datos descargable", "CWE-530"),
+     "Registro de errores de WordPress publicado (debug.log)", "CWE-532", "log"),
+    ("/adminer.php", r"Adminer", S.ALTA, "Panel de base de datos (Adminer) abierto a internet", "CWE-306", "panel"),
+    ("/phpmyadmin/", r"phpMyAdmin", S.ALTA, "Panel de base de datos (phpMyAdmin) abierto a internet", "CWE-306",
+     "panel"),
+    ("/backup.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, _BD, "CWE-530", "bd"),
+    ("/database.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, _BD, "CWE-530", "bd"),
+    ("/dump.sql", r"CREATE TABLE|INSERT INTO", S.CRITICA, _BD, "CWE-530", "bd"),
+    ("/actuator/env", r'"propertySources"|"activeProfiles"', S.ALTA,
+     "Variables internas de la aplicación a la vista (Spring Actuator)", "CWE-215", "actuator"),
+    ("/swagger.json", r'"swagger"\s*:|"openapi"\s*:', S.BAJA, "Documentación interna de la API publicada",
+     "CWE-200", "api"),
+    ("/openapi.json", r'"openapi"\s*:', S.BAJA, "Documentación interna de la API publicada", "CWE-200", "api"),
 ]
 BINARIOS: list[str] = ["/backup.zip", "/backup.tar.gz", "/web.zip", "/www.zip", "/site.zip", "/wordpress.zip"]
 _TIPOS_BINARIOS = re.compile(r"zip|gzip|x-tar|octet-stream|x-7z|x-rar|sql", re.I)
@@ -172,14 +181,14 @@ def _resumen_seguro(ruta: str, cuerpo: str) -> dict:
 
 def ficheros_expuestos(ctx: ContextoWeb) -> list[HallazgoWeb]:
     salida = []
-    for ruta, patron, sev, titulo, cwe in FICHEROS:
+    for ruta, patron, sev, titulo, cwe, clase in FICHEROS:
         resp = ctx.obtener(ruta)
         if resp is None or resp.estado != 200 or not resp.cuerpo or not ctx.parece_real(resp):
             continue
         if not re.search(patron, resp.cuerpo):
             continue
         url = ctx.base + ruta
-        salida.append(hallazgo("fichero", url, titulo=titulo, severidad=sev, url=url,
+        salida.append(hallazgo(f"fichero-{clase}", url, titulo=titulo, severidad=sev, url=url,
                                descripcion=f"Cualquiera puede descargar {ruta}. Se ha comprobado su contenido sin "
                                            "guardar ningún dato sensible.",
                                evidencia={"estado": resp.estado, **_resumen_seguro(ruta, resp.cuerpo)},
@@ -194,7 +203,8 @@ def ficheros_expuestos(ctx: ContextoWeb) -> list[HallazgoWeb]:
         if "html" in tipo.lower() or not _TIPOS_BINARIOS.search(tipo):
             continue
         url = ctx.base + ruta
-        salida.append(hallazgo("fichero", url, titulo="Copia de seguridad de la web descargable", severidad=S.ALTA,
+        salida.append(hallazgo("fichero-backup", url, titulo="Copia de seguridad de la web descargable",
+                               severidad=S.ALTA,
                                url=url, descripcion=f"{ruta} se puede descargar ({tipo}). No se ha descargado: solo "
                                                     "se ha visto que existe.",
                                evidencia={"estado": resp.estado, "tipo": tipo,
@@ -349,6 +359,181 @@ def librerias(ctx: ContextoWeb) -> list[HallazgoWeb]:
     return salida
 
 
+# --- Cabeceras que pide el ASVS además de las básicas ------------------------------------------------------
+
+HSTS_ANUAL = 31_536_000
+
+
+def _paginas_https(ctx: ContextoWeb) -> list[tuple[str, RespuestaHTTP]]:
+    return [(u, r) for u, r in ctx.recorrido.paginas.items() if u.startswith("https://")][:15]
+
+
+def hsts(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    """ASVS 3.4.1: HSTS de al menos un año en todas las respuestas (si falta del todo, ya lo dice base)."""
+    cortas, sin = [], []
+    for url, resp in _paginas_https(ctx):
+        valor = resp.cabecera("strict-transport-security") or ""
+        m = re.search(r"max-age\s*=\s*\"?(\d+)", valor, re.I)
+        if not m:
+            sin.append(url)
+        elif int(m.group(1)) < HSTS_ANUAL:
+            cortas.append(url)
+    if not cortas and (not sin or len(sin) == len(_paginas_https(ctx))):
+        return []
+    return [hallazgo("hsts", ctx.dominio, titulo="HSTS corto o no presente en todas las páginas", severidad=S.BAJA,
+                     url=ctx.base + "/", descripcion="El navegador solo recuerda usar HTTPS si todas las respuestas "
+                     "llevan HSTS con al menos un año (OWASP ASVS 3.4.1).",
+                     evidencia={"paginas_con_hsts_corto": len(cortas), "paginas_sin_hsts": len(sin)},
+                     arreglo="```\n" + ARREGLO_CABECERAS + "\n```", referencias=["CWE-319"])]
+
+
+def csp(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    paginas = _paginas_https(ctx)
+    sin = [u for u, r in paginas if not r.cabecera("content-security-policy")]
+    if not paginas or not sin:
+        return []
+    return [hallazgo("csp", ctx.dominio, titulo="Sin política de seguridad de contenidos (CSP)", severidad=S.BAJA,
+                     url=ctx.base + "/", descripcion="Sin CSP, si alguien consigue colar un script en la web (XSS o "
+                     "un plugin comprometido) el navegador lo ejecuta sin más.",
+                     evidencia={"paginas_sin_csp": len(sin), "paginas_revisadas": len(paginas)},
+                     arreglo="Empezar en modo informe y endurecer poco a poco:\n```\nContent-Security-Policy-"
+                             "Report-Only: default-src 'self'; script-src 'self' https://www.googletagmanager.com; "
+                             "frame-ancestors 'self'; object-src 'none'; base-uri 'self'\n```",
+                     referencias=["CWE-1021", "CWE-79"])]
+
+
+def cors(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    malas = {}
+    for url, resp in ctx.recorrido.paginas.items():
+        origen = (resp.cabecera("access-control-allow-origin") or "").strip()
+        credenciales = (resp.cabecera("access-control-allow-credentials") or "").strip().lower() == "true"
+        if origen == "null" or (origen == "*" and credenciales):
+            malas[url] = f"{origen} con credenciales" if credenciales else origen
+    if not malas:
+        return []
+    return [hallazgo("cors", ctx.dominio, titulo="CORS demasiado abierto", severidad=S.MEDIA, url=next(iter(malas)),
+                     descripcion="La web deja que cualquier otra web lea sus respuestas (Access-Control-Allow-Origin "
+                                 "«*» con credenciales o «null»).", evidencia={"paginas": dict(list(malas.items())[:5])},
+                     arreglo="Poner en Access-Control-Allow-Origin solo los dominios propios que lo necesiten.",
+                     referencias=["CWE-942"])]
+
+
+def content_type(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    malas = [u for u, r in ctx.recorrido.paginas.items()
+             if r.cuerpo and ("charset" not in (r.cabecera("content-type") or "").lower())]
+    if not malas:
+        return []
+    return [hallazgo("content-type", ctx.dominio, titulo="Páginas sin tipo de contenido o juego de caracteres",
+                     severidad=S.BAJA, url=malas[0], descripcion="Sin Content-Type con charset el navegador adivina "
+                     "cómo leer la página, y eso abre la puerta a algunos XSS (OWASP ASVS 4.1.1).",
+                     evidencia={"paginas": malas[:5]}, referencias=["CWE-436"],
+                     arreglo="```\n# Apache\nAddDefaultCharset UTF-8\n# nginx\ncharset utf-8;\n```")]
+
+
+# --- Scripts de terceros sin integridad (cadena de suministro, PCI DSS 6.4.3) -----------------------------
+
+def scripts_terceros(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    externos: dict[str, set[str]] = {}
+    for _pagina, recursos in ctx.recorrido.recursos_por_pagina.items():
+        for etiqueta, url in recursos:
+            if etiqueta != "script" or ctx.alcance.permite(url) or url in ctx.recorrido.con_integridad:
+                continue
+            externos.setdefault(urllib.parse.urlsplit(url).hostname or "", set()).add(url)
+    if not externos:
+        return []
+    return [hallazgo("scripts-terceros", ",".join(sorted(externos)), titulo="Scripts de otras empresas sin "
+                     "comprobación de integridad", severidad=S.BAJA, url=ctx.base + "/",
+                     descripcion=f"La web carga código de {len(externos)} dominio(s) ajeno(s) sin atributo integrity. "
+                                 "Si uno de esos proveedores se ve comprometido, el código malicioso se ejecuta en "
+                                 "vuestra web (ataques tipo Magecart en tiendas).",
+                     evidencia={"dominios": sorted(externos)[:12]}, referencias=["CWE-829"],
+                     arreglo="Quitar los que no se usen; en los fijos (librerías de un CDN) añadir integrity=\"sha384-"
+                             "...\" crossorigin=\"anonymous\"; en los dinámicos (analítica, chat) limitarlos con CSP. "
+                             "Si hay pagos en la web, es obligatorio por PCI DSS 6.4.3.")]
+
+
+# --- Errores con detalles internos y modo depuración ------------------------------------------------------
+
+_ERRORES = re.compile(r"(Fatal error|Parse error|Warning|Notice|Deprecated)</b>:.{0,200} on line <b>\d+|"
+                      r"Stack trace:|Traceback \(most recent call last\)|You're seeing this error because you have "
+                      r"<code>DEBUG = True|Whoops! There was an error|SQLSTATE\[|You have an error in your SQL syntax|"
+                      r"Microsoft OLE DB Provider|ORA-\d{5}|Server Error in '/' Application", re.I | re.S)
+
+
+def errores(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    vistas = list(ctx.recorrido.paginas.items())
+    falsa = ctx.inexistente()
+    if falsa is not None and falsa.cuerpo:
+        vistas.append((ctx.base + "/(página inexistente)", falsa))
+    con = [(u, _ERRORES.search(r.cuerpo or "").group(0)[:80]) for u, r in vistas if _ERRORES.search(r.cuerpo or "")]
+    if not con:
+        return []
+    url, muestra = con[0]
+    return [hallazgo("errores", ctx.dominio, titulo="La web enseña errores internos (modo depuración)",
+                     severidad=S.MEDIA, url=url, descripcion="Algunas páginas muestran mensajes de error del servidor "
+                     "con rutas, consultas o código. Dan pistas a un atacante (OWASP ASVS 13.4.2 y 16.5.1).",
+                     evidencia={"paginas": [u for u, _ in con][:5], "muestra": re.sub(r"<[^>]+>", "", muestra)},
+                     referencias=["CWE-209", "CWE-489"],
+                     arreglo="```\n# php.ini\ndisplay_errors = Off\nlog_errors = On\n# wp-config.php\n"
+                             "define('WP_DEBUG', false);\ndefine('WP_DEBUG_DISPLAY', false);\n```")]
+
+
+# --- Datos sensibles en la URL ----------------------------------------------------------------------------
+
+_SENSIBLE_URL = re.compile(r"[?&](?:token|access_token|session|sessionid|sid|jsessionid|phpsessid|api_?key|"
+                           r"password|passwd|clave|contrase[nñ]a|secret)=[^&]{4,}", re.I)
+
+
+def datos_url(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    urls = sorted({u for u in [*ctx.recorrido.paginas, *ctx.recorrido.recursos, *ctx.recorrido.saltadas]
+                   if _SENSIBLE_URL.search(u)})
+    if not urls:
+        return []
+    nombres = sorted({m.group(0).split("=")[0].lstrip("?&") for u in urls for m in _SENSIBLE_URL.finditer(u)})
+    return [hallazgo("datos-url", ctx.dominio, titulo="Datos sensibles dentro de las direcciones", severidad=S.MEDIA,
+                     url=ctx.base + "/", descripcion="Hay enlaces con tokens, sesiones o claves en la URL: quedan en "
+                     "el historial, en los registros y se filtran a terceros por el Referer (ASVS 14.2.1).",
+                     evidencia={"parametros": nombres, "enlaces": len(urls),
+                                "nota": "No se guardan los valores."},
+                     referencias=["CWE-598"], arreglo="Mover esos datos al cuerpo de la petición o a una cookie segura.")]
+
+
+# --- Campos de contraseña ---------------------------------------------------------------------------------
+
+_NOMBRE_CLAVE = re.compile(r"pass|pwd|clave|contrase", re.I)
+
+
+def campos_contrasena(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    salida = []
+    visibles = [f for f in ctx.recorrido.formularios
+                if any(t in ("text", "email", "tel") and _NOMBRE_CLAVE.search(n) for t, n in f.nombres)]
+    if visibles:
+        salida.append(hallazgo("campo-contrasena", visibles[0].pagina, titulo="Contraseñas que se ven al escribirlas",
+                               severidad=S.MEDIA, url=visibles[0].pagina, descripcion="Un campo de contraseña no usa "
+                               "type=password: se ve en pantalla y el navegador puede guardarla (ASVS 6.2.6).",
+                               evidencia={"paginas": sorted({f.pagina for f in visibles})[:5]},
+                               referencias=["CWE-549"], arreglo="Cambiar el campo a <input type=\"password\">."))
+    bloqueados = [f for f in ctx.recorrido.formularios if f.pegar_bloqueado]
+    if bloqueados:
+        salida.append(hallazgo("pegar-bloqueado", bloqueados[0].pagina, titulo="No deja pegar la contraseña",
+                               severidad=S.BAJA, url=bloqueados[0].pagina, descripcion="Impedir pegar obliga a usar "
+                               "contraseñas cortas y fáciles y estorba a los gestores de contraseñas (ASVS 6.2.7).",
+                               evidencia={"paginas": sorted({f.pagina for f in bloqueados})[:5]},
+                               arreglo="Quitar onpaste=\"return false\" del campo."))
+    return salida
+
+
+def websocket(ctx: ContextoWeb) -> list[HallazgoWeb]:
+    sin_cifrar = sorted({m.group(0) for r in ctx.recorrido.paginas.values()
+                         for m in re.finditer(r"ws://[\w.-]+[^\s\"'<>]*", r.cuerpo or "")})
+    if not sin_cifrar:
+        return []
+    return [hallazgo("websocket", ctx.dominio, titulo="WebSocket sin cifrar", severidad=S.MEDIA, url=ctx.base + "/",
+                     descripcion="La web abre conexiones ws:// en vez de wss:// (ASVS 4.4.1).",
+                     evidencia={"conexiones": sin_cifrar[:5]}, referencias=["CWE-319"],
+                     arreglo="Usar wss:// con el mismo certificado de la web.")]
+
+
 def tecnologias(ctx: ContextoWeb) -> dict:
     """Qué hay delante y detrás de la web (cortafuegos, servidor, gestor de contenidos)."""
     t = ctx.tecnologias
@@ -366,10 +551,23 @@ def tecnologias(ctx: ContextoWeb) -> dict:
     for gestor in ("Joomla", "Drupal", "PrestaShop", "Wix", "Shopify"):
         if re.search(gestor, textos, re.I):
             t.setdefault("gestor", gestor)
+    cuerpos = " ".join((r.cuerpo or "")[:100_000] for r in ctx.recorrido.paginas.values())
+    formularios = ctx.recorrido.formularios
+    t["aplica"] = {
+        "login": bool(t.get("wordpress")) or any("password" in f.campos for f in formularios),
+        "subidas": any("file" in f.campos for f in formularios),
+        "api": bool(re.search(r"/wp-json/|/api/|application/json", cuerpos + textos)),
+        "websocket": bool(re.search(r"wss?://", cuerpos)),
+        "tokens": bool(re.search(r"\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.", cuerpos)),
+        "oauth": bool(re.search(r"oauth|/authorize\?|client_id=", cuerpos + textos, re.I)),
+        "tienda": bool(re.search(r"woocommerce|prestashop|shopify|add-to-cart|carrito|checkout|finalizar-compra",
+                                 cuerpos + textos + " ".join(ctx.recorrido.saltadas), re.I)),
+    }
     return t
 
 
-GENERALES = [base, ficheros_expuestos, listado_carpetas, cookies, contenido_mixto, formularios, librerias]
+GENERALES = [base, ficheros_expuestos, listado_carpetas, cookies, contenido_mixto, formularios, librerias, hsts, csp,
+             cors, content_type, scripts_terceros, errores, datos_url, campos_contrasena, websocket]
 
 
 def ejecutar_todas(ctx: ContextoWeb, extra=()) -> tuple[list[HallazgoWeb], str]:

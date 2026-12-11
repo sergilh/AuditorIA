@@ -27,7 +27,9 @@ _PORTADA = """<!doctype html><html lang="es"><head><title>Gestoría Demo</title>
 <img src="/wp-content/uploads/2023/01/equipo.jpg"></body></html>"""
 
 _PAGINAS = {
-    "/servicios": "<html><body><h1>Servicios</h1><a href='/contacto/'>Pide cita</a></body></html>",
+    "/servicios": "<html><body><b>Warning</b>:  Undefined variable $precio in /var/www/html/wp-content/themes/"
+                  "astra/functions.php on line <b>212</b><h1>Servicios</h1><a href='/contacto/'>Pide cita</a>"
+                  "</body></html>",
     "/contacto": "<html><body><form action='/wp-json/contact-form-7/v1/contact-forms/5/feedback' method='post'>"
                  "<input type='text' name='nombre'><input type='email' name='correo'><textarea></textarea>"
                  "<input type='file' name='adjunto'></form></body></html>",
