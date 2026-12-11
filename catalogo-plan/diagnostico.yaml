@@ -1,0 +1,315 @@
+# Catálogo del diagnóstico de 5 partes (plan-diagnostico.md). Se carga desde catalogo-plan/.
+- id: GOB-01
+  area: gobierno
+  titulo: Análisis de riesgos
+  descripcion: La empresa sabe qué activos tiene, qué amenazas le afectan y qué hace con ellas, y lo revisa al menos una vez al año.
+  severidad_si_falla: alta
+  metodos: [entrevista]
+  preguntas:
+    - ¿Qué información y sistemas son imprescindibles para seguir trabajando?
+    - ¿Se ha hablado alguna vez de qué podría pasar si fallan, y se ha apuntado?
+  pruebas_aceptadas: [Documento de análisis de riesgos con fecha]
+  criterios:
+    cumple: Documento con activos, amenazas y responsables, revisado en el último año.
+    parcial: Hay una lista de activos, sin análisis de amenazas ni revisión.
+    no_cumple: No existe ningún análisis.
+  recomendacion: Hacer una lista de activos y amenazas de una página, con responsable y fecha de revisión.
+  esfuerzo: medio
+  referencias: {cis: ["1.1"], nist_csf: [ID.RA-01], nis2: ["21.2.a"], iso27001: [A.5.7]}
+
+- id: GOB-02
+  area: gobierno
+  titulo: Plan director de seguridad
+  descripcion: Existe un documento con objetivos, responsables y recursos de seguridad, aprobado por la dirección.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Hay un documento que diga quién responde de la seguridad y qué se quiere conseguir?
+  pruebas_aceptadas: [Documento firmado por dirección con fecha]
+  criterios:
+    cumple: Documento aprobado por dirección y revisado en el último año.
+    parcial: Hay responsables, sin documento aprobado.
+    no_cumple: Nadie responde de la seguridad.
+  recomendacion: Redactar un documento de dos páginas con objetivos, responsables y revisión anual, y firmarlo.
+  esfuerzo: bajo
+  referencias: {cis: ["15.1"], nist_csf: [GV.PO-01], nis2: ["21.2.a"], ens: [org.1]}
+
+- id: GOB-03
+  area: gobierno
+  titulo: Políticas básicas
+  descripcion: Existen políticas escritas de contraseñas, uso aceptable, copias y acceso, y se entregan al personal.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Hay escrito algo sobre contraseñas, uso de equipos y copias que se entregue a la plantilla?
+  pruebas_aceptadas: [Políticas firmadas o entregadas con fecha]
+  criterios:
+    cumple: Cuatro políticas escritas, entregadas y revisadas en el último año.
+    parcial: Alguna política escrita, no entregada.
+    no_cumple: No hay políticas escritas.
+  recomendacion: Usar las plantillas de INCIBE para contraseñas, uso aceptable, copias y acceso, y pedir firma de recepción.
+  esfuerzo: bajo
+  referencias: {cis: ["14.1"], nist_csf: [GV.PO-01], nis2: ["21.2.g"], ens: [org.2]}
+
+- id: GOB-04
+  area: gobierno
+  titulo: Formación del personal
+  descripcion: El personal recibe formación en seguridad al menos una vez al año, y hay constancia.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿El personal ha recibido alguna formación de seguridad en el último año? ¿Hay constancia?
+  pruebas_aceptadas: [Registro de asistencia o certificado de formación]
+  criterios:
+    cumple: Formación anual con registro de asistencia.
+    parcial: Formación puntual sin registro.
+    no_cumple: Nunca se ha formado al personal.
+  recomendacion: Una sesión anual de una hora con registro de asistencia y un simulacro de phishing.
+  esfuerzo: bajo
+  referencias: {cis: ["14.1"], nist_csf: [PR.AT-01], nis2: ["21.2.g"], ens: [op.exp.8]}
+
+- id: GOB-05
+  area: gobierno
+  titulo: Procedimiento de incidentes y brechas
+  descripcion: Existe un procedimiento para detectar, contener y notificar incidentes, incluida la brecha de datos a la AEPD en 72 horas.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - Si hoy alguien pierde un portátil con datos de clientes, ¿qué se hace y en cuánto tiempo?
+  pruebas_aceptadas: [Procedimiento escrito con responsables y plazo de 72 horas]
+  criterios:
+    cumple: Procedimiento escrito que incluye la notificación a la AEPD en 72 horas.
+    parcial: Hay procedimiento, sin plazo de notificación.
+    no_cumple: No hay procedimiento.
+  recomendacion: Escribir el procedimiento en una página con responsables, pasos y plazo de 72 horas para la AEPD.
+  esfuerzo: medio
+  referencias: {cis: ["17.4"], nist_csf: [RS.MA-01], nis2: ["21.2.b"], rgpd: ["33", "34"], ens: [op.exp.7]}
+
+- id: GOB-06
+  area: gobierno
+  titulo: Registro de actividades de tratamiento
+  descripcion: La empresa tiene un registro de qué datos personales trata, con qué fin y quién los recibe.
+  severidad_si_falla: media
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Hay una lista de qué datos personales se tratan, para qué y quién los tiene (gestoría, proveedores)?
+  pruebas_aceptadas: [Registro de actividades con fecha]
+  criterios:
+    cumple: Registro completo y revisado en el último año.
+    parcial: Lista incompleta.
+    no_cumple: No existe.
+  recomendacion: Hacer una tabla con cada tratamiento, su finalidad, su base legal y sus encargados.
+  esfuerzo: bajo
+  referencias: {rgpd: ["30"]}
+
+- id: ACC-01
+  area: identidad
+  titulo: Autenticación multifactor
+  descripcion: El correo y las cuentas de administración usan verificación en dos pasos.
+  severidad_si_falla: critica
+  metodos: [conector, entrevista]
+  preguntas:
+    - ¿Se pide un segundo factor al entrar al correo y a las cuentas de administración?
+  pruebas_aceptadas: [Captura de la política de MFA]
+  criterios:
+    cumple: MFA obligatorio en correo y administración.
+    parcial: MFA solo en administración.
+    no_cumple: Sin MFA.
+  recomendacion: Activar MFA para todas las cuentas, empezando por el correo y los administradores.
+  esfuerzo: bajo
+  referencias: {cis: ["6.3", "6.5"], nist_csf: [PR.AA-03], nis2: ["21.2.j"], ens: [op.acc.5]}
+
+- id: ACC-02
+  area: identidad
+  titulo: Cuentas inactivas y de antiguos empleados
+  descripcion: Las cuentas de personas que ya no están, o sin uso desde hace más de 45 días, se desactivan.
+  severidad_si_falla: alta
+  metodos: [conector, entrevista]
+  preguntas:
+    - ¿Cuándo fue la última revisión de cuentas del correo y de las aplicaciones?
+  pruebas_aceptadas: [Listado de cuentas con última fecha de uso]
+  criterios:
+    cumple: Sin cuentas inactivas de más de 45 días.
+    parcial: Alguna cuenta inactiva.
+    no_cumple: Cuentas de personas que ya no están.
+  recomendacion: Revisar cada seis meses y desactivar cuentas inactivas.
+  esfuerzo: bajo
+  referencias: {cis: ["5.3"], nist_csf: [PR.AA-05], nis2: ["21.2.i"], ens: [op.acc.4]}
+
+- id: EQU-01
+  area: equipos
+  titulo: Configuración de equipos
+  descripcion: Los equipos tienen disco cifrado, bloqueo de pantalla con clave y sistema con soporte vigente.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Los portátiles tienen el disco cifrado y se bloquean con clave al dejarlos?
+  pruebas_aceptadas: [Captura del estado de cifrado y del bloqueo]
+  criterios:
+    cumple: Todos los equipos con cifrado, bloqueo y sistema con soporte.
+    parcial: Algunos equipos sin cifrado o con sistema sin soporte.
+    no_cumple: Equipos sin cifrado ni bloqueo.
+  recomendacion: Activar BitLocker o FileVault y bloqueo automático, y retirar sistemas sin soporte.
+  esfuerzo: medio
+  referencias: {cis: ["4.1", "3.6"], nist_csf: [PR.DS-01], nis2: ["21.2.h"], ens: [mp.eq.2]}
+
+- id: EQU-02
+  area: equipos
+  titulo: Actualizaciones
+  descripcion: Los sistemas y aplicaciones se actualizan de forma automática o al menos cada mes.
+  severidad_si_falla: critica
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Las actualizaciones de Windows, macOS y los programas se instalan solas? ¿Cuál fue la última?
+  pruebas_aceptadas: [Captura de Windows Update o Ajustes de macOS]
+  criterios:
+    cumple: Actualizaciones automáticas y última instalada en el último mes.
+    parcial: Automáticas, sin revisar.
+    no_cumple: Sin actualizar desde hace meses.
+  recomendacion: Activar actualizaciones automáticas y revisar cada mes el parche pendiente.
+  esfuerzo: bajo
+  referencias: {cis: ["7.3", "7.4"], nist_csf: [PR.PS-02], nis2: ["21.2.e"], ens: [op.exp.4]}
+
+- id: EQU-03
+  area: equipos
+  titulo: Antivirus y protección
+  descripcion: Cada equipo tiene un antivirus o EDR activo y con firmas actuales.
+  severidad_si_falla: alta
+  metodos: [conector, prueba, entrevista]
+  preguntas:
+    - ¿Qué antivirus usan los equipos y se actualiza solo?
+  pruebas_aceptadas: [Captura del estado del antivirus]
+  criterios:
+    cumple: Antivirus activo en todos los equipos con firmas actuales.
+    parcial: Activo en algunos equipos.
+    no_cumple: Sin antivirus.
+  recomendacion: Usar el antivirus incluido con el sistema o un EDR, con actualización automática.
+  esfuerzo: bajo
+  referencias: {cis: ["10.1"], nist_csf: [DE.CM-09], nis2: ["21.2.b"], ens: [op.exp.3]}
+
+- id: COP-01
+  area: copias
+  titulo: Copias de seguridad
+  descripcion: Hay copias de los datos importantes, con frecuencia adecuada, cifradas y fuera de la red de trabajo.
+  severidad_si_falla: critica
+  metodos: [prueba, entrevista, conector]
+  preguntas:
+    - ¿Qué datos se copian, cada cuánto, y dónde se guardan las copias?
+  pruebas_aceptadas: [Captura de la configuración de copias]
+  criterios:
+    cumple: Copias diarias o semanales, cifradas y separadas de la red de trabajo.
+    parcial: Copias, sin cifrado o sin separación.
+    no_cumple: Sin copias.
+  recomendacion: Copia diaria de los datos clave en un disco o servicio separado de la red.
+  esfuerzo: medio
+  referencias: {cis: ["11.2", "11.3"], nist_csf: [PR.DS-11], nis2: ["21.2.c"], ens: [mp.info.9]}
+
+- id: COP-02
+  area: copias
+  titulo: Prueba de restauración y continuidad
+  descripcion: Se prueba la restauración de las copias y existe un plan de recuperación con plazos.
+  severidad_si_falla: alta
+  metodos: [prueba, entrevista]
+  preguntas:
+    - ¿Alguna vez se ha restaurado una copia para comprobar que funciona?
+  pruebas_aceptadas: [Acta de la prueba de restauración con fecha]
+  criterios:
+    cumple: Prueba de restauración en el último año y plan de recuperación.
+    parcial: Copias sin prueba.
+    no_cumple: Nunca se han probado.
+  recomendacion: Restaurar una copia al año y anotar el tiempo que tarda.
+  esfuerzo: bajo
+  referencias: {cis: ["11.4"], nist_csf: [RC.RP-01], nis2: ["21.2.c"], ens: [op.cont.3]}
+
+- id: MAI-01
+  area: correo
+  titulo: Autenticación del correo (SPF, DKIM, DMARC)
+  descripcion: El dominio publica SPF, DKIM y DMARC con política de rechazo, para evitar suplantaciones.
+  severidad_si_falla: critica
+  metodos: [escaneo]
+  criterios:
+    cumple: SPF, DKIM y DMARC con p=quarantine o p=reject.
+    parcial: SPF y DKIM, DMARC sin política de bloqueo.
+    no_cumple: Sin SPF ni DMARC.
+  recomendacion: Publicar SPF, DKIM y DMARC con p=quarantine y subir a reject tras una revisión.
+  esfuerzo: bajo
+  referencias: {cis: ["9.5"], nist_csf: [PR.PS-01], nis2: ["21.2.d"], ens: [mp.com.3]}
+
+- id: EXT-01
+  area: exposicion
+  titulo: Web, certificado y puertos visibles desde fuera
+  descripcion: La web usa TLS moderno, cabeceras de seguridad y no deja puertos de administración visibles desde internet.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  criterios:
+    cumple: TLS moderno, cabeceras correctas y sin puertos de administración abiertos.
+    parcial: Alguna cabecera o un protocolo antiguo.
+    no_cumple: Puertos de administración visibles o TLS roto.
+  recomendacion: Cerrar los puertos de administración en el cortafuegos y corregir TLS y cabeceras.
+  esfuerzo: medio
+  referencias: {cis: ["4.4", "9.2"], nist_csf: [PR.PS-01], nis2: ["21.2.h"], ens: [op.exp.2]}
+
+- id: COM-01
+  area: comunicaciones
+  titulo: Acceso remoto y Wi-Fi
+  descripcion: El acceso remoto usa VPN o equivalente con MFA, y la Wi-Fi de empresa tiene contraseña propia y separada de la de invitados.
+  severidad_si_falla: alta
+  metodos: [entrevista, prueba]
+  preguntas:
+    - ¿Cómo se conecta el personal desde casa? ¿Hay una Wi-Fi para invitados separada?
+  pruebas_aceptadas: [Captura de la configuración de VPN o Wi-Fi]
+  criterios:
+    cumple: Acceso remoto con VPN y MFA, y Wi-Fi de invitados separada.
+    parcial: Acceso remoto sin MFA o sin separación de Wi-Fi.
+    no_cumple: Acceso remoto sin protección.
+  recomendacion: Usar VPN o acceso con MFA y separar la Wi-Fi de invitados.
+  esfuerzo: medio
+  referencias: {cis: ["12.7"], nist_csf: [PR.AA-03], nis2: ["21.2.d"], ens: [op.acc.6]}
+
+- id: INF-01
+  area: datos
+  titulo: Cifrado y borrado de datos sensibles
+  descripcion: Los datos sensibles se cifran en reposo y en tránsito, y se borran de forma segura cuando ya no hacen falta.
+  severidad_si_falla: alta
+  metodos: [entrevista, prueba]
+  preguntas:
+    - ¿Qué datos sensibles guardan y cómo se borran cuando ya no sirven?
+  pruebas_aceptadas: [Captura del cifrado o procedimiento de borrado]
+  criterios:
+    cumple: Cifrado en reposo y en tránsito, y borrado documentado.
+    parcial: Cifrado parcial.
+    no_cumple: Sin cifrado ni borrado.
+  recomendacion: Cifrar los equipos y los envíos de datos sensibles, y documentar cómo se borran.
+  esfuerzo: medio
+  referencias: {cis: ["3.11"], nist_csf: [PR.DS-01], nis2: ["21.2.h"], rgpd: ["32"], ens: [mp.info.3]}
+
+- id: LEG-01
+  area: legal
+  titulo: Aviso legal y cookies
+  descripcion: La web tiene aviso legal con datos de la empresa y pide consentimiento antes de cookies no esenciales.
+  severidad_si_falla: alta
+  metodos: [escaneo]
+  criterios:
+    cumple: Aviso legal completo y cookies con consentimiento previo.
+    parcial: Aviso legal sin datos completos o cookies sin consentimiento claro.
+    no_cumple: Sin aviso legal ni consentimiento.
+  recomendacion: Completar el aviso legal y usar un gestor de cookies con consentimiento previo.
+  esfuerzo: bajo
+  referencias: {rgpd: ["7"], iso27001: []}
+
+- id: IA-01
+  area: ia
+  titulo: Uso de herramientas de inteligencia artificial
+  descripcion: La empresa conoce qué herramientas de IA usa, qué datos reciben y tiene una norma de uso.
+  severidad_si_falla: media
+  metodos: [entrevista]
+  preguntas:
+    - ¿Usa alguien herramientas de IA para trabajar? ¿Se les dan datos de clientes?
+  pruebas_aceptadas: [Lista de herramientas de IA con norma de uso]
+  criterios:
+    cumple: Lista de herramientas y norma de uso entregada.
+    parcial: Se usa IA sin lista ni norma.
+    no_cumple: Se usa IA con datos sensibles sin control.
+  recomendacion: Hacer una lista de herramientas permitidas y una norma de uso de una página.
+  esfuerzo: bajo
+  referencias: {ens: [op.exp.2]}
