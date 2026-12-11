@@ -4,6 +4,14 @@ Todo el diagnóstico se hace a distancia. Nadie va a la oficina del cliente: ni 
 de Almaia. El cliente solo participa en una sesión de asistencia remota (o una llamada) y
 en su portal.
 
+## Decisiones de la metodología
+
+- **Quién lanza la sonda:** el consultor de Almaia, en la sesión remota, con el administrador del cliente presente para dar el permiso. Ni el cliente ni su informático la lanzan solos.
+- **Orden de los modelos:** primero la nube (Microsoft 365 y Google, con consentimiento en su portal), y solo después el colector para lo que no se ve desde fuera. Lo que el cliente no tenga, sale como «no aplica».
+- **Consentimiento:** la autorización firmada se genera por código y se firma en el portal. La IA responde preguntas, pero no redacta ni negocia la autorización.
+- **Sin agentes permanentes:** nada queda instalado en los equipos del cliente.
+- **Primer cliente:** un piloto con una empresa que lo acepte a sabiendas.
+
 ## Principios
 
 1. **Autorización antes que nada.** Sin autorización firmada que cubra dominios, redes y equipos,
@@ -21,8 +29,8 @@ en su portal.
 | --- | --- | --- |
 | 0. Preparación | Se firma la autorización y se fijan dominios, redes y equipos. Se acuerda la hora de la sesión. | Consultor y cliente, por correo |
 | 1. Escaneo externo | Correo, DNS, web y exposición pública, sin credenciales. | Solo la herramienta |
-| 2. Microsoft 365 / Google | Consentimiento en el navegador del cliente y lectura de Defender, Intune y Workspace. | Cliente (un clic) |
-| 3. Sonda | En la sesión remota, el cliente ejecuta `IniciarSonda.bat` en un equipo de la oficina. La sonda lee la red y los Windows. | Cliente pulsa «Permitir» y acepta; consultor guía |
+| 2. Microsoft 365 / Google | Consentimiento en el portal del cliente y lectura de Defender, Intune y Workspace. | Cliente (un clic) |
+| 3. Sonda | En la sesión remota, el consultor lanza `IniciarSonda.bat` en un equipo de la oficina, con el administrador del cliente presente. La sonda lee la red y los Windows. | Consultor lanza; cliente da el permiso |
 | 4. Linux y Mac | Por SSH desde la sonda, con una cuenta de solo lectura. | Cliente da la cuenta; consultor lanza |
 | 5. Filtraciones | Búsqueda de correos del dominio en bases públicas. | Solo la herramienta |
 | 6. Entrevista | Preguntas solo de lo que no se pudo comprobar. | Cliente, en la sesión o en su portal |
