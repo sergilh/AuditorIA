@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from auditoria import arreglos
 from auditoria import __version__
 from auditoria.catalogo import AREAS as NOMBRE_AREA
 from auditoria.catalogo import ORDEN_AREAS
@@ -394,6 +395,7 @@ def generar_informe(d: DatosInforme) -> str:
     w("")
 
     # 6. Anexo técnico
+    arreglos_listos = arreglos.arreglos(d.dominio, d.hallazgos) if d.dominio else {}
     w("## 6. Anexo técnico")
     w("")
     for c in todos:
@@ -414,6 +416,10 @@ def generar_informe(d: DatosInforme) -> str:
             w(f"- {det}")
         if e in (Estado.NO_CUMPLE, Estado.PARCIAL, Estado.NO_EVALUADO):
             w(f"\n**Recomendación:** {c.recomendacion}")
+        if listo := arreglos_listos.get(c.id):
+            w("")
+            for linea in arreglos.markdown(listo):
+                w(linea)
         refs = c.referencias
         partes = [f"{n} {', '.join(v)}" for n, v in (("CIS", refs.cis), ("NIST CSF", refs.nist_csf),
                                                      ("NIS2", refs.nis2), ("RGPD", refs.rgpd), ("ENS", refs.ens),

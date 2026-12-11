@@ -30,6 +30,9 @@ li { margin: 4px 0; }
 li::marker { color: var(--morado); }
 strong { font-weight: 600; }
 em { color: var(--suave); }
+pre.copiar { margin: 6px 0 12px; padding: 10px 14px; background: #1d1a29; color: #f3eefc; border-radius: 10px;
+             font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap;
+             word-break: break-all; break-inside: avoid; }
 blockquote { margin: 14px 0; padding: 12px 16px; background: var(--lila); border-left: 3px solid var(--morado);
              border-radius: 0 10px 10px 0; color: var(--morado-oscuro); }
 table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 12px 0 22px; font-size: 13.5px;
@@ -221,7 +224,14 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False, cabecer
         linea = lineas[i]
         cifras = _CIFRAS.match(linea.strip())
         grafico = _GRAFICO.match(linea.strip())
-        if linea.startswith("# "):
+        if linea.startswith("```"):  # bloque para copiar (arreglos listos): se escapa todo, sin formato
+            codigo = []
+            i += 1
+            while i < len(lineas) and not lineas[i].startswith("```"):
+                codigo.append(lineas[i])
+                i += 1
+            salida.append(f'<pre class="copiar"><code>{html.escape(chr(10).join(codigo))}</code></pre>')
+        elif linea.startswith("# "):
             meta = []
             while i + 1 < len(lineas) and not lineas[i + 1].startswith("## "):
                 i += 1
@@ -276,7 +286,7 @@ def markdown_a_html(md: str, titulo: str, documento_corto: bool = False, cabecer
             salida.append(f"<blockquote>{_en_linea(linea[2:])}</blockquote>")
         elif linea.strip():
             parrafo = [linea]
-            while i + 1 < len(lineas) and lineas[i + 1].strip() and not re.match(r"^(#|\||- |> |<!--)", lineas[i + 1]):
+            while i + 1 < len(lineas) and lineas[i + 1].strip() and not re.match(r"^(#|\||- |> |<!--|```)", lineas[i + 1]):
                 i += 1
                 parrafo.append(lineas[i])
             salida.append("<p>" + "<br>".join(_en_linea(p.rstrip()) for p in parrafo) + "</p>")
