@@ -121,3 +121,84 @@ def test_informe_con_agentes_y_cli(base, catalogo, tmp_path):
     assert main(["informe", "--agentes", str(tmp_path / "gestoria-demo.es.auditoria.json"),
                  "--dominio", "gestoria-demo.es", "--salida", str(tmp_path / "gestoria-demo.es.md")]) == 0
     assert "Resumen para el gerente." in (tmp_path / "gestoria-demo.es.md").read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------------ verificador (fase «demostrar» de Aikido)
+
+def test_verificador_quita_lo_que_no_se_sostiene(base, catalogo):
+    inst, _, hallazgos, riesgos, acciones = base
+    agentes = [
+        {"agente": "red", "titulo": "Cámara con Telnet", "descripcion": "Telnet abierto.", "gravedad": "alta",
+         "citas": ["recolector/pc-recepcion/servicios"]},
+        {"agente": "red", "titulo": "Toda la red comprometida", "descripcion": "Exagerado.", "gravedad": "critica",
+         "citas": ["recolector/pc-recepcion/servicios"]},
+        {"agente": "red", "titulo": "Sin citas válidas", "descripcion": "x", "gravedad": "media",
+         "citas": ["inventada/9"]},
+    ]
+    verificador = Guion([{"veredictos": [
+        {"id": "a0", "sostenido": True, "motivo": "Se ve en la evidencia."},
+        {"id": "a1", "sostenido": False, "motivo": "Generaliza a partir de un solo equipo."},
+        {"id": "n0", "sostenido": True, "motivo": "Se ve."}]}])
+    redactor = Guion([{"resumen": "Resumen.", "puntos_clave": [], "controles_citados": []}])
+    modelos = {"analista_riesgos": Guion([analista(riesgos)]), "verificador": verificador, "redactor": redactor,
+               "revisor": Guion([{"aprobado": True, "problemas": []}])}
+    config = Config.cargar()
+    c = cerrar(inst, catalogo, hallazgos, riesgos, acciones, agentes, modelos, config.cierre, Gasto(5, config.precios))
+    assert c.estado == "ok"
+    v = c.verificacion
+    assert v["estado"] == "hecha" and v["confirmados"] == 2
+    assert {(d["titulo"], d["motivo"]) for d in v["descartados"]} == {
+        ("Sin citas válidas", "no cita evidencias existentes"),
+        ("Toda la red comprometida", "Generaliza a partir de un solo equipo.")}
+    assert [x["nombre"] for x in c.riesgos_extra] == ["Ransomware desde PC-RECEPCION"]
+    # El verificador recibe el contenido de las evidencias citadas, no solo su id.
+    assert "EVIDENCIA" in verificador.peticiones[0] and "Sin citas válidas" not in verificador.peticiones[0]
+    # El redactor ya no ve lo descartado.
+    assert "Toda la red comprometida" not in redactor.peticiones[0] and "Cámara con Telnet" in redactor.peticiones[0]
+
+
+def test_sin_veredicto_no_se_da_por_bueno(base, catalogo):
+    inst, _, hallazgos, riesgos, acciones = base
+    modelos = {"analista_riesgos": Guion([analista(riesgos)]), "verificador": Guion([{"veredictos": []}]),
+               "redactor": Guion([{"resumen": "R.", "puntos_clave": [], "controles_citados": []}]),
+               "revisor": Guion([{"aprobado": True, "problemas": []}])}
+    config = Config.cargar()
+    c = cerrar(inst, catalogo, hallazgos, riesgos, acciones, [], modelos, config.cierre, Gasto(5, config.precios))
+    assert not c.riesgos_extra and c.verificacion["descartados"][0]["motivo"] == "sin veredicto del verificador"
+
+
+def test_sin_verificador_configurado_funciona_como_antes(base, catalogo):
+    inst, _, hallazgos, riesgos, acciones = base
+    modelos = {"analista_riesgos": Guion([analista(riesgos)]),
+               "redactor": Guion([{"resumen": "R.", "puntos_clave": [], "controles_citados": []}]),
+               "revisor": Guion([{"aprobado": True, "problemas": []}])}
+    config = Config.cargar()
+    c = cerrar(inst, catalogo, hallazgos, riesgos, acciones, [], modelos, config.cierre, Gasto(5, config.precios))
+    assert c.verificacion == {"estado": "no_configurado"} and len(c.riesgos_extra) == 1
+
+
+def test_informe_quita_los_descartados_y_lo_dice(base, catalogo, tmp_path):
+    inst, previos, hallazgos, riesgos, acciones = base
+    config = Config.cargar()
+    resultado = auditar(inst, catalogo, config, None, previos)
+    resultado.informes[0].riesgos = [
+        {"titulo": "Cámara con Telnet", "descripcion": "Abierto.", "gravedad": "alta",
+         "citas": ["recolector/pc-recepcion/servicios"]},
+        {"titulo": "Exagerado", "descripcion": "x", "gravedad": "critica", "citas": ["recolector/pc-recepcion/servicios"]}]
+    modelos = {"analista_riesgos": Guion([{"explicaciones": [], "escenarios": []}]),
+               "verificador": Guion([{"veredictos": [{"id": "a0", "sostenido": True, "motivo": "ok"},
+                                                     {"id": "a1", "sostenido": False, "motivo": "no"}]}]),
+               "redactor": Guion([{"resumen": "R.", "puntos_clave": [], "controles_citados": []}]),
+               "revisor": Guion([{"aprobado": True, "problemas": []}])}
+    resultado.cierre = _cierre_auditoria(tmp_path, "gestoria-demo.es", inst, catalogo, config, previos, resultado,
+                                         modelos)
+    resultado.guardar(tmp_path / "a.json")
+    ag = cargar_para_informe(tmp_path / "a.json")
+    texto = generar_informe(DatosInforme("Gestoría", "gestoria-demo.es", catalogo, hallazgos, riesgos, acciones,
+                                         agentes=ag))
+    assert "Cámara con Telnet" in texto and "**Exagerado**" not in texto
+    assert "verificador independiente" in texto and "se han descartado 1" in texto
+
+
+def test_agentes_yaml_tiene_verificador():
+    assert "verificador" in Config.cargar().cierre

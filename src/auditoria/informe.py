@@ -299,6 +299,12 @@ def generar_informe(d: DatosInforme) -> str:
         for x in sorted(ag["riesgos_agentes"], key=lambda x: orden.index(x.get("gravedad", "baja"))):
             w(f"- **[{x.get('gravedad')}] {x.get('titulo')}**: {x.get('descripcion')}")
         w("")
+    ver = ag.get("verificacion") or {}
+    if ver.get("estado") == "hecha" and (ag.get("riesgos_agentes") or ag.get("riesgos_extra") or ver.get("descartados")):
+        n = len(ver.get("descartados", []))
+        w(f"*Cada riesgo de esta sección lo ha vuelto a comprobar un verificador independiente (IA) solo con las "
+          f"evidencias que cita; {'no se ha descartado ninguno' if not n else f'se han descartado {n} que no se sostenían'}.*")
+        w("")
 
     # 4. Plan de acción
     w("## 4. Plan de acción")

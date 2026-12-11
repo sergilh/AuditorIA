@@ -1663,9 +1663,12 @@ def _cierre_auditoria(base, dominio, inst, catalogo, config, previos, resultado,
         modelos = {papel: ModeloClaude(modelo=c["modelo"]) for papel, c in config.cierre.items()}
     gasto = Gasto(config.presupuesto, config.precios)
     gasto.total = resultado.coste
-    print("\nCierre: analista de riesgos, redactor y revisor de calidad...")
+    print("\nCierre: analista de riesgos, verificador, redactor y revisor de calidad...")
     cierre = cerrar(inst, catalogo, hallazgos, riesgos, acciones, resultado.riesgos(), modelos, config.cierre, gasto)
     resultado.coste += cierre.coste
+    ver = cierre.verificacion
+    if ver.get("estado") == "hecha":
+        print(f"  Verificador: {ver['confirmados']} riesgos confirmados, {len(ver['descartados'])} descartados")
     print(f"  {cierre.estado} · {len(cierre.riesgos_extra)} riesgos propios de la empresa · {cierre.coste:.3f} $"
           f"{' · ' + cierre.error if cierre.error else ''}")
     return cierre
