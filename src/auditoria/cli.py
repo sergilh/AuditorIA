@@ -1566,6 +1566,223 @@ def _hay_datos_nuevos(base, dominio, instantanea) -> bool:
     return any(c.exists() and c.stat().st_mtime > limite for c in candidatos)
 
 
+def _cmd_seguridad_web(args) -> int:
+    """Servicio de seguridad web: revisión sin atacar, verificador, revisión humana e informe."""
+    from pathlib import Path
+
+    from auditoria import registro
+    from auditoria.seguridad_web import alcance as alc
+    from auditoria.seguridad_web import informe as inf
+    from auditoria.seguridad_web import motores, revision, servicio
+    from auditoria.seguridad_web.modelos import Severidad
+
+    carpeta = Path(args.carpeta)
+    dominio = "gestoria-demo.es" if args.demo and not args.dominio else _dominio_cliente(args.dominio)
+    if not dominio:
+        print("Falta el dominio.", file=sys.stderr)
+        return 2
+    accion = args.accion
+
+    if accion == "motores":
+        for m in motores.MOTORES.values():
+            print(f"- {m.nombre}: {m.descripcion} [{'disponible' if m.disponible else 'pendiente'}]"
+                  + (f"\n    {m.motivo}" if m.motivo else ""))
+        return 0
+
+    if accion == "parar":
+        ruta = alc.ruta_parada(carpeta, dominio)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text("parar\n", encoding="utf-8")
+        registro.registrar(carpeta, "seguridad-web: parada", dominio)
+        print(f"Parada pedida: la revisión de {dominio} se detiene antes de su próxima petición.")
+        return 0
+
+    if accion == "verificar":
+        from auditoria.escaneo.resolutor import ErrorDNS, ResolutorDNS
+
+        nombre, valor = alc.registro_txt(carpeta, dominio)
+        try:
+            ok = alc.dominio_verificado(ResolutorDNS(), carpeta, dominio)
+        except ErrorDNS as exc:
+            print(f"No se pudo consultar el DNS: {exc}", file=sys.stderr)
+            return 1
+        print(f"Registro que debe añadir el cliente en su DNS:\n  Tipo: TXT\n  Nombre: {nombre}\n  Valor: {valor}")
+        print("Estado: " + ("VERIFICADO" if ok else "todavía no aparece (puede tardar unos minutos)."))
+        return 0 if ok else 1
+
+    if accion == "analizar":
+        extra = [h.strip() for h in (args.hosts or "").split(",") if h.strip()]
+        try:
+            alcance = alc.Alcance(dominio, extra)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        parada = alc.ruta_parada(carpeta, dominio)
+        if parada.exists():
+            parada.unlink()
+        if args.demo:
+            from auditoria.seguridad_web.demo import (KEV_DEMO, FuenteWordPressDemo, ResolutorSeguridadDemo,
+                                                      WebSeguridadDemo)
+
+            print("    (DEMOSTRACIÓN: web ficticia, no se conecta a internet)")
+            base, fuente, kev, resolutor = WebSeguridadDemo(), FuenteWordPressDemo(), KEV_DEMO, \
+                ResolutorSeguridadDemo()
+            verificacion, dormir = "demostración", (lambda _s: None)
+        else:
+            from auditoria.escaneo.fuentes import ClienteWebReal
+            from auditoria.escaneo.resolutor import ErrorDNS, ResolutorDNS
+            from auditoria.recolector.vulnerabilidades_red import ErrorNVD, FuenteNVD
+            from auditoria.seguridad_web.wordpress import FuenteWordPressReal
+
+            if not _autorizado(carpeta, dominio, "la web"):
+                return 2
+            if extra:
+                from auditoria.entrevista.entrevistador import Sesion
+
+                texto = (Sesion.abrir(carpeta / f"{dominio}.sesion.json", dominio).perfil or {}).get(
+                    "autorizacion", {}).get("alcance", "").lower()
+                fuera = [h for h in extra if h.lower() not in texto]
+                if fuera:
+                    print(f"No figuran en el alcance firmado: {', '.join(fuera)}. Añádelos a la autorización.",
+                          file=sys.stderr)
+                    return 2
+            resolutor = ResolutorDNS()
+            try:
+                verificado = alc.dominio_verificado(resolutor, carpeta, dominio)
+            except ErrorDNS as exc:
+                print(f"No se pudo consultar el DNS: {exc}", file=sys.stderr)
+                return 1
+            if not verificado:
+                nombre, valor = alc.registro_txt(carpeta, dominio)
+                print(f"El dominio no está verificado. El cliente tiene que añadir en su DNS un registro TXT "
+                      f"{nombre} con el valor {valor} (ver `seguridad-web verificar {dominio}`).", file=sys.stderr)
+                return 2
+            base = ClienteWebReal(tiempo_limite=15, solo_publicas=True, agente=alc.AGENTE)
+            fuente = FuenteWordPressReal(carpeta / "cache")
+            if not fuente.clave:
+                print("AVISO: sin AUDITORIA_WORDFENCE_CLAVE no se consultan las vulnerabilidades de WordPress; solo "
+                      "se avisa de lo desactualizado.", file=sys.stderr)
+            try:
+                kev = FuenteNVD(carpeta / "cache").kev()
+            except ErrorNVD as exc:
+                print(f"AVISO: sin catálogo KEV ({exc}).", file=sys.stderr)
+                kev = set()
+            verificacion, dormir = f"registro TXT {alc.NOMBRE_TXT}.{dominio} comprobado", None
+        print(f"Revisando {', '.join(alcance.hosts)} a {args.ritmo:g} peticiones/s como mucho (tope "
+              f"{args.max_peticiones}). Para parar: Ctrl+C o `seguridad-web parar {dominio}` en otra ventana.")
+        res = servicio.analizar(dominio, base, alcance, resolutor, fuente_wp=fuente, kev=kev, parada=parada,
+                                por_segundo=args.ritmo, max_peticiones=args.max_peticiones,
+                                previo=servicio.abrir(carpeta, dominio), demo=args.demo, verificacion=verificacion,
+                                dormir=dormir)
+        ruta = servicio.guardar(carpeta, res)
+        registro.registrar(carpeta, "seguridad-web: análisis", dominio, f"{res.peticiones} peticiones")
+        print(servicio.resumen_texto(res))
+        print(f"\nGuardado en {ruta}. Siguiente paso: `seguridad-web revisar {dominio}`.")
+        return 0
+
+    res = servicio.abrir(carpeta, dominio)
+    if res is None:
+        print(f"No hay revisión de {dominio}: lanza antes `seguridad-web analizar {dominio}`.", file=sys.stderr)
+        return 2
+
+    if accion == "estado":
+        print(servicio.resumen_texto(res))
+        return 0
+
+    if accion == "importar":
+        if not args.fichero:
+            print("Indica el fichero a importar (SARIF o JSON).", file=sys.stderr)
+            return 2
+        try:
+            nuevos, avisos = motores.importar(Path(args.fichero).read_text(encoding="utf-8"), args.motor,
+                                              alc.Alcance(dominio, res.hosts[2:] if len(res.hosts) > 2 else []))
+        except (OSError, ValueError) as exc:
+            print(f"No se pudo importar: {exc}", file=sys.stderr)
+            return 2
+        ids = {h.id for h in res.hallazgos}
+        res.hallazgos += [h for h in nuevos if h.id not in ids]
+        for a in avisos:
+            print(a)
+        servicio.guardar(carpeta, res)
+        registro.registrar(carpeta, f"seguridad-web: importar {args.motor}", dominio, Path(args.fichero).name)
+        print(f"Importados {len(nuevos)} hallazgo(s) de {args.motor}, pendientes de revisión humana.")
+        return 0
+
+    if accion == "revisar":
+        revisor = args.revisor or input("Tu nombre (queda en el informe): ").strip()
+        if not revisor:
+            print("La revisión necesita el nombre de quien revisa.", file=sys.stderr)
+            return 2
+        por_id = {h.id: h for h in res.hallazgos}
+        lotes = [(args.aprobar, True), (args.descartar, False)]
+        no_interactivo = any(x for x, _ in lotes) or args.respuestas
+        for lista, aprobar in lotes:
+            for hid in [x.strip() for x in (lista or "").split(",") if x.strip()]:
+                if hid not in por_id:
+                    print(f"No existe el hallazgo {hid}.", file=sys.stderr)
+                    return 2
+                revision.decidir(por_id[hid], aprobar, revisor, args.nota or "")
+        if args.respuestas:
+            manuales = {m.id: m for m in res.manuales}
+            for par in args.respuestas.split(","):
+                clave, _, valor = par.partition("=")
+                if clave.strip() not in manuales:
+                    print(f"No existe la comprobación {clave.strip()}.", file=sys.stderr)
+                    return 2
+                revision.responder_manual(res, manuales[clave.strip()], valor, revisor)
+        if not no_interactivo:
+            for h in res.ordenados():
+                if h.revision.estado.value != "pendiente":
+                    continue
+                print(f"\n[{h.severidad.value.upper()}] {h.titulo}  ({h.id}, motor {h.motor})\n  {h.descripcion}")
+                if h.url:
+                    print(f"  Dónde: {h.url}")
+                print("  " + {True: "Confirmado por el verificador: " + h.confirmacion, None: "Sin confirmación "
+                              "automática: compruébalo tú (navegador o panel)."}.get(h.confirmado, ""))
+                while True:
+                    r = input("  [a]probar, [d]escartar, [g]ravedad, [s]altar: ").strip().lower()
+                    if r in ("a", "d"):
+                        revision.decidir(h, r == "a", revisor, input("  Nota (opcional): "))
+                        break
+                    if r == "g":
+                        g = input("  Gravedad (critica/alta/media/baja): ").strip().lower()
+                        if g in [s.value for s in Severidad]:
+                            revision.decidir(h, True, revisor, input("  Nota (opcional): "), Severidad(g))
+                            break
+                    if r == "s":
+                        break
+            for m in res.manuales_pendientes():
+                while True:
+                    r = input(f"\n{m.pregunta} (s/n/ns/na, en blanco para saltar): ").strip().lower()
+                    if not r:
+                        break
+                    try:
+                        revision.responder_manual(res, m, {"na": "no_aplica"}.get(r, r), revisor,
+                                                  input("  Nota (opcional): "))
+                        break
+                    except ValueError as exc:
+                        print(f"  {exc}")
+        servicio.guardar(carpeta, res)
+        registro.registrar(carpeta, "seguridad-web: revisión humana", dominio, revisor)
+        ok, motivo = revision.puede_entregarse(res)
+        print("\nRevisión completa: ya se puede sacar el informe." if ok else f"\n{motivo}")
+        return 0
+
+    if accion == "informe":
+        ok, motivo = revision.puede_entregarse(res)
+        if not ok and not args.borrador:
+            print(f"{motivo} (o saca un borrador con --borrador, que no se puede entregar).", file=sys.stderr)
+            return 2
+        empresa = args.empresa or ""
+        destino = carpeta / f"{dominio}.seguridad-web{'.borrador' if not ok else ''}.html"
+        cifrado.escribir_texto(destino, inf.html(res, empresa, borrador=not ok))
+        registro.registrar(carpeta, "seguridad-web: informe", dominio, destino.name)
+        print(f"Informe guardado en {destino}")
+        return 0
+    print(f"Acción desconocida: {accion}", file=sys.stderr)
+    return 2
+
+
 def _cmd_auditar(args) -> int:
     """Auditoría multiagente sobre la instantánea de evidencias."""
     from pathlib import Path
@@ -1963,6 +2180,26 @@ def main(argv: list[str] | None = None) -> int:
     ls.add_argument("--carpeta", default="informes", help="Dónde se guardan los contactos que aceptan")
     ls.add_argument("--prueba", action="store_true", help="Sin correo: el código vuelve en la respuesta (solo local)")
     ls.set_defaults(func=_cmd_lite_servidor)
+    sw = sub.add_parser("seguridad-web", help="Seguridad web: revisión sin atacar, verificador, revisión humana e "
+                        "informe (acciones: verificar, analizar, estado, revisar, importar, informe, parar, motores)")
+    sw.add_argument("accion", choices=["verificar", "analizar", "estado", "revisar", "importar", "informe", "parar",
+                                       "motores"])
+    sw.add_argument("dominio", nargs="?")
+    sw.add_argument("fichero", nargs="?", help="Con importar: informe SARIF o JSON de otro motor")
+    sw.add_argument("--demo", action="store_true", help="Web ficticia con fallos típicos (sin conexión)")
+    sw.add_argument("--carpeta", default="informes", help="Carpeta del cliente")
+    sw.add_argument("--hosts", help="Subdominios extra (tienen que figurar en la autorización), separados por comas")
+    sw.add_argument("--ritmo", type=float, default=2.0, help="Peticiones por segundo como mucho (0,1 a 5)")
+    sw.add_argument("--max-peticiones", type=int, default=400, help="Tope de peticiones de la revisión")
+    sw.add_argument("--motor", default="externo", help="Con importar: daybreak, codex-security u otro nombre")
+    sw.add_argument("--revisor", help="Con revisar: tu nombre")
+    sw.add_argument("--aprobar", help="Con revisar: ids a aprobar, separados por comas")
+    sw.add_argument("--descartar", help="Con revisar: ids a descartar, separados por comas")
+    sw.add_argument("--nota", help="Con revisar: nota para los ids indicados")
+    sw.add_argument("--respuestas", help="Con revisar: comprobaciones con el cliente, p. ej. doble-factor=no,copias=si")
+    sw.add_argument("--borrador", action="store_true", help="Con informe: sacar borrador aunque falte revisión")
+    sw.add_argument("--empresa", help="Con informe: nombre de la empresa")
+    sw.set_defaults(func=_cmd_seguridad_web)
     au = sub.add_parser("auditar", help="Auditoría con un agente de IA por área sobre la instantánea de evidencias")
     au.add_argument("dominio")
     au.add_argument("--carpeta", default="informes", help="Carpeta del diagnóstico")
