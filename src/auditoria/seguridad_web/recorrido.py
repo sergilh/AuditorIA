@@ -26,6 +26,8 @@ class Formulario:
     accion: str
     metodo: str
     campos: list[str]  # tipos de campo (text, password, email, file...)
+    nombres: list[tuple[str, str]] = field(default_factory=list)  # (tipo, nombre) de cada campo
+    pegar_bloqueado: bool = False  # algún campo de contraseña impide pegar (onpaste)
 
 
 @dataclass
@@ -35,6 +37,7 @@ class Recorrido:
     recursos: set[str] = field(default_factory=set)  # scripts, estilos, imágenes, iframes (URL absolutas)
     recursos_por_pagina: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # (etiqueta, URL)
     meta_generator: list[str] = field(default_factory=list)
+    con_integridad: set[str] = field(default_factory=set)  # scripts y estilos con atributo integrity (SRI)
     saltadas: list[str] = field(default_factory=list)
     errores: list[str] = field(default_factory=list)
     parado: str = ""
@@ -47,10 +50,13 @@ class _Analizador(HTMLParser):
         self.recursos: list[tuple[str, str]] = []
         self.formularios: list[dict] = []
         self.generator: list[str] = []
+        self.integridad: list[str] = []
         self._form: dict | None = None
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
+        if tag in ("script", "link") and a.get("integrity") and (a.get("src") or a.get("href")):
+            self.integridad.append(a.get("src") or a.get("href"))
         if tag == "a" and a.get("href"):
             self.enlaces.append(a["href"])
         elif tag in ("script", "img", "iframe", "embed", "source", "audio", "video") and a.get("src"):
@@ -60,10 +66,15 @@ class _Analizador(HTMLParser):
         elif tag == "meta" and a.get("name", "").lower() == "generator" and a.get("content"):
             self.generator.append(a["content"])
         elif tag == "form":
-            self._form = {"accion": a.get("action", ""), "metodo": (a.get("method") or "get").lower(), "campos": []}
+            self._form = {"accion": a.get("action", ""), "metodo": (a.get("method") or "get").lower(), "campos": [],
+                          "nombres": [], "pegar": False}
             self.formularios.append(self._form)
         elif tag in ("input", "textarea", "select") and self._form is not None:
-            self._form["campos"].append((a.get("type") or tag).lower())
+            tipo = (a.get("type") or ("text" if tag == "input" else tag)).lower()
+            self._form["campos"].append(tipo)
+            self._form["nombres"].append((tipo, (a.get("name") or a.get("id") or "").lower()))
+            if "return false" in a.get("onpaste", "").lower() and (tipo == "password" or "pass" in a.get("name", "")):
+                self._form["pegar"] = True
 
     def handle_endtag(self, tag):
         if tag == "form":
@@ -123,8 +134,13 @@ def recorrer(cliente, inicio: str, alcance, max_paginas: int = MAX_PAGINAS) -> R
                 r.recursos.add(absoluta)
                 recursos.append((etiqueta, absoluta))
         r.recursos_por_pagina[url] = recursos
+        for src in a.integridad:
+            absoluta = _normalizar(url, src)
+            if absoluta:
+                r.con_integridad.add(absoluta)
         for f in a.formularios:
-            r.formularios.append(Formulario(url, _normalizar(url, f["accion"]) or url, f["metodo"], f["campos"]))
+            r.formularios.append(Formulario(url, _normalizar(url, f["accion"]) or url, f["metodo"], f["campos"],
+                                            f["nombres"], f["pegar"]))
         for enlace in a.enlaces:
             destino = _normalizar(url, enlace)
             if not destino or destino in vistos or not alcance.permite(destino):

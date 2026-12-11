@@ -52,6 +52,19 @@ def _repetir_base(ctx: ContextoWeb, h: HallazgoWeb) -> tuple[bool, str]:
     return False, f"La segunda comprobación dio {res.estado.value}."
 
 
+def _repetir_control(ctx: ContextoWeb, h: HallazgoWeb) -> tuple[bool, str]:
+    from auditoria.catalogo import cargar_catalogo
+    from auditoria.seguridad_web.superficie import evaluar_control
+
+    if ctx.escaneo is None:
+        return True, "Comprobación de fuentes públicas."
+    control = cargar_catalogo()[h.evidencia["repetir_control"]]
+    res = evaluar_control(ctx.escaneo, ctx.dominio, control)
+    if res is not None and res.estado.value == h.evidencia.get("estado"):
+        return True, "Repetida la comprobación con el mismo resultado."
+    return False, "La segunda comprobación no dio lo mismo."
+
+
 def verificar(ctx: ContextoWeb, hallazgos: list[HallazgoWeb]) -> str:
     """Marca confirmado/no confirmado. Devuelve el motivo si se para a mitad."""
     ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -63,6 +76,8 @@ def verificar(ctx: ContextoWeb, hallazgos: list[HallazgoWeb]) -> str:
                 ok, motivo = _repetir_prueba(ctx, h)
             elif h.evidencia.get("repetir"):
                 ok, motivo = _repetir_base(ctx, h)
+            elif h.evidencia.get("repetir_control"):
+                ok, motivo = _repetir_control(ctx, h)
             else:
                 continue  # sin forma automática de repetirlo: lo confirma el consultor
         except Parado as exc:

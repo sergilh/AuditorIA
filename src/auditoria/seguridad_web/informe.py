@@ -8,6 +8,7 @@ from datetime import datetime
 from auditoria.html import markdown_a_html
 from auditoria.modelos import Severidad
 from auditoria.seguridad_web.modelos import EstadoRevision, ResultadoWeb, nota
+from auditoria.seguridad_web import marco
 from auditoria.seguridad_web.motores import MOTORES
 from auditoria.seguridad_web.verificador import REVISOR
 
@@ -47,6 +48,48 @@ def _evidencia(e: dict) -> str:
             continue
         partes.append(f"{k.replace('_', ' ')}: {_valor(v)}")
     return " · ".join(partes)[:700]
+
+
+ESTADO = {"cumple": "🟢 Cumple", "no_cumple": "🔴 No cumple", "sin_dato": "❔ Falta confirmar",
+          "no_aplica": "⚪ No aplica", "pentest": "🟡 Necesita pentest", "pentest_hecho": "🟢 Revisado en el pentest",
+          "codigo": "🟡 Necesita el código"}
+
+
+def _cumplimiento(res: ResultadoWeb, borrador: bool) -> list[str]:
+    evaluados = marco.evaluar(res, borrador)
+    cuenta = marco.resumen_top10(evaluados)
+    total = len([e for e in evaluados if e[1] != "no_aplica"])
+    comprobados = len([e for e in evaluados if e[1] in ("cumple", "no_cumple", "pentest_hecho")])
+    md = ["## 3. Cumplimiento: OWASP Top 10 y ASVS", "",
+          f"Hemos revisado la web contra **OWASP ASVS 5.0** (el estándar de verificación de OWASP: nivel 1 completo y "
+          f"lo de los niveles 2 y 3 que se puede ver desde fuera), agrupado en el **OWASP Top 10:2025**. De "
+          f"{total} requisitos que aplican a esta web, {comprobados} quedan comprobados. El resto necesita pruebas "
+          "activas con cuentas de prueba (pentest) o revisar el código, que no entran en esta revisión.", "",
+          "| OWASP Top 10:2025 | Cumple | No cumple | Falta confirmar | Pentest o código |", "|---|---|---|---|---|"]
+    for clave, nombre in marco.TOP10.items():
+        c = cuenta[clave]
+        if not any(v for k, v in c.items() if k != "no_aplica"):
+            continue
+        md.append(f"| {clave} {nombre} | {c.get('cumple', 0) + c.get('pentest_hecho', 0)} | {c.get('no_cumple', 0)} | "
+                  f"{c.get('sin_dato', 0)} | {c.get('pentest', 0) + c.get('codigo', 0)} |")
+    md += ["", "## 4. Normas que afectan a la web", "", "| Norma | Artículo | Qué pide | Resultado |",
+           "|---|---|---|---|"]
+    for n, estado, detalle in marco.evaluar_normas(res, borrador):
+        md.append(f"| {n.norma} | {n.articulo} | {n.titulo} | {ESTADO[estado]}"
+                  f"{(': ' + detalle) if estado == 'no_cumple' else ''} |")
+    md += ["", "> Las normas exigen más cosas que no se ven en una web (contratos, registros de tratamiento, "
+               "formación...). Eso lo cubre el diagnóstico completo de Almaia.", ""]
+    md += ["## 8. Anexo: requisitos OWASP ASVS 5.0 uno a uno", "",
+           "| Requisito | Nivel | Qué se pide | Cómo se comprueba | Resultado |", "|---|---|---|---|---|"]
+    for r, estado, detalle in evaluados:
+        if estado == "no_aplica":
+            continue
+        md.append(f"| {r.id} | L{r.nivel} | {r.titulo} | {marco.COMO[r.como]} | {ESTADO[estado]}"
+                  f"{(': ' + detalle[:120]) if estado == 'no_cumple' else ''} |")
+    no_aplican = [r.id for r, e, _ in evaluados if e == "no_aplica"]
+    if no_aplican:
+        md += ["", f"No aplican a esta web (no tiene esas funciones): {', '.join(no_aplican)}."]
+    return md + [""]
 
 
 def markdown(res: ResultadoWeb, empresa: str = "", borrador: bool = False) -> str:
@@ -99,13 +142,16 @@ def markdown(res: ResultadoWeb, empresa: str = "", borrador: bool = False) -> st
         md.append("")
         if h.arreglo:
             md += ["**Cómo arreglarlo:**", "", h.arreglo, ""]
-    md += ["## 3. Lo que hemos comprobado con vosotros", "",
+    cumplimiento = _cumplimiento(res, borrador)
+    anexo = cumplimiento.index("## 8. Anexo: requisitos OWASP ASVS 5.0 uno a uno")
+    md += cumplimiento[:anexo]
+    md += ["## 5. Lo que hemos comprobado con vosotros", "",
            "| Comprobación | Respuesta |", "|---|---|"]
     textos = {"si": "🟢 Sí", "no": "🔴 No", "ns": "❔ No se sabe", "no_aplica": "⚪ No aplica", "": "Pendiente"}
     for m in res.manuales:
         md.append(f"| {m.pregunta} | {textos.get(m.respuesta, m.respuesta)} |")
     descartados = sum(1 for h in res.hallazgos if h.confirmado is False)
-    md += ["", "## 4. Alcance y método", "",
+    md += ["", "## 6. Alcance y método", "",
            f"- Dominios autorizados: {', '.join(res.hosts)}.",
            f"- Propiedad del dominio: {res.verificacion or 'sin verificar'}.",
            f"- {res.peticiones} peticiones a un ritmo prudente; registro completo de cada una a vuestra disposición.",
@@ -119,12 +165,14 @@ def markdown(res: ResultadoWeb, empresa: str = "", borrador: bool = False) -> st
         md.append(f"- Resultados importados y revisados de: {', '.join(MOTORES[e].descripcion if e in MOTORES else e for e in externos)}.")
     if res.parado:
         md.append(f"- La revisión se paró antes de terminar: {res.motivo_parada}")
-    md += ["", "## 5. Siguientes pasos", "",
+    md += ["", "## 7. Siguientes pasos", "",
            "- Arreglar los puntos en el orden de la sección 2 (los arreglos vienen listos para copiar).",
            "- Avisarnos al terminar: repetimos la revisión gratis y os damos la nota nueva.",
            "- Para que no vuelva a pasar: con la Seguridad web gestionada de Almaia configuramos Cloudflare y "
            "Wordfence, revisamos la web cada mes y os avisamos al momento si aparece un fallo que se esté explotando.",
-           ""]
+           "- Si la web tiene área de clientes, tienda propia o es a medida: completar los requisitos marcados como "
+           "«necesita pentest» o «necesita el código» con un pentest autorizado.", ""]
+    md += cumplimiento[anexo:]
     return "\n".join(md)
 
 

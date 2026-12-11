@@ -34,6 +34,21 @@ MANUALES = [
            "usuarios genéricos como «admin» ni cuentas de antiguos proveedores?",
            si_falla="Sobran administradores en la web", severidad=S.MEDIA,
            arreglo="Revisar Usuarios > Todos, bajar a Editor a quien no administre y borrar cuentas antiguas."),
+    Manual(id="contrasenas", pregunta="¿El acceso a la web exige contraseñas de al menos 8 caracteres (mejor 15), "
+           "rechaza las más comunes o filtradas y no usa preguntas secretas?",
+           si_falla="La web acepta contraseñas débiles", severidad=S.MEDIA,
+           arreglo="Wordfence > Login Security: «Prevent the use of passwords leaked in data breaches» y política de "
+                   "contraseña mínima (plugin «Password Policy Manager» o similar)."),
+    Manual(id="registros", pregunta="¿Se guardan los accesos al panel (correctos y fallidos) y alguien recibe "
+           "las alertas?", si_falla="No se registran ni vigilan los accesos a la web", severidad=S.MEDIA,
+           arreglo="Activar el registro de accesos de Wordfence (o WP Activity Log) y las alertas por correo; "
+                   "conservar los registros al menos 6 meses."),
+    Manual(id="pagos", pregunta="Si la web cobra con tarjeta: ¿el pago se hace en la pasarela del banco o de "
+           "Stripe/Redsys (redirección o ventana suya), sin que la web vea los datos de la tarjeta, y está "
+           "controlado qué scripts hay en la página de pago? (no aplica si no cobra)",
+           si_falla="La página de pago no está controlada (PCI DSS)", severidad=S.ALTA,
+           arreglo="Usar redirección o el formulario alojado de la pasarela, inventariar y autorizar los scripts de "
+                   "la página de pago (PCI DSS 6.4.3) y vigilar sus cambios (11.6.1)."),
     Manual(id="plugins-sobrantes", pregunta="¿Se han borrado los plugins y temas desactivados o que no se usan?",
            si_falla="Hay plugins o temas sin usar instalados", severidad=S.BAJA,
            arreglo="Borrar (no solo desactivar) los plugins y temas que no se usan: siguen siendo atacables."),

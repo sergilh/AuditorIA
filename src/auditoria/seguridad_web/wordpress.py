@@ -201,7 +201,17 @@ def usuarios(ctx: ContextoWeb) -> list[HallazgoWeb]:
             datos = None
         if isinstance(datos, list) and datos and isinstance(datos[0], dict) and "slug" in datos[0]:
             url = ctx.base + "/wp-json/wp/v2/users"
-            return [hallazgo("wp-usuarios", ctx.dominio, titulo="Se pueden sacar los nombres de usuario de WordPress",
+            genericos = sorted({str(d.get("slug", "")).lower() for d in datos if isinstance(d, dict)}
+                               & {"admin", "administrator", "administrador", "root", "webmaster", "test"})
+            extra = [hallazgo("usuario-admin", ctx.dominio, titulo="Hay un usuario genérico tipo «admin»",
+                              severidad=S.MEDIA, url=url,
+                              descripcion="Existe un usuario con nombre genérico, el primero que prueban los robots "
+                                          "(OWASP ASVS 6.3.2).", evidencia={"nombres_genericos": genericos},
+                              arreglo="Crear un administrador con nombre propio, pasarle el contenido y borrar el "
+                                      "genérico.", referencias=["CWE-1392"],
+                              prueba=Prueba(url=url, patron=r'"slug"\s*:\s*"(?:' + "|".join(genericos) + r')"'))] \
+                if genericos else []
+            return extra + [hallazgo("wp-usuarios", ctx.dominio, titulo="Se pueden sacar los nombres de usuario de WordPress",
                              severidad=S.MEDIA, url=url,
                              descripcion="Cualquiera puede ver los nombres de acceso de quienes publican. Con ellos "
                                          "solo falta adivinar la contraseña.",
