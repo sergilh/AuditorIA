@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
 import socket
 import ssl
@@ -19,12 +20,37 @@ AGENTE = f"AuditorIA/{__version__} (diagnostico pasivo)"
 MAX_CUERPO = 600_000  # bytes de cada página que se leen como mucho
 
 
-def _conectar(host: str, puerto: int, tiempo_limite: float) -> socket.socket:
-    """Conecta probando antes IPv4: muchas redes (y servidores) tienen IPv6 a medias y el intento se queda colgado."""
+PUERTOS_PUBLICOS = frozenset({80, 443})
+
+
+def es_ip_publica(ip: str) -> bool:
+    """True si la dirección es de internet (ni privada, ni local, ni de enlace, ni reservada)."""
+    try:
+        direccion = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return False
+    if isinstance(direccion, ipaddress.IPv6Address) and direccion.ipv4_mapped:
+        direccion = direccion.ipv4_mapped
+    return direccion.is_global and not direccion.is_multicast
+
+
+def _conectar(host: str, puerto: int, tiempo_limite: float, solo_publicas: bool = False) -> socket.socket:
+    """Conecta probando antes IPv4: muchas redes (y servidores) tienen IPv6 a medias y el intento se queda colgado.
+
+    solo_publicas (uso desde internet, p. ej. el diagnóstico lite): solo puertos 80/443 y solo si TODAS las
+    direcciones del nombre son públicas. Se conecta a la dirección ya comprobada, así que un cambio de DNS
+    entre la comprobación y la conexión (DNS rebinding) no sirve para llegar a una red interna.
+    """
+    if solo_publicas and puerto not in PUERTOS_PUBLICOS:
+        raise ErrorFuente(f"{host}:{puerto}: solo se permiten los puertos 80 y 443.")
     try:
         direcciones = socket.getaddrinfo(host, puerto, type=socket.SOCK_STREAM)
     except OSError:
+        if solo_publicas:
+            raise ErrorFuente(f"No se pudo resolver {host}.") from None
         return socket.create_connection((host, puerto), timeout=tiempo_limite)
+    if solo_publicas and (not direcciones or not all(es_ip_publica(d[4][0]) for d in direcciones)):
+        raise ErrorFuente(f"{host} apunta a una dirección interna o reservada: no se visita.")
     direcciones.sort(key=lambda d: d[0] != socket.AF_INET)
     ultimo: OSError | None = None
     for familia, tipo, proto, _, destino in direcciones:
@@ -39,19 +65,46 @@ def _conectar(host: str, puerto: int, tiempo_limite: float) -> socket.socket:
     raise ultimo or OSError(f"Sin direcciones para {host}")
 
 
+class _ConexionHTTP(http.client.HTTPConnection):
+    solo_publicas = False
+
+    def connect(self):
+        self.sock = _conectar(self.host, self.port, self.timeout, self.solo_publicas)
+
+
+class _ConexionHTTPS(http.client.HTTPSConnection):
+    solo_publicas = False
+
+    def connect(self):
+        sock = _conectar(self.host, self.port, self.timeout, self.solo_publicas)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
 class ClienteWebReal:
-    def __init__(self, tiempo_limite: float = 10.0):
+    """solo_publicas=True para escaneos pedidos desde internet: nunca visita redes internas ni otros puertos."""
+
+    def __init__(self, tiempo_limite: float = 10.0, solo_publicas: bool = False):
         self.tiempo_limite = tiempo_limite
+        self.solo_publicas = solo_publicas
+
+    def _conectar(self, host: str, puerto: int) -> socket.socket:
+        return _conectar(host, puerto, self.tiempo_limite, self.solo_publicas)
 
     def obtener(self, url: str) -> RespuestaHTTP:
         partes = urllib.parse.urlsplit(url)
+        if partes.scheme not in ("http", "https") or not partes.hostname:
+            raise ErrorFuente(f"{url}: dirección no válida.")
+        try:
+            puerto = partes.port
+        except ValueError as exc:
+            raise ErrorFuente(f"{url}: puerto no válido.") from exc
         if partes.scheme == "https":
             # Sin verificar: la validez del certificado se evalúa aparte, en certificado().
             contexto = ssl._create_unverified_context()  # noqa: S323
-            conexion = http.client.HTTPSConnection(partes.hostname, partes.port or 443,
-                                                   timeout=self.tiempo_limite, context=contexto)
+            conexion = _ConexionHTTPS(partes.hostname, puerto or 443, timeout=self.tiempo_limite, context=contexto)
         else:
-            conexion = http.client.HTTPConnection(partes.hostname, partes.port or 80, timeout=self.tiempo_limite)
+            conexion = _ConexionHTTP(partes.hostname, puerto or 80, timeout=self.tiempo_limite)
+        conexion.solo_publicas = self.solo_publicas
         try:
             conexion.request("GET", partes.path or "/", headers={"User-Agent": AGENTE})
             resp = conexion.getresponse()
@@ -78,7 +131,7 @@ class ClienteWebReal:
     def certificado(self, host: str, _reintento: bool = True) -> Certificado:
         contexto = ssl.create_default_context()
         try:
-            with _conectar(host, 443, self.tiempo_limite) as sock:
+            with self._conectar(host, 443) as sock:
                 with contexto.wrap_socket(sock, server_hostname=host) as tls:
                     datos = tls.getpeercert()
         except ssl.SSLCertVerificationError as exc:
@@ -88,6 +141,8 @@ class ClienteWebReal:
                 time.sleep(2)
                 return self.certificado(host, _reintento=False)
             raise ErrorFuente(f"No se pudo obtener el certificado de {host}: {exc}") from exc
+        except ErrorFuente:
+            raise
         except (OSError, ssl.SSLError) as exc:
             raise ErrorFuente(f"No se pudo obtener el certificado de {host}: {exc}") from exc
         caduca = datetime.fromtimestamp(ssl.cert_time_to_seconds(datos["notAfter"]), tz=timezone.utc)
@@ -109,9 +164,11 @@ class ClienteWebReal:
             except (ValueError, ssl.SSLError, AttributeError):
                 return None  # este Python u OpenSSL ya no sabe hablar esas versiones: no se puede probar
             try:
-                with _conectar(host, 443, self.tiempo_limite) as sock:
+                with self._conectar(host, 443) as sock:
                     with contexto.wrap_socket(sock, server_hostname=host):
                         aceptados.append(nombre)
+            except ErrorFuente:
+                raise
             except ssl.SSLError as exc:
                 if "NO_PROTOCOLS_AVAILABLE" in str(exc) or "NO_CIPHERS_AVAILABLE" in str(exc):
                     return None

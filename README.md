@@ -60,6 +60,16 @@ auditoria escanear empresa.es --json
 auditoria escanear empresa.es --sin-web --sin-subdominios --sin-exposicion   # solo DNS
 ```
 
+### Diagnóstico lite gratuito (chatbot de la web)
+
+```
+python -m auditoria.cli lite gestoria-demo.es --demo
+python -m auditoria.cli lite-servidor --prueba
+```
+
+Escaneo pasivo reducido y 10 preguntas de sí o no; semáforo con los fallos más graves. API pública
+endurecida para el chatbot: ver [docs/lite.md](docs/lite.md).
+
 ### Entrevista
 
 Necesita una clave de la API de Anthropic ([console.anthropic.com](https://console.anthropic.com)) en la variable `ANTHROPIC_API_KEY` (o una sesión iniciada con `ant auth login`).
