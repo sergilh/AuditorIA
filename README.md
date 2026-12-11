@@ -60,6 +60,20 @@ auditoria escanear empresa.es --json
 auditoria escanear empresa.es --sin-web --sin-subdominios --sin-exposicion   # solo DNS
 ```
 
+### Seguridad web (revisión sin atacar, con verificador y revisión humana)
+
+```bash
+python -m auditoria.cli seguridad-web analizar --demo          # WordPress ficticio con los fallos típicos
+python -m auditoria.cli seguridad-web revisar gestoria-demo.es  # el consultor aprueba o descarta cada hallazgo
+python -m auditoria.cli seguridad-web informe gestoria-demo.es
+```
+
+Recorre la web como un visitante y revisa ficheros expuestos, WordPress (núcleo, plugins y temas con sus CVE y
+KEV), usuarios a la vista, XML-RPC, cookies, contenido mixto, formularios, librerías y la base de HTTPS. Un
+verificador repite cada hallazgo y descarta lo que no se repite; el informe solo sale con la revisión humana
+hecha. Solo con autorización firmada y el dominio verificado por DNS, dentro del alcance y con botón de parada.
+Daybreak y Codex Security se enchufan como motores cuando haya acceso. Detalles: [docs/seguridad-web.md](docs/seguridad-web.md).
+
 ### Diagnóstico lite gratuito (chatbot de la web)
 
 ```

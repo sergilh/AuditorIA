@@ -83,9 +83,10 @@ class _ConexionHTTPS(http.client.HTTPSConnection):
 class ClienteWebReal:
     """solo_publicas=True para escaneos pedidos desde internet: nunca visita redes internas ni otros puertos."""
 
-    def __init__(self, tiempo_limite: float = 10.0, solo_publicas: bool = False):
+    def __init__(self, tiempo_limite: float = 10.0, solo_publicas: bool = False, agente: str = AGENTE):
         self.tiempo_limite = tiempo_limite
         self.solo_publicas = solo_publicas
+        self.agente = agente
 
     def _conectar(self, host: str, puerto: int) -> socket.socket:
         return _conectar(host, puerto, self.tiempo_limite, self.solo_publicas)
@@ -106,7 +107,8 @@ class ClienteWebReal:
             conexion = _ConexionHTTP(partes.hostname, puerto or 80, timeout=self.tiempo_limite)
         conexion.solo_publicas = self.solo_publicas
         try:
-            conexion.request("GET", partes.path or "/", headers={"User-Agent": AGENTE})
+            ruta = (partes.path or "/") + (f"?{partes.query}" if partes.query else "")
+            conexion.request("GET", ruta, headers={"User-Agent": self.agente})
             resp = conexion.getresponse()
             cabeceras = {k.lower(): v for k, v in resp.getheaders()}
             datos = resp.read(MAX_CUERPO)
