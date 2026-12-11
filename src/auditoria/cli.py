@@ -1083,30 +1083,17 @@ def _cmd_diagnosticar(args) -> int:
 
         modelo = ModeloClaude(modelo=args.modelo)
     areas = args.areas.split(",") if args.areas else None
-    recolector = []
-    ruta_recolector = base / f"{dominio}.recolector.json"
-    if ruta_recolector.exists():
-        from auditoria.modelos import Hallazgo
-
-        recolector = [Hallazgo.model_validate(h) for h in _leer_json(ruta_recolector)]
-        print(f"    Se usan {len(recolector)} controles ya verificados con el recolector ({ruta_recolector}).")
-    ruta_agentes = base / f"{dominio}.auditoria.json"
-    if ruta_agentes.exists():
-        from auditoria.modelos import Hallazgo
-
-        recolector += [Hallazgo.model_validate(h) for h in _leer_json(ruta_agentes)]
-        print(f"    Se usan los hallazgos de los agentes ({ruta_agentes}).")
     from auditoria.entrevista.entrevistador import resueltos_sin_preguntar
     from auditoria.legal import no_aplican
 
-    verificados = resueltos_sin_preguntar([m365, google, recolector], no_aplican(catalogo, perfil))
+    verificados = resueltos_sin_preguntar([m365, google], no_aplican(catalogo, perfil))
     sin_escaneo = {h.control_id for h in escaneo if h.estado == Estado.NO_EVALUADO}
     Entrevistador(catalogo, modelo, preguntar=input, mostrar=print, **extra).entrevistar(
         sesion, areas, verificados, sin_escaneo)
 
     print(f"\n{pasos}/{pasos} Informe")
     anterior = _leer_json(Path(args.anterior)) if args.anterior else None
-    _generar_informe(catalogo, [escaneo, m365, google, recolector, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
+    _generar_informe(catalogo, [escaneo, m365, google, sesion.hallazgos()], sesion.empresa, dominio, base / f"{dominio}.md",
                      perfil, sesion.revision, anterior)
     return 0
 
