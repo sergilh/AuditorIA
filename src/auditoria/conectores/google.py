@@ -7,6 +7,7 @@ alcances de solo lectura (delegación en todo el dominio). Ver docs/google.md.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,6 +31,10 @@ ALCANCES = [
 ]
 
 
+ESTADOS_TEMPORALES = frozenset({429, 500, 502, 503, 504})
+ESPERA_MAXIMA = 60.0
+
+
 class ErrorGoogle(RuntimeError):
     def __init__(self, mensaje: str, estado: int | None = None):
         super().__init__(mensaje)
@@ -45,7 +50,10 @@ class ClienteGoogle(Protocol):
 
 
 class ClienteGoogleReal:
-    def __init__(self, fichero_clave: str, admin: str, tiempo_limite: float = 30.0):
+    def __init__(self, fichero_clave: str, admin: str, tiempo_limite: float = 30.0,
+                 reintentos: int = 2, esperar=time.sleep):
+        self.reintentos = reintentos
+        self._esperar = esperar
         self.fichero_clave, self.admin, self.tiempo_limite = fichero_clave, admin, tiempo_limite
         self._tokens: dict[str, str] = {}
 
@@ -68,6 +76,18 @@ class ClienteGoogleReal:
     def obtener(self, url: str, usuario: str | None = None) -> dict:
         if not url.startswith((ADMIN, GMAIL)):
             raise ErrorGoogle(f"URL fuera de las API de Google Workspace: {url}")
+        # Reintentos solo ante límites de uso, errores del servidor o cortes de red; los permisos no se repiten.
+        for intento in range(self.reintentos + 1):
+            try:
+                return self._una_vez(url, usuario)
+            except ErrorGoogle as exc:
+                temporal = exc.estado is None or exc.estado in ESTADOS_TEMPORALES
+                if not temporal or intento == self.reintentos:
+                    raise
+                self._esperar(min(2.0 ** intento, ESPERA_MAXIMA))
+        raise AssertionError("inalcanzable")
+
+    def _una_vez(self, url: str, usuario: str | None) -> dict:
         peticion = urllib.request.Request(url, headers={
             "Authorization": f"Bearer {self._token(usuario or self.admin)}",
             "User-Agent": f"AuditorIA/{__version__}"})

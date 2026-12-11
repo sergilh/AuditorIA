@@ -7,6 +7,7 @@ de AuditorIA lee sin instalar nada en sus equipos. Ver docs/m365.md.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -40,10 +41,33 @@ PERMISOS_DEFENDER = [
 ]
 
 
+ESTADOS_TEMPORALES = frozenset({429, 500, 502, 503, 504})
+ESPERA_MAXIMA = 60.0
+
+
+def _segundos_retry_after(valor: str | None) -> float | None:
+    try:
+        return min(float(valor), ESPERA_MAXIMA) if valor is not None else None
+    except ValueError:
+        return None
+
+
+def _temporal(exc: "ErrorGraph") -> bool:
+    """Un fallo es temporal si el servidor lo dice (límite o error interno) o si no hubo respuesta."""
+    return exc.estado is None or exc.estado in ESTADOS_TEMPORALES
+
+
+def _espera(exc: "ErrorGraph", intento: int) -> float:
+    if exc.espera is not None:
+        return exc.espera
+    return min(2.0 ** intento, ESPERA_MAXIMA)
+
+
 class ErrorGraph(RuntimeError):
-    def __init__(self, mensaje: str, estado: int | None = None):
+    def __init__(self, mensaje: str, estado: int | None = None, espera: float | None = None):
         super().__init__(mensaje)
         self.estado = estado
+        self.espera = espera
 
 
 class ClienteGraph(Protocol):
@@ -58,12 +82,27 @@ class ClienteGraphReal:
     BASE = GRAPH
     ALCANCE = "https://graph.microsoft.com/.default"
 
-    def __init__(self, tenant: str, client_id: str, secreto: str, tiempo_limite: float = 30.0):
+    def __init__(self, tenant: str, client_id: str, secreto: str, tiempo_limite: float = 30.0,
+                 reintentos: int = 2, esperar=time.sleep):
         self.tenant, self.client_id, self.secreto = tenant, client_id, secreto
         self.tiempo_limite = tiempo_limite
+        self.reintentos = reintentos
+        self._esperar = esperar
         self._token: str | None = None
 
     def _pedir(self, peticion: urllib.request.Request) -> dict:
+        """Una petición a Graph. Los fallos temporales (límite de uso, errores del servidor, cortes de red)
+        se reintentan con espera creciente; los de permisos o de no encontrado no se repiten."""
+        for intento in range(self.reintentos + 1):
+            try:
+                return self._una_vez(peticion)
+            except ErrorGraph as exc:
+                if not _temporal(exc) or intento == self.reintentos:
+                    raise
+                self._esperar(_espera(exc, intento))
+        raise AssertionError("inalcanzable")  # el bucle siempre devuelve o lanza
+
+    def _una_vez(self, peticion: urllib.request.Request) -> dict:
         try:
             with urllib.request.urlopen(peticion, timeout=self.tiempo_limite) as resp:  # noqa: S310
                 return json.loads(resp.read().decode("utf-8"))
@@ -74,9 +113,10 @@ class ClienteGraphReal:
                     else cuerpo.get("error_description") or cuerpo.get("error")
             except (ValueError, AttributeError):
                 detalle = exc.reason
-            raise ErrorGraph(f"HTTP {exc.code}: {detalle}", exc.code) from exc
+            espera = _segundos_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
+            raise ErrorGraph(f"HTTP {exc.code}: {detalle}", exc.code, espera) from exc
         except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise ErrorGraph(f"No se pudo conectar con Microsoft: {exc}") from exc
+            raise ErrorGraph(f"No se pudo conectar con Microsoft: {exc}", None) from exc
 
     def _token_acceso(self) -> str:
         if self._token is None:

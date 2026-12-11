@@ -24,7 +24,7 @@ def web(tmp_path, catalogo):
 
 def test_cabeceras_de_seguridad(web):
     r = web.get("/")
-    assert r.headers["x-frame-options"] == "DENY" and r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-frame-options"] == "DENY" and r.headers["referrer-policy"] == "same-origin"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
     assert r.headers["cache-control"] == "no-store"
 

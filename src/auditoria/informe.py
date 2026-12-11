@@ -100,6 +100,17 @@ def semaforo(p: int | None, evaluados: int | None = None, aplicables: int | None
     return "🔴 deficiente"
 
 
+def cobertura(controles: list[Control], estado: dict[str, Estado]) -> dict:
+    """Cuántos controles aplicables se han evaluado. Lo que no se evaluó se dice con su identificador,
+    para que el informe no oculte huecos (un 100 % real es «evaluado o explicado», no «sin fallos»)."""
+    aplicables = [c for c in controles if estado.get(c.id) != Estado.NO_APLICA]
+    sin_evaluar = [c.id for c in aplicables if estado.get(c.id, Estado.NO_EVALUADO) == Estado.NO_EVALUADO]
+    evaluados = len(aplicables) - len(sin_evaluar)
+    porcentaje = round(100 * evaluados / len(aplicables)) if aplicables else 100
+    return {"aplicables": len(aplicables), "evaluados": evaluados, "porcentaje": porcentaje,
+            "sin_evaluar": sin_evaluar}
+
+
 def _celda(texto: str) -> str:
     return texto.replace("|", "\\|").replace("\n", " ")
 
@@ -232,6 +243,11 @@ def generar_informe(d: DatosInforme) -> str:
 
     # 2. Estado por área
     w("## 2. Estado por área")
+    w("")
+    cob = cobertura(controles, estado)
+    w(f"**Cobertura:** {cob['evaluados']} de {cob['aplicables']} controles aplicables evaluados ({cob['porcentaje']} %). "
+      + (f"Sin evaluar: {', '.join(cob['sin_evaluar'])}. Cada uno sale con su motivo y la pregunta para el cliente."
+         if cob["sin_evaluar"] else "No queda ninguno sin evaluar."))
     w("")
     w("| Área | Situación | Cumple | Parcial | No cumple | Sin evaluar | Verificados |")
     w("|---|---|---|---|---|---|---|")

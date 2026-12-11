@@ -499,7 +499,7 @@ function PistasWeb([string]$texto, $info) {
 function LeerPagina([string]$ip, [int]$puerto, [string]$ruta) {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
-        $t = $c.ConnectAsync($ip, $puerto)
+        $t = $c.ConnectAsync([string]$ip, [int]$puerto)
         if (-not $t.Wait(1500) -or -not $c.Connected) { return $null }
         $flujo = $c.GetStream()
         $flujo.ReadTimeout = 2500; $flujo.WriteTimeout = 2500
@@ -522,7 +522,7 @@ function LeerPagina([string]$ip, [int]$puerto, [string]$ruta) {
 function LeerServicio([string]$ip, [int]$puerto) {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
-        $t = $c.ConnectAsync($ip, $puerto)
+        $t = $c.ConnectAsync([string]$ip, [int]$puerto)
         if (-not $t.Wait(1500) -or -not $c.Connected) { return $null }
         $flujo = $c.GetStream()
         $flujo.ReadTimeout = 2500; $flujo.WriteTimeout = 2500
@@ -803,7 +803,7 @@ if ($Red) {
             foreach ($d in $todos[$inicioTanda..([math]::Min($inicioTanda + 31, $todos.Count - 1))]) {
                 foreach ($p in $PUERTOS) {
                     $c = New-Object System.Net.Sockets.TcpClient
-                    $conexiones["$d|$p"] = @($c, $c.ConnectAsync($d, $p), $d, $p)
+                    $conexiones["$d|$p"] = @($c, $c.ConnectAsync([string]$d, [int]$p), $d, $p)
                 }
             }
             Start-Sleep -Milliseconds 900
@@ -899,7 +899,7 @@ if ($probarInternet) {
         $puertosSalida = [ordered]@{}
         foreach ($p in @(80) + $PUERTOS_SALIDA) {
             $c = New-Object System.Net.Sockets.TcpClient
-            try { $t = $c.ConnectAsync("portquiz.net", $p); $puertosSalida["$p"] = [bool]($t.Wait(2500) -and $c.Connected) }
+            try { $t = $c.ConnectAsync("portquiz.net", [int]$p); $puertosSalida["$p"] = [bool]($t.Wait(2500) -and $c.Connected) }
             catch { $puertosSalida["$p"] = $false } finally { $c.Close() }
         }
         [ordered]@{

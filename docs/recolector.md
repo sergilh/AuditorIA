@@ -6,7 +6,7 @@ Solo se usa con la **autorización firmada** del cliente que indique qué equipo
 
 ## Windows
 
-Copia `recolector/windows/recolector.ps1` al equipo (USB o asistencia remota) y, en una ventana de PowerShell **como administrador** (sin administrador no se lee BitLocker):
+Copia `recolector/windows/recolector.ps1` al equipo por asistencia remota (la diagnosis completa es 100 % remota, ver [metodologia-remota.md](metodologia-remota.md)) y, en una ventana de PowerShell **como administrador** (sin administrador no se lee BitLocker):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\recolector.ps1
