@@ -80,7 +80,8 @@ LEYES = [
     Ley("pci", "PCI DSS", "No guardar datos de tarjetas y usar una pasarela o TPV certificado", ("venta_online",),
         "Lo exige el contrato con el banco o la pasarela de pago."),
     Ley("verifactu", "Reglamento de facturación (Verifactu)", "Programa de facturación que garantice la "
-        "integridad de los registros", nota="Aplazado: Hacienda anunció octubre de 2028, pendiente de BOE."),
+        "integridad de los registros", nota="Obligatorio desde el 6 de octubre de 2028 (Real Decreto-ley "
+        "43/2026, BOE 25-11-2026, pendiente de convalidación)."),
     Ley("secretos", "Ley 1/2019 de secretos empresariales", "Medidas razonables de confidencialidad para que la "
         "información de la empresa esté protegida por la ley"),
     Ley("ia", "Reglamento europeo de IA", "Formación del personal que usa IA, ningún uso prohibido, avisar cuando "
