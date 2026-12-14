@@ -18,6 +18,7 @@ from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.instantanea import Evidencia, Instantanea, Recogida
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+from auditoria.texto import cuantos, todos
 
 FORMATO = "auditoria-m365-crudo"
 MAX_VULNERABILIDADES = 10000
@@ -197,10 +198,10 @@ def vulnerabilidades(crudo: dict) -> Resultado | None:
         return Resultado(Estado.CUMPLE, "Defender no encuentra vulnerabilidades de software pendientes.", detalles,
                          evidencia)
     if graves == 0:
-        return Resultado(Estado.PARCIAL, f"{r['total']} vulnerabilidades pendientes, ninguna crítica ni alta.",
+        return Resultado(Estado.PARCIAL, f"{cuantos(r['total'], 'vulnerabilidad pendiente', 'vulnerabilidades pendientes')}, ninguna crítica ni alta.",
                          detalles, evidencia)
-    return Resultado(Estado.NO_CUMPLE, f"{graves} vulnerabilidades críticas o altas sin corregir en "
-                     f"{len(afectados)} equipos.", detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{cuantos(graves, 'vulnerabilidad crítica o alta', 'vulnerabilidades críticas o altas')} sin corregir en "
+                     f"{cuantos(len(afectados), 'equipo', 'equipos')}.", detalles, evidencia)
 
 
 def evaluar_defender(crudo: dict, catalogo: dict[str, Control]) -> list[Hallazgo]:
@@ -256,7 +257,8 @@ def cobertura_defender(crudo: dict) -> Resultado | None:
     if not total:
         return Resultado(Estado.NO_CUMPLE, "No hay ningún equipo dado de alta en Defender.", [], evidencia)
     if not problemas:
-        return Resultado(Estado.CUMPLE, f"Los {total} equipos están en Defender, activos y con el antivirus al día.",
+        return Resultado(Estado.CUMPLE, todos(total, "El único equipo está en Defender, activo y con el antivirus al día.",
+                                                "Los {n} equipos están en Defender, activos y con el antivirus al día."),
                          detalles, evidencia)
     estado = Estado.NO_CUMPLE if len(problemas) * 2 >= total else Estado.PARCIAL
     return Resultado(estado, f"{len(problemas)} de {total} equipos sin incorporar, inactivos o con el antivirus "
