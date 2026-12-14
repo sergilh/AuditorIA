@@ -250,3 +250,10 @@ def test_puntuacion_de_seguridad(catalogo):
     assert h["GOB-05"].estado == Estado.NO_CUMPLE
     h, faltan = evaluar(catalogo, base(**{"/security/secureScores": ErrorGraph("HTTP 403", 403)}))
     assert "GOB-05" not in h and "SecurityEvents" in faltan["puntuacion_seguridad"]
+
+
+def test_una_sola_persona_en_singular(catalogo):
+    """Una microempresa con un único usuario: «El único usuario tiene», no «Los 1 usuarios tienen»."""
+    h, _ = evaluar(catalogo, base(**{
+        "/reports/authenticationMethods/userRegistrationDetails": [reg("ana@pyme.es")]}))
+    assert h["MFA-01"].resumen == "El único usuario tiene MFA y es obligatorio."

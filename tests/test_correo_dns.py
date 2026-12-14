@@ -254,7 +254,9 @@ def test_cli_no_muestra_severidad_en_lo_que_cumple(monkeypatch, capsys, falso, t
 
     zona = falso({(D, "TXT"): ["v=spf1 mx -all"]})
     monkeypatch.setattr(cli, "ResolutorDNS", lambda: zona)
-    assert cli.main(["escanear", D, "--sin-web", "--sin-subdominios", "--carpeta", str(tmp_path)]) == 0
+    monkeypatch.setattr(cli, "FuenteRDAP", lambda: None)  # sin consultar RDAP de verdad
+    assert cli.main(["escanear", D, "--sin-web", "--sin-subdominios", "--sin-exposicion",
+                     "--carpeta", str(tmp_path)]) == 0
     salida = capsys.readouterr().out
     linea_spf = salida.split("COR-01")[1].split("\n")[1]
     assert "severidad" not in linea_spf

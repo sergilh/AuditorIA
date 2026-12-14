@@ -13,6 +13,7 @@ from auditoria.conectores.google import ADMIN, GMAIL, INFORMES, ClienteGoogle, E
 from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+from auditoria.texto import cuantos, todos
 
 DIAS_INACTIVIDAD = 45
 MAX_BUZONES = 300
@@ -108,16 +109,17 @@ def mfa_usuarios(datos: DatosWorkspace) -> Resultado | None:
     total = len(usuarios)
     detalles = [f"Usuarios sin verificación en dos pasos: {_lista(sin)}"] if sin else []
     if no_forzado:
-        detalles.append(f"La verificación en dos pasos no es obligatoria para {len(no_forzado)} usuarios "
+        detalles.append(f"La verificación en dos pasos no es obligatoria para {cuantos(len(no_forzado), 'usuario', 'usuarios')} "
                         "(Seguridad > Verificación en dos pasos > Aplicación).")
     evidencia = {"usuarios": total, "sin_2sv": len(sin), "no_obligatoria": len(no_forzado)}
     if not sin and not no_forzado:
-        return Resultado(Estado.CUMPLE, f"Los {total} usuarios tienen verificación en dos pasos y es obligatoria.",
+        return Resultado(Estado.CUMPLE, todos(total, "El único usuario tiene verificación en dos pasos y es obligatoria.",
+                                                "Los {n} usuarios tienen verificación en dos pasos y es obligatoria."),
                          detalles, evidencia)
     if len(sin) == total:
         return Resultado(Estado.NO_CUMPLE, "Ningún usuario tiene la verificación en dos pasos activada.", detalles,
                          evidencia)
-    return Resultado(Estado.PARCIAL, f"{total - len(sin)} de {total} usuarios tienen verificación en dos pasos"
+    return Resultado(Estado.PARCIAL, f"{total - len(sin)} de {cuantos(total, 'usuario tiene', 'usuarios tienen')} verificación en dos pasos"
                      f"{', pero no es obligatoria para todos' if no_forzado else ''}.", detalles, evidencia)
 
 
@@ -161,10 +163,10 @@ def cuentas_inactivas(datos: DatosWorkspace) -> Resultado | None:
     evidencia = {"cuentas_activas": len(usuarios), "inactivas": len(inactivos), "dias": DIAS_INACTIVIDAD}
     detalles = [f"Sin iniciar sesión en {DIAS_INACTIVIDAD} días: {_lista(inactivos, 20)}"] if inactivos else []
     if not inactivos:
-        return Resultado(Estado.CUMPLE, f"Ninguna de las {len(usuarios)} cuentas lleva más de {DIAS_INACTIVIDAD} "
-                         "días sin uso.", detalles, evidencia)
+        return Resultado(Estado.CUMPLE, todos(len(usuarios), f"La única cuenta no lleva más de {DIAS_INACTIVIDAD} días sin uso.",
+                         f"Ninguna de las {{n}} cuentas lleva más de {DIAS_INACTIVIDAD} días sin uso."), detalles, evidencia)
     estado = Estado.NO_CUMPLE if len(inactivos) > max(2, len(usuarios) // 4) else Estado.PARCIAL
-    return Resultado(estado, f"{len(inactivos)} de {len(usuarios)} cuentas activas llevan más de "
+    return Resultado(estado, f"{len(inactivos)} de {cuantos(len(usuarios), 'cuenta activa lleva', 'cuentas activas llevan')} más de "
                      f"{DIAS_INACTIVIDAD} días sin uso.", detalles, evidencia)
 
 

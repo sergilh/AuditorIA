@@ -51,7 +51,9 @@ CABECERAS = {
                                "form-action 'self'; frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",  # el enlace del portal lleva el token: que no salga en el Referer
+    # El enlace del portal lleva el token: que no salga hacia otras webs. Con «no-referrer» el navegador manda
+    # «Origin: null» en los formularios del propio panel y la comprobación de origen los rechazaría.
+    "Referrer-Policy": "same-origin",
     "Cache-Control": "no-store",  # datos de clientes: que el navegador no los guarde en caché
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -102,6 +104,8 @@ def proteger(app: FastAPI) -> None:
         if _host(request.headers.get("host", "")) not in HOSTS_LOCALES:
             return PlainTextResponse("Host no permitido", status_code=400)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
+            if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+                return PlainTextResponse("Origen no permitido", status_code=403)
             origen = request.headers.get("origin") or request.headers.get("referer")
             if origen is not None and (origen == "null" or _host(origen) not in HOSTS_LOCALES):
                 return PlainTextResponse("Origen no permitido", status_code=403)
