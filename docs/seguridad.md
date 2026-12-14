@@ -55,8 +55,8 @@ El cifrado de la herramienta **no sustituye** al cifrado del disco: protege los 
 - Escucha solo en `127.0.0.1`: no es accesible desde la red.
 - No tiene usuarios, así que se protege de las páginas de internet abiertas en el mismo navegador:
   - rechaza peticiones con un `Host` que no sea local (DNS rebinding);
-  - rechaza formularios enviados desde otro origen (CSRF);
-  - envía cabeceras de seguridad (CSP, sin marcos, sin `Referer`, sin caché).
+  - rechaza formularios enviados desde otro origen (CSRF), mirando `Origin` y `Sec-Fetch-Site`;
+  - envía cabeceras de seguridad (CSP, sin marcos, `Referer` solo hacia el propio panel, sin caché). No se usa `no-referrer`: con ella el navegador manda `Origin: null` y los formularios del propio panel se rechazarían.
 - El enlace del portal del cliente lleva un token aleatorio de 192 bits.
 - Las pruebas que sube el cliente se muestran solo si son imagen o PDF, y aisladas (`sandbox`). Cualquier otro tipo, como `.html` o `.svg`, se descarga en vez de abrirse, para que no pueda ejecutar código con los permisos del panel.
 - Los textos de los clientes y de los dispositivos (cabeceras de routers, títulos de webs, nombres de programas) se escapan siempre en las páginas y en el informe.
