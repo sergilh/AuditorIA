@@ -82,7 +82,7 @@ def _agregado(pares: list[tuple[str, bool | None]], que: str, bien: str, mal: st
     detalles = [f"{mal}: {', '.join(malos[:20])}"] if malos else []
     sin_dato = len(pares) - len(conocidos)
     if sin_dato:
-        detalles.append(f"{sin_dato} equipos sin dato de {que}.")
+        detalles.append(f"{_cuantos(sin_dato, 'equipo', 'equipos')} sin dato de {que}.")
     evidencia = {"equipos": len(pares), "con_dato": len(conocidos), "con_problemas": len(malos)}
     if not malos and len(conocidos) < COBERTURA_MINIMA * len(pares):
         # Que estén bien los pocos equipos que se pudieron leer no prueba que lo estén todos.
@@ -274,7 +274,8 @@ def _cuentas_inactivas(inst):
     detalles = [f"Cuentas activas sin uso en {DIAS_INACTIVIDAD} días: {', '.join(map(str, inactivas[:20]))}"] \
         if inactivas else []
     if not inactivas:
-        return Resultado(Estado.CUMPLE, f"Las {len(activas)} cuentas activas del dominio se usan.", detalles,
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(activas), 'cuenta activa', 'cuentas activas'))} del dominio "
+                         f"{'se usa' if len(activas) == 1 else 'se usan'}.", detalles,
                          evidencia)
     return Resultado(Estado.PARCIAL if len(inactivas) <= 2 else Estado.NO_CUMPLE,
                      f"{len(inactivas)} de {len(activas)} cuentas activas del dominio sin uso en "
@@ -1208,7 +1209,8 @@ def cuentas_sin_clave(_eqs, inst):
     if inactivas:
         return Resultado(Estado.PARCIAL, f"{_cuantos(len(inactivas), 'cuenta desactivada no necesita', 'cuentas desactivadas no necesitan')} contraseña.",
                          [f"Cuentas desactivadas sin contraseña exigida: {', '.join(map(str, inactivas))}"], evidencia)
-    return Resultado(Estado.CUMPLE, f"Las {len(usuarios)} cuentas del dominio exigen contraseña.", [], evidencia)
+    return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(usuarios), 'cuenta', 'cuentas'))} del dominio "
+                     f"{'exige' if len(usuarios) == 1 else 'exigen'} contraseña.", [], evidencia)
 
 
 def _privilegiadas(ev):
@@ -1228,8 +1230,8 @@ def clave_admins(_eqs, inst):
     evidencia = {"privilegiadas": len(privs), "dias_por_cuenta": edades}
     detalles = [f"{c}: contraseña cambiada {_hace(d)}" for c, d in viejas.items()]
     if not viejas:
-        return Resultado(Estado.CUMPLE, f"Las {len(privs)} cuentas privilegiadas han cambiado la contraseña en el "
-                         "último año.", detalles, evidencia)
+        return Resultado(Estado.CUMPLE, f"{_mayuscula(_los(len(privs), 'cuenta privilegiada', 'cuentas privilegiadas'))} "
+                         f"{'ha' if len(privs) == 1 else 'han'} cambiado la contraseña en el último año.", detalles, evidencia)
     estado = Estado.NO_CUMPLE if max(viejas.values()) > 3 * 365 else Estado.PARCIAL
     return Resultado(estado, f"{_cuantos(len(viejas), 'cuenta privilegiada', 'cuentas privilegiadas')} con la contraseña de hace más de un año.",
                      detalles, evidencia)
@@ -1244,7 +1246,7 @@ def pocos_admins_dominio(_eqs, inst):
     detalles = [f"Cuentas activas con privilegios: {', '.join(map(str, privs))}"] if privs else []
     n = len(privs)
     if n <= 3:
-        return Resultado(Estado.CUMPLE, f"{n} cuentas con privilegios de administrador del dominio.", detalles,
+        return Resultado(Estado.CUMPLE, f"{_cuantos(n, 'cuenta', 'cuentas')} con privilegios de administrador del dominio.", detalles,
                          evidencia)
     return Resultado(Estado.PARCIAL if n <= 5 else Estado.NO_CUMPLE,
                      f"{n} cuentas con privilegios de administrador del dominio: demasiadas.", detalles, evidencia)

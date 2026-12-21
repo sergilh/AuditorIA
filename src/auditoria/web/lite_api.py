@@ -125,6 +125,7 @@ class _Codigo:
     resumen: str  # SHA-256 del código; el código no se guarda
     caduca: float
     intentos: int = 0
+    acepta_contacto: bool = False  # se guarda el contacto solo cuando el código demuestra que el correo es suyo
 
 
 @dataclass
@@ -296,9 +297,8 @@ def crear_app_lite(
         _limitar(request, dominio, correo)
         codigo = f"{secrets.randbelow(10**6):06d}"
         with estado.cerrojo:
-            estado.codigos[(dominio, correo)] = _Codigo(_resumen(codigo), reloj() + CADUCIDAD_CODIGO)
-        if datos.acepta_contacto and contactos is not None:
-            _guardar_contacto(contactos, dominio, correo)
+            estado.codigos[(dominio, correo)] = _Codigo(_resumen(codigo), reloj() + CADUCIDAD_CODIGO,
+                                                         acepta_contacto=datos.acepta_contacto)
         if prueba:
             return {"enviado": False, "prueba": True, "codigo": codigo}
         enviar(correo, "Tu código para el diagnóstico de ciberseguridad",
@@ -327,6 +327,9 @@ def crear_app_lite(
                 raise HTTPException(403, "El código no es correcto.")
             estado.codigos.pop(clave, None)  # un solo uso
             en_cache = estado.cache.get(dominio)
+        # Hasta aquí no se sabe si el correo es de quien lo pide: cualquiera podría escribir el de otra persona.
+        if guardado.acepta_contacto and contactos is not None:
+            _guardar_contacto(contactos, dominio, correo)
         if en_cache and en_cache[0] > reloj() - CACHE_ESCANEO:
             escaneo = en_cache[1]
         else:
