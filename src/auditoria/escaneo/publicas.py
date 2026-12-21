@@ -158,11 +158,14 @@ def comprobar_servicios(ctx: Contexto, dominio: str) -> Resultado:
                     "o CDN los servicios pueden ser del proveedor: confirmarlo con el cliente.")
     evidencia = {"ips": list(ips), "puertos_de_riesgo": len(riesgos), "cves": len(cves), "ips_cdn_o_nube": compartidas}
     if riesgos:
-        return Resultado(Estado.NO_CUMPLE, f"Hay {len(riesgos)} servicios delicados expuestos a internet.",
-                         detalles, evidencia)
+        servicios = ("1 servicio delicado expuesto" if len(riesgos) == 1
+                     else f"{len(riesgos)} servicios delicados expuestos")
+        return Resultado(Estado.NO_CUMPLE, f"Hay {servicios} a internet.", detalles, evidencia)
     if cves:
-        return Resultado(Estado.PARCIAL, f"No hay servicios delicados, pero constan {len(cves)} vulnerabilidades "
-                         "conocidas en las IP del dominio.", detalles, evidencia)
+        vulnerabilidades = ("consta 1 vulnerabilidad conocida" if len(cves) == 1
+                            else f"constan {len(cves)} vulnerabilidades conocidas")
+        return Resultado(Estado.PARCIAL, f"No hay servicios delicados, pero {vulnerabilidades} en las IP del dominio.",
+                         detalles, evidencia)
     return Resultado(Estado.CUMPLE, f"Sin servicios delicados ni vulnerabilidades conocidas en {len(ips)} IP.",
                      detalles[-1:], evidencia)
 

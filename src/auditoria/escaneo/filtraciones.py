@@ -126,7 +126,8 @@ def evaluar(cliente: ClienteHibp, dominio: str, hoy: date | None = None) -> Resu
         return Resultado(Estado.NO_CUMPLE, f"{len(graves)} {'cuenta' if len(graves) == 1 else 'cuentas'} de "
                          f"@{dominio} con la contraseña en filtraciones de los últimos {ANIOS_RECIENTE} años.",
                          detalles, evidencia)
-    return Resultado(Estado.PARCIAL, f"{len(alias)} cuentas de @{dominio} en filtraciones antiguas o sin contraseña.",
+    return Resultado(Estado.PARCIAL, f"{len(alias)} {'cuenta' if len(alias) == 1 else 'cuentas'} de @{dominio} "
+                     "en filtraciones antiguas o sin contraseña.",
                      detalles, evidencia)
 
 
