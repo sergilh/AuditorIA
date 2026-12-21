@@ -117,7 +117,7 @@ inyección en [lite.md](lite.md#seguridad). Nunca se publica en el mismo proceso
 
 ## Dependencias
 
-Versiones mínimas sin fallos conocidos relevantes para la web: `starlette>=0.47.2`, `jinja2>=3.1.6` y `python-multipart>=0.0.18`. Actualizar con `python -m pip install -U -e ".[dev]"` de vez en cuando.
+Versiones mínimas sin fallos conocidos (revisado con pip-audit el 21-12-2026): `starlette>=1.3.1`, `jinja2>=3.1.6`, `python-multipart>=0.0.31`, `cryptography>=50.0.0` y `dnspython>=2.9.2`. Actualizar con `python -m pip install -U -e ".[dev]"` de vez en cuando.
 
 ## Asistente del portal (hojas de identificación)
 
