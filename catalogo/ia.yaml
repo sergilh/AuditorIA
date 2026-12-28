@@ -1,7 +1,8 @@
 # Área: uso de inteligencia artificial
 # Referencias: Reglamento (UE) 2024/1689 de IA (AI Act), modificado por el Digital Omnibus sobre IA (en vigor desde
 # el 27-jul-2026): art. 4 (alfabetización en IA, desde 2-feb-2025), art. 26 (responsables del despliegue) y art. 50
-# (transparencia, desde 2-ago-2026). ISO/IEC 42001:2023 (sistema de gestión de IA), anexo A.
+# (transparencia, desde 2-ago-2026). Art. 5 (usos prohibidos, desde 2-feb-2025); el Reglamento (UE) 2026/1744 añadió
+# las imágenes íntimas de una persona sin su consentimiento y el abuso sexual infantil, desde 2-dic-2026. ISO/IEC 42001:2023 (sistema de gestión de IA), anexo A.
 - id: IA-01
   area: ia
   titulo: Herramientas de IA conocidas y aprobadas
@@ -183,7 +184,7 @@
 - id: IA-08
   area: ia
   titulo: Usos de IA clasificados según el Reglamento europeo
-  descripcion: Cada uso de IA de la empresa está apuntado y clasificado según el Reglamento de IA. No hay ninguno prohibido, como el reconocimiento de emociones de la plantilla. Se sabe cuáles serán de alto riesgo (selección y evaluación de personal, solvencia de clientes...), con las obligaciones que tendrán desde el 2 de diciembre de 2027.
+  descripcion: Cada uso de IA de la empresa está apuntado y clasificado según el Reglamento de IA. No hay ninguno prohibido, como el reconocimiento de emociones de la plantilla o crear imágenes íntimas de una persona sin su consentimiento. Se sabe cuáles serán de alto riesgo (selección y evaluación de personal, solvencia de clientes...), con las obligaciones que tendrán desde el 2 de diciembre de 2027.
   severidad_si_falla: alta
   metodos: [prueba, entrevista]
   preguntas:
@@ -195,7 +196,7 @@
     cumple: Inventario de usos de IA con su clasificación, ningún uso prohibido y, para los de alto riesgo, un plan para cumplir las obligaciones del responsable del despliegue (art. 26).
     parcial: Se conocen los usos, pero no están clasificados o falta el plan para los de alto riesgo.
     no_cumple: Hay un uso prohibido (art. 5) o se usa IA en selección de personal o decisiones sobre personas sin saberlo ni prepararlo.
-  recomendacion: Hacer una lista de los usos de IA y clasificarlos con la guía de la AESIA. Retirar ya cualquier uso prohibido, como el reconocimiento de emociones en el trabajo. Para los de alto riesgo, pedir la documentación al proveedor y preparar la supervisión humana, los registros y el aviso a la plantilla antes del 2-12-2027.
+  recomendacion: Hacer una lista de los usos de IA y clasificarlos con la guía de la AESIA. Retirar ya cualquier uso prohibido, como el reconocimiento de emociones en el trabajo o, desde el 2-12-2026, crear imágenes, vídeos o audios íntimos de una persona sin su consentimiento. Para los de alto riesgo, pedir la documentación al proveedor y preparar la supervisión humana, los registros y el aviso a la plantilla antes del 2-12-2027.
   esfuerzo: medio
   coste_orientativo: "0 € (trabajo interno) o unas horas de consultoría"
   referencias:
