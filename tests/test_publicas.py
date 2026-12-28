@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from auditoria.escaneo import publicas
 from auditoria.escaneo.contexto import Contexto, RespuestaHTTP
@@ -54,6 +54,15 @@ def test_versiones(falso):
         res = publicas.comprobar_versiones(ctx, D)
         assert res.estado == estado, cabeceras
     assert "PHP" in res.resumen
+
+
+def test_php_pierde_el_soporte_en_su_fecha(falso):
+    ctx = Contexto(resolutor=falso({}), web=WebFalsa({"x-powered-by": "PHP/8.2.30"}))
+    assert publicas.comprobar_versiones(ctx, D, date(2026, 12, 31)).estado == Estado.PARCIAL
+    res = publicas.comprobar_versiones(ctx, D, date(2027, 1, 1))
+    assert res.estado == Estado.NO_CUMPLE and "anterior a 8.3" in res.resumen
+    nuevo = Contexto(resolutor=falso({}), web=WebFalsa({"x-powered-by": "PHP/8.10.1"}))
+    assert publicas.comprobar_versiones(nuevo, D, date(2027, 1, 1)).estado == Estado.PARCIAL
 
 
 def test_servicios_rdp_expuesto(falso):

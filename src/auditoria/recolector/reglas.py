@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
@@ -647,7 +647,8 @@ DIAS_CLAVE_SERVICIO = 365
 DIAS_KRBTGT = 180
 NIVEL_FUNCIONAL_MODERNO = 7  # Windows Server 2016
 DC_SIN_SOPORTE = re.compile(r"200[038]|2012", re.IGNORECASE)
-DC_SOPORTE_ACABA = re.compile(r"2016", re.IGNORECASE)  # soporte extendido hasta el 12-ene-2027
+DC_SOPORTE_ACABA = re.compile(r"2016", re.IGNORECASE)
+DC_FIN_SOPORTE = date(2027, 1, 12)  # Windows Server 2016 (Microsoft Lifecycle); después solo con ESU, de pago
 
 
 def _sin_dominio(inst) -> bool:
@@ -802,13 +803,15 @@ def contrasenas_gpo(_eqs, inst):
 
 
 def controladores(_eqs, inst):
-    dcs, _ = _fondo(inst, "controladores")
+    dcs, ev = _fondo(inst, "controladores")
     niveles, _ = _fondo(inst, "niveles")
     dcs = _lista_ps(dcs)
     if not dcs and not niveles:
         return None
     sin_soporte = [f"{d.get('nombre')} ({d.get('sistema')})" for d in dcs if DC_SIN_SOPORTE.search(str(d.get("sistema") or ""))]
     acaba = [f"{d.get('nombre')} ({d.get('sistema')})" for d in dcs if DC_SOPORTE_ACABA.search(str(d.get("sistema") or ""))]
+    if acaba and ev.recogida.date() > DC_FIN_SOPORTE:
+        sin_soporte, acaba = sin_soporte + acaba, []
     nivel = (niveles or {}).get("dominio")
     detalles = ([f"Sin soporte: {', '.join(sin_soporte)}"] if sin_soporte else []) + \
                ([f"Soporte hasta el 12-ene-2027: {', '.join(acaba)}"] if acaba else [])
@@ -1676,21 +1679,39 @@ def administrador_local(eqs, _inst):
 
 
 # --- Navegadores (PAR-07) -----------------------------------------------------------------------------
-# Versión principal estable en una fecha y semanas entre versiones; con eso se calcula la versión actual
-# esperada sin consultar internet. Revisar en la revisión semanal si cambia el ritmo de publicación.
-#   Chrome 159: 2-dic-2026 (https://chromereleases.googleblog.com/2026), cada 4 semanas. Edge sigue a Chrome.
-#   Firefox 155: 1-sep-2026, cada 2 semanas desde entonces (blog.mozilla.org/sumo, 19-ago-2026).
+# Fechas conocidas de versiones estables: con ellas se calcula, sin consultar internet, qué versión es la actual y
+# cuándo salió la instalada. Los tres navegadores pasaron de una versión cada 4 semanas a una cada 2 en la primera
+# fecha de su lista; las demás corrigen los parones de Navidad. En la revisión semanal, añadir una fecha solo si el
+# calendario se desvía de las 2 semanas.
+#   Chrome: developer.chrome.com/blog/chrome-two-week-start y clearcotelabs.com/chrome-releases.
+#   Edge: learn.microsoft.com/deployedge/microsoft-edge-release-schedule.
+#   Firefox: whattrainisitnow.com/release y tecadmin.net/software/firefox.
 NAVEGADORES = {
-    "Chrome": (r"^Google Chrome$", "2026-12-02", 159, 4),
-    "Edge": (r"^Microsoft Edge$", "2026-12-02", 159, 4),
-    "Firefox": (r"^Mozilla Firefox(?! ESR)", "2026-09-01", 155, 2),
+    "Chrome": (r"^Google Chrome$", {153: date(2026, 9, 8), 159: date(2026, 12, 8), 160: date(2027, 1, 5)}),
+    "Edge": (r"^Microsoft Edge$", {152: date(2026, 8, 27), 153: date(2026, 9, 10), 159: date(2026, 12, 10),
+                                   160: date(2027, 1, 7)}),
+    "Firefox": (r"^Mozilla Firefox(?! ESR)", {155: date(2026, 9, 1), 162: date(2026, 12, 8),
+                                              163: date(2027, 1, 12)}),
 }
+SEMANAS_ANTES, SEMANAS_AHORA = 4, 2  # semanas entre versiones antes y después de la primera fecha de cada lista
 MESES_RETRASO = 2  # más de 2 meses de retraso: parcial; más de 6: no cumple
 
 
-def _version_esperada(fecha_ref: str, version_ref: int, semanas: int, hoy: datetime) -> int:
-    ref = datetime.fromisoformat(fecha_ref).replace(tzinfo=timezone.utc)
-    return version_ref + max(0, (hoy - ref).days // (7 * semanas))
+def _fecha_version(fechas: dict[int, date], version: int) -> date:
+    """Cuándo salió (o saldrá) una versión, a partir de la fecha conocida más cercana por debajo."""
+    primera = min(fechas)
+    if version < primera:
+        return fechas[primera] - timedelta(weeks=SEMANAS_ANTES * (primera - version))
+    base = max(v for v in fechas if v <= version)
+    return fechas[base] + timedelta(weeks=SEMANAS_AHORA * (version - base))
+
+
+def _version_esperada(fechas: dict[int, date], hoy: date) -> int:
+    """La versión más reciente publicada ese día."""
+    version = min(fechas)
+    while _fecha_version(fechas, version + 1) <= hoy:
+        version += 1
+    return version
 
 
 def navegadores(eqs, _inst, hoy: datetime | None = None):
@@ -1702,16 +1723,16 @@ def navegadores(eqs, _inst, hoy: datetime | None = None):
     for e in con_lista:
         for s in e["software"]:
             nombre = str(s.get("nombre") or "").strip()
-            for navegador, (patron, fecha, version, semanas) in NAVEGADORES.items():
+            for navegador, (patron, fechas) in NAVEGADORES.items():
                 if not re.search(patron, nombre):
                     continue
                 m = re.match(r"(\d+)", str(s.get("version") or ""))
                 if not m:
                     continue
                 vistos += 1
-                esperada = _version_esperada(fecha, version, semanas, hoy)
-                meses = (esperada - int(m.group(1))) * semanas / 4.35
-                texto = f"{e['nombre']}: {navegador} {m.group(1)} (actual {esperada})"
+                instalada, esperada = int(m.group(1)), _version_esperada(fechas, hoy.date())
+                meses = (_fecha_version(fechas, esperada) - _fecha_version(fechas, instalada)).days / 30.4
+                texto = f"{e['nombre']}: {navegador} {instalada} (actual {esperada})"
                 if meses > 3 * MESES_RETRASO:
                     muy_atrasados.append(texto)
                 elif meses > MESES_RETRASO:

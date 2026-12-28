@@ -1,6 +1,6 @@
 """Carpetas compartidas, LAPS, navegadores, inicios sospechosos y móviles (DAT-04, ACC-07, PAR-07, INC-04, PRO-12)."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from auditoria.conectores.moviles import evaluar_moviles, sin_soporte
@@ -90,7 +90,9 @@ def test_navegadores():
     assert navegadores([eq(("Google Chrome", "159.0.1"), ("Microsoft Edge", "159.0.2"),
                            ("Mozilla Firefox (x64 es-ES)", "162.0"))], None, AHORA).estado == Estado.CUMPLE
     assert navegadores([eq(("Google Chrome", "155.0.1"))], None, AHORA).estado == Estado.PARCIAL
-    assert navegadores([eq(("Google Chrome", "150.0.1"))], None, AHORA).estado == Estado.NO_CUMPLE
+    # la 153 salió hace tres meses (ahora hay una versión cada dos semanas): atrasada, pero no medio año
+    assert navegadores([eq(("Google Chrome", "153.0.1"))], None, AHORA).estado == Estado.PARCIAL
+    assert navegadores([eq(("Google Chrome", "148.0.1"))], None, AHORA).estado == Estado.NO_CUMPLE
     assert navegadores([eq(("Mozilla Firefox", "140.0"))], None, AHORA).estado == Estado.NO_CUMPLE
     # la versión esperada avanza con el tiempo: dentro de un año la 159 está muy atrasada
     assert navegadores([eq(("Google Chrome", "159.0"))], None,
@@ -100,6 +102,20 @@ def test_navegadores():
                        None, AHORA) is None
     r = navegadores([eq(("Google Chrome", "159.0"), directivas={"chrome_actualizar": 0})], None, AHORA)
     assert r.estado == Estado.PARCIAL and "bloqueada" in r.detalles[0]
+
+
+def test_calendario_de_navegadores():
+    from auditoria.recolector.reglas import NAVEGADORES, _fecha_version, _version_esperada
+
+    chrome, edge, firefox = (NAVEGADORES[n][1] for n in ("Chrome", "Edge", "Firefox"))
+    casos = [(chrome, 152, date(2026, 8, 11)), (chrome, 155, date(2026, 10, 6)), (chrome, 162, date(2027, 2, 2)),
+             (edge, 158, date(2026, 11, 19)), (edge, 163, date(2027, 2, 18)),
+             (firefox, 161, date(2026, 11, 24)), (firefox, 164, date(2027, 1, 26))]
+    for fechas, version, salida in casos:
+        assert _fecha_version(fechas, version) == salida
+    # en Navidad no hay versiones nuevas; después siguen cada dos semanas
+    assert [_version_esperada(chrome, d) for d in (date(2026, 12, 7), date(2027, 1, 4), date(2027, 1, 19))] == \
+        [158, 159, 161]
 
 
 def test_inicios_fallidos_windows():
