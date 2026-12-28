@@ -75,7 +75,7 @@ Es lo único de AuditorIA que se expone a internet, así que se trata como hosti
 | Cabeceras de correo manipuladas | Correo validado con lista blanca de caracteres; asunto fijo; STARTTLS con certificado verificado. |
 | Filtrar información interna | Sin `/docs` ni `/openapi.json`, errores 500 genéricos, sin registro de accesos ni cabecera `Server`; cabeceras `nosniff`, CSP `default-src 'none'`, `no-store`, HSTS. |
 | Webs de terceros usándola | CORS solo para los orígenes configurados (nunca `*`). |
-| Datos personales | Solo se guarda el contacto de quien acepta, cifrado con `AUDITORIA_CLAVE_DATOS` y con permisos 600. |
+| Datos personales | Solo se guarda el contacto de quien acepta y, además, demuestra con el código que el correo es suyo; cifrado con `AUDITORIA_CLAVE_DATOS` y con permisos 600. |
 | Modo prueba expuesto | `--prueba` (el código va en la respuesta) solo arranca en 127.0.0.1. |
 
 ### Despliegue
