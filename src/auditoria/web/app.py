@@ -62,6 +62,7 @@ CABECERAS = {
 TIPOS_EN_LINEA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
                   ".webp": "image/webp", ".pdf": "application/pdf"}
 MAX_FICHEROS = 300
+MAX_TOTAL = 1024 * 1024 * 1024  # de una subida entera, ya descomprimida: varios .zip no pueden llenar el disco
 
 
 
@@ -458,6 +459,9 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                 nombre = re.sub(r"[^\w.-]", "_", Path(f.filename or "equipo.json").name)[-80:]
                 if len(datos) > MAX_SUBIDA:
                     raise HTTPException(400, f"{nombre}: pasa de 30 MB")
+                total = sum(r.stat().st_size for r in temporal.iterdir()) + len(datos)
+                if total > MAX_TOTAL:
+                    raise HTTPException(400, "La subida pasa de 1 GB en total: súbela en varias veces.")
                 try:
                     if es_resultado_sonda(Path(nombre)):  # resultado de la sonda (cifrado o no)
                         zip_ = temporal / f".{nombre}"
