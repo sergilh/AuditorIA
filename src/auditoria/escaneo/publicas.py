@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from auditoria.escaneo.contexto import Contexto, ErrorFuente
 from auditoria.escaneo.correo_dns import Resultado
@@ -25,9 +25,12 @@ PUERTOS_DE_RIESGO = {
 }
 
 _CABECERAS_VERSION = ("server", "x-powered-by", "x-aspnet-version", "x-aspnetmvc-version", "x-generator")
-# Versiones sin soporte de seguridad a diciembre de 2026 (revisar cada año).
+# Último día con parches de seguridad de cada rama de PHP (php.net/supported-versions).
+_PHP_FIN_SOPORTE = {(8, 2): date(2026, 12, 31), (8, 3): date(2027, 12, 31), (8, 4): date(2028, 12, 31),
+                    (8, 5): date(2029, 12, 31), (8, 6): date(2030, 12, 31)}
+_PHP = re.compile(r"php/(\d+)\.(\d+)", re.I)
+# Versiones sin soporte de seguridad a diciembre de 2026 (revisar cada año). PHP va aparte, por fechas.
 _OBSOLETAS = [
-    (re.compile(r"php/(5\.|7\.|8\.[01]\b)", re.I), "PHP sin soporte de seguridad (anterior a 8.2)"),
     (re.compile(r"apache/2\.[0-2]\.", re.I), "Apache 2.2 o anterior"),
     (re.compile(r"microsoft-iis/[5-8]\.", re.I), "IIS 8.5 o anterior (Windows Server sin soporte)"),
     (re.compile(r"nginx/1\.(\d|1\d)\.", re.I), "nginx anterior a 1.20"),
@@ -83,7 +86,19 @@ def comprobar_bloqueo(ctx: Contexto, dominio: str) -> Resultado:
                      [f"Estados: {', '.join(estados) or 'ninguno'}."], evidencia)
 
 
-def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
+def _php_obsoleto(valor: str, hoy: date) -> str | None:
+    m = _PHP.search(valor)
+    if not m:
+        return None
+    rama = (int(m.group(1)), int(m.group(2)))
+    con_soporte = [r for r, fin in _PHP_FIN_SOPORTE.items() if hoy <= fin]
+    if not con_soporte or rama >= min(con_soporte):
+        return None
+    return "PHP sin soporte de seguridad (anterior a {}.{})".format(*min(con_soporte))
+
+
+def comprobar_versiones(ctx: Contexto, dominio: str, hoy: date | None = None) -> Resultado:
+    hoy = hoy or datetime.now(timezone.utc).date()
     host, resp = _host_web(ctx, dominio)
     reveladas = {}
     for nombre in _CABECERAS_VERSION:
@@ -95,6 +110,7 @@ def comprobar_versiones(ctx: Contexto, dominio: str) -> Resultado:
     if m and re.search(r"\d", m.group(1)):
         reveladas["meta generator"] = html.unescape(m.group(1)).strip()
     obsoletas = [f"{texto} ({v})" for v in reveladas.values() for patron, texto in _OBSOLETAS if patron.search(v)]
+    obsoletas += [f"{texto} ({v})" for v in reveladas.values() if (texto := _php_obsoleto(v, hoy))]
     detalles = [f"{k}: {v}" for k, v in reveladas.items()]
     evidencia = {"host": host, "cabeceras": reveladas}
     if obsoletas:
@@ -158,11 +174,14 @@ def comprobar_servicios(ctx: Contexto, dominio: str) -> Resultado:
                     "o CDN los servicios pueden ser del proveedor: confirmarlo con el cliente.")
     evidencia = {"ips": list(ips), "puertos_de_riesgo": len(riesgos), "cves": len(cves), "ips_cdn_o_nube": compartidas}
     if riesgos:
-        return Resultado(Estado.NO_CUMPLE, f"Hay {len(riesgos)} servicios delicados expuestos a internet.",
-                         detalles, evidencia)
+        servicios = ("1 servicio delicado expuesto" if len(riesgos) == 1
+                     else f"{len(riesgos)} servicios delicados expuestos")
+        return Resultado(Estado.NO_CUMPLE, f"Hay {servicios} a internet.", detalles, evidencia)
     if cves:
-        return Resultado(Estado.PARCIAL, f"No hay servicios delicados, pero constan {len(cves)} vulnerabilidades "
-                         "conocidas en las IP del dominio.", detalles, evidencia)
+        vulnerabilidades = ("consta 1 vulnerabilidad conocida" if len(cves) == 1
+                            else f"constan {len(cves)} vulnerabilidades conocidas")
+        return Resultado(Estado.PARCIAL, f"No hay servicios delicados, pero {vulnerabilidades} en las IP del dominio.",
+                         detalles, evidencia)
     return Resultado(Estado.CUMPLE, f"Sin servicios delicados ni vulnerabilidades conocidas en {len(ips)} IP.",
                      detalles[-1:], evidencia)
 

@@ -417,9 +417,27 @@ def test_contactos_solo_si_aceptan(tmp_path, monkeypatch):
     c, _ = _app(contactos=ruta)
     _codigo(c, correo="no@empresa.es")
     assert not ruta.exists()
-    _codigo(c, correo="si@empresa.es", acepta_contacto=True)
+    codigo = _codigo(c, correo="si@empresa.es", acepta_contacto=True).json()["codigo"]
+    assert not ruta.exists()  # aún no se ha demostrado que el correo sea de quien lo pide
+    r = c.post("/lite", json={"dominio": "empresa.es", "correo": "si@empresa.es", "codigo": codigo,
+                              "respuestas": OBLIGATORIAS})
+    assert r.status_code == 200
     lineas = [json.loads(x) for x in ruta.read_text(encoding="utf-8").splitlines()]
     assert [x["correo"] for x in lineas] == ["si@empresa.es"]
+
+
+def test_contacto_no_se_guarda_con_codigo_incorrecto(tmp_path, monkeypatch):
+    """Quien escribe el correo de otra persona no puede darla de alta como contacto."""
+    monkeypatch.delenv("AUDITORIA_CLAVE_DATOS", raising=False)
+    ruta = tmp_path / "contactos.jsonl"
+    c, _ = _app(contactos=ruta)
+    codigo = _codigo(c, correo="otra@empresa.es", acepta_contacto=True).json()["codigo"]
+    malo = f"{(int(codigo) + 1) % 10**6:06d}"
+    for _ in range(lite_api.INTENTOS_CODIGO):
+        r = c.post("/lite", json={"dominio": "empresa.es", "correo": "otra@empresa.es", "codigo": malo,
+                                  "respuestas": OBLIGATORIAS})
+        assert r.status_code == 403
+    assert not ruta.exists()
 
 
 def test_memoria_acotada():

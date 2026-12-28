@@ -53,6 +53,23 @@ def test_normalizar_windows():
     assert comercial.antivirus_ok is False and comercial.bloqueo_segundos == 1200
 
 
+def test_soporte_de_windows_server_por_fecha():
+    datos = _demo("servidor")
+    assert datos["sistema"]["compilacion"] == 14393  # Windows Server 2016: soporte hasta el 12-1-2027 incluido
+    for recogido, compilacion, soportado in (("2027-01-12T10:00:00Z", 14393, True), ("2027-01-13T10:00:00Z", 14393, False),
+                                             ("2027-01-13T10:00:00Z", 17763, True), ("2027-01-13T10:00:00Z", 20348, True),
+                                             ("2026-12-01T10:00:00Z", 9600, False)):
+        datos["recogido"], datos["sistema"]["compilacion"] = recogido, compilacion
+        assert normalizar(datos, Instantanea(dominio="x.es")).soportado is soportado, (recogido, compilacion)
+
+
+@pytest.mark.parametrize("crudo", [b"\xff\xfe\x00", b"\x80\x81", b"[" * 200_000])
+def test_fichero_ilegible_da_un_error_claro(tmp_path, crudo):
+    (tmp_path / "x.json").write_bytes(crudo)
+    with pytest.raises(ErrorRecolector, match="no es un JSON"):
+        leer(tmp_path / "x.json")
+
+
 def test_powershell_lista_de_un_elemento():
     """ConvertTo-Json convierte listas de un elemento en objetos sueltos."""
     datos = _demo("portatil-comercial")

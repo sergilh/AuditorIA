@@ -51,7 +51,9 @@ CABECERAS = {
                                "form-action 'self'; frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",  # el enlace del portal lleva el token: que no salga en el Referer
+    # El enlace del portal lleva el token: que no salga hacia otras webs. Con «no-referrer» el navegador manda
+    # «Origin: null» en los formularios del propio panel y la comprobación de origen los rechazaría.
+    "Referrer-Policy": "same-origin",
     "Cache-Control": "no-store",  # datos de clientes: que el navegador no los guarde en caché
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -60,6 +62,7 @@ CABECERAS = {
 TIPOS_EN_LINEA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
                   ".webp": "image/webp", ".pdf": "application/pdf"}
 MAX_FICHEROS = 300
+MAX_TOTAL = 1024 * 1024 * 1024  # de una subida entera, ya descomprimida: varios .zip no pueden llenar el disco
 
 
 
@@ -102,6 +105,8 @@ def proteger(app: FastAPI) -> None:
         if _host(request.headers.get("host", "")) not in HOSTS_LOCALES:
             return PlainTextResponse("Host no permitido", status_code=400)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
+            if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
+                return PlainTextResponse("Origen no permitido", status_code=403)
             origen = request.headers.get("origin") or request.headers.get("referer")
             if origen is not None and (origen == "null" or _host(origen) not in HOSTS_LOCALES):
                 return PlainTextResponse("Origen no permitido", status_code=403)
@@ -454,6 +459,9 @@ def crear_app(carpeta: Path, usar_ia: bool = False, escanear=None, catalogo=None
                 nombre = re.sub(r"[^\w.-]", "_", Path(f.filename or "equipo.json").name)[-80:]
                 if len(datos) > MAX_SUBIDA:
                     raise HTTPException(400, f"{nombre}: pasa de 30 MB")
+                total = sum(r.stat().st_size for r in temporal.iterdir()) + len(datos)
+                if total > MAX_TOTAL:
+                    raise HTTPException(400, "La subida pasa de 1 GB en total: súbela en varias veces.")
                 try:
                     if es_resultado_sonda(Path(nombre)):  # resultado de la sonda (cifrado o no)
                         zip_ = temporal / f".{nombre}"

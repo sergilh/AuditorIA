@@ -16,6 +16,7 @@ from auditoria.legal import LEYES, aplica_ley, controles_de_ley
 from auditoria.modelos import Control, Estado, Hallazgo, Metodo, Respaldo
 from auditoria.perfil import EMPLEADOS_MEDIANA, Perfil
 from auditoria.riesgos import Accion, Riesgo, nivel_texto
+from auditoria.texto import cuantos
 
 
 NIS2_LETRAS = {
@@ -180,8 +181,9 @@ def generar_informe(d: DatosInforme) -> str:
     w(f'<!-- cifras evaluados="{evaluados}" aplicables="{aplicables}" cumple="{cuenta[Estado.CUMPLE]}" '
       f'parcial="{cuenta[Estado.PARCIAL]}" no_cumple="{cuenta[Estado.NO_CUMPLE]}" -->')
     w("")
-    w(f"Se han evaluado {evaluados} de {aplicables} controles aplicables: {cuenta[Estado.CUMPLE]} cumplen, "
-      f"{cuenta[Estado.PARCIAL]} parcialmente y {cuenta[Estado.NO_CUMPLE]} no cumplen. No se da una nota única, "
+    w(f"Se han evaluado {evaluados} de {cuantos(aplicables, 'control aplicable', 'controles aplicables')}: "
+      f"{cuantos(cuenta[Estado.CUMPLE], 'cumple', 'cumplen')}, "
+      f"{cuenta[Estado.PARCIAL]} parcialmente y {cuantos(cuenta[Estado.NO_CUMPLE], 'no cumple', 'no cumplen')}. No se da una nota única, "
       "porque una media esconde los fallos graves; la situación se muestra por función de NIST CSF 2.0.")
     w("")
     w("| Función | Situación | Controles evaluados |")
@@ -205,7 +207,7 @@ def generar_informe(d: DatosInforme) -> str:
         solo_entrevista = [c for c in controles if c.metodos and set(c.metodos) <= {Metodo.ENTREVISTA, Metodo.PRUEBA}
                            and estado[c.id] != Estado.NO_APLICA]
         if solo_entrevista and all(estado[c.id] == Estado.NO_EVALUADO for c in solo_entrevista):
-            w(f"> **Falta la entrevista:** {len(solo_entrevista)} controles solo se pueden valorar preguntando a la "
+            w(f"> **Falta la entrevista:** {cuantos(len(solo_entrevista), 'control solo se puede', 'controles solo se pueden')} valorar preguntando a la "
               "empresa (gobierno, formación, proveedores, protección de datos...). Complétala con `auditoria "
               "entrevistar` o desde el portal del cliente y vuelve a generar el informe.")
         w("")

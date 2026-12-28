@@ -24,7 +24,7 @@ def web(tmp_path, catalogo):
 
 def test_cabeceras_de_seguridad(web):
     r = web.get("/")
-    assert r.headers["x-frame-options"] == "DENY" and r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-frame-options"] == "DENY" and r.headers["referrer-policy"] == "same-origin"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
     assert r.headers["cache-control"] == "no-store"
 
@@ -42,6 +42,17 @@ def test_formulario_desde_otra_web_rechazado(web):
     assert r.status_code == 403
     r = web.post("/clientes", data={"empresa": "X", "dominio": "x.es"},
                  headers={"origin": "http://127.0.0.1:8765"}, follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_formulario_de_otro_sitio_por_sec_fetch_site(web):
+    """Aunque no llegue Origin, el navegador marca la petición como de otro sitio."""
+    r = web.post("/clientes", data={"empresa": "X", "dominio": "x.es"}, headers={"sec-fetch-site": "cross-site"})
+    assert r.status_code == 403
+    r = web.post("/clientes", data={"empresa": "X", "dominio": "x.es"}, headers={"sec-fetch-site": "same-site"})
+    assert r.status_code == 403
+    r = web.post("/clientes", data={"empresa": "X", "dominio": "y.es"}, follow_redirects=False,
+                 headers={"sec-fetch-site": "same-origin", "origin": "http://127.0.0.1:8765"})
     assert r.status_code == 303
 
 

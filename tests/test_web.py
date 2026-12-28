@@ -118,6 +118,17 @@ def test_recolector_rechaza_ficheros_ajenos(web):
     assert web.post("/clientes/pyme.es/auditar").status_code == 400  # aún no hay nada recogido
 
 
+def test_subida_con_tope_total(web, monkeypatch, tmp_path):
+    from auditoria.recolector.importar import ficheros_demo
+    from auditoria.web import app as modulo
+
+    ficheros = [("ficheros", (r.name, r.read_bytes(), "application/json")) for r in ficheros_demo()[:2]]
+    monkeypatch.setattr(modulo, "MAX_TOTAL", len(ficheros[0][1][1]) + 10)
+    r = web.post("/clientes/pyme.es/recolector", files=ficheros)
+    assert r.status_code == 400 and "1 GB" in r.text
+    assert not list((tmp_path / "recolector").rglob("*.json"))  # no queda nada a medias
+
+
 def test_peticiones_en_el_portal(web, tmp_path):
     import json
 

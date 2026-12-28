@@ -35,7 +35,7 @@ def test_pequena(catalogo):
     assert "### Medidas avanzadas para cuando la empresa crezca" in texto
     assert "| INC-06 · Registros centralizados y vigilados | 🔴 No cumple | resumen de INC-06 |" in texto
     # Los avanzados no cuentan en el resumen: se evalúan 1 de los básicos (MFA-01) y 1 cumple.
-    assert "Se han evaluado 1 de" in texto and "1 cumplen, 0 parcialmente y 0 no cumplen" in texto
+    assert "Se han evaluado 1 de" in texto and "1 cumple, 0 parcialmente y 0 no cumplen" in texto
     assert all(a.plazo_dias == 180 for a in acciones if a.control_id in AVANZADOS)
     assert "unas 12 personas" in texto
     assert "INC-06 · Registros centralizados y vigilados (avanzado, CIS IG2)" in texto

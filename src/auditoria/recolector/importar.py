@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from auditoria.conectores.m365 import WINDOWS_COMPILACION_MINIMA
@@ -27,8 +27,10 @@ MAX_ZIP = 300 * 1024 * 1024  # descomprimido: una oficina grande con la sonda no
 MAX_MIEMBROS_ZIP = 500
 DEMO = Path(__file__).parent / "demo"
 
-# Windows Server 2016 (14393) tiene soporte hasta el 12-1-2027; 2012 R2 (9600) ya no. Revisar en enero.
-SERVIDOR_COMPILACION_MINIMA = 14393
+# Último día con soporte de cada versión de Windows Server, por compilación (Microsoft Lifecycle). Server 2012 R2
+# (9600) y anteriores ya no tienen. No cuenta el soporte ampliado de pago (ESU): eso lo ajusta el consultor.
+SERVIDOR_FIN_SOPORTE = {14393: date(2027, 1, 12), 17763: date(2029, 1, 9)}  # 2016 y 2019
+SERVIDOR_COMPILACION_MINIMA = min(SERVIDOR_FIN_SOPORTE)
 # Apple publica parches para la versión actual y las dos anteriores: a diciembre de 2026, 27, 26 y 15.
 MACOS_MINIMO = 15
 
@@ -71,13 +73,10 @@ def leer(ruta: Path) -> dict:
     from auditoria import cifrado
 
     crudo = cifrado.leer_bytes(Path(ruta))
-    if crudo[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        texto = crudo.decode("utf-16")
-    else:
-        texto = crudo.decode("utf-8-sig")
     try:
+        texto = crudo.decode("utf-16" if crudo[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
         datos = json.loads(texto)
-    except json.JSONDecodeError as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ErrorRecolector(f"{Path(ruta).name}: no es un JSON válido ({exc}).") from exc
     if isinstance(datos, dict) and datos.get("sistema_operativo") == "windows":
         # PowerShell 5.1 escribe {} cuando una sección no devolvió nada: es «sin dato», no un objeto vacío
@@ -176,15 +175,27 @@ def _bloqueo_por_suspension(b: dict, tipo: str) -> int | None:
     return max(valores)
 
 
+def servidor_soportado(compilacion: int, fecha: date) -> bool:
+    """Si esa versión de Windows Server tenía soporte normal del fabricante en `fecha` (el día de la recogida)."""
+    if compilacion < SERVIDOR_COMPILACION_MINIMA:
+        return False
+    fin = SERVIDOR_FIN_SOPORTE.get(compilacion)
+    return fin is None or fecha <= fin
+
+
 def _windows(d: dict, inst: Instantanea) -> Equipo:
     eq, so = d.get("equipo") or {}, d.get("sistema") or {}
     errores = d.get("errores") or {}
     compilacion = _int(so.get("compilacion"))
     tipo = eq.get("tipo") or "sobremesa"
-    minimo = SERVIDOR_COMPILACION_MINIMA if tipo == "servidor" or "Server" in (so.get("nombre") or "") \
-        else WINDOWS_COMPILACION_MINIMA
     edicion = (so.get("edicion") or "").lower()
-    soportado = None if compilacion is None else compilacion >= minimo
+    es_servidor = tipo == "servidor" or "Server" in (so.get("nombre") or "")
+    if compilacion is None:
+        soportado = None
+    elif es_servidor:
+        soportado = servidor_soportado(compilacion, (_fecha(d.get("recogido")) or datetime.now(timezone.utc)).date())
+    else:
+        soportado = compilacion >= WINDOWS_COMPILACION_MINIMA
     if soportado is False and ("enterprise" in edicion or "education" in edicion or "ltsc" in edicion):
         soportado = None  # Las ediciones Enterprise, Education y LTSC tienen otros plazos: lo decide el consultor.
     e = Equipo(nombre=eq.get("nombre") or "?", so="windows", tipo=tipo, sistema=so.get("nombre") or "Windows",

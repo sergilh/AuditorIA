@@ -80,6 +80,10 @@ def test_certificados_gpo_dcs_cuota():
     assert reglas.controladores([], _Inst(dc)).estado == Estado.NO_CUMPLE
     dc = {"controladores": {"nombre": "DC1", "sistema": "Windows Server 2022 Standard"}, "niveles": {"dominio": 7}}
     assert reglas.controladores([], _Inst(dc)).estado == Estado.CUMPLE
+    dc = _Inst({"controladores": {"nombre": "DC1", "sistema": "Windows Server 2016 Standard"}, "niveles": {"dominio": 7}})
+    for dia, estado in ((12, Estado.PARCIAL), (13, Estado.NO_CUMPLE)):  # soporte hasta el 12-1-2027 incluido
+        dc.dir.recogida = datetime(2027, 1, dia, 12, tzinfo=timezone.utc)
+        assert reglas.controladores([], dc).estado == estado
     assert reglas.unir_y_anonimo([], _Inst({"niveles": {"cuota_unir_equipos": 0},
                                             "grupos_privilegiados": {"pre2000_anonimo": False}})).estado == Estado.CUMPLE
 

@@ -15,6 +15,7 @@ from auditoria.conectores.graph import ClienteGraph, ErrorGraph
 from auditoria.escaneo.correo_dns import Resultado
 from auditoria.escaneo.orquestador import severidad_para
 from auditoria.modelos import Control, Estado, Hallazgo, Respaldo
+from auditoria.texto import cuantos, todos
 
 DIAS_INACTIVIDAD = 45
 DIAS_INICIOS = 7
@@ -197,10 +198,11 @@ def mfa_usuarios(datos: DatosM365) -> Resultado | None:
         detalles.append("No se pudo comprobar si el MFA es obligatorio (sin permiso para leer las directivas).")
     evidencia = {"usuarios": total, "sin_mfa": len(sin), "mfa_obligatorio": exigido}
     if not sin and exigido:
-        return Resultado(Estado.CUMPLE, f"Los {total} usuarios tienen MFA y es obligatorio.", detalles, evidencia)
+        return Resultado(Estado.CUMPLE, todos(total, "El único usuario tiene MFA y es obligatorio.",
+                                                "Los {n} usuarios tienen MFA y es obligatorio."), detalles, evidencia)
     if len(sin) == total:
         return Resultado(Estado.NO_CUMPLE, "Ningún usuario tiene MFA registrado.", detalles, evidencia)
-    return Resultado(Estado.PARCIAL, f"{total - len(sin)} de {total} usuarios tienen MFA"
+    return Resultado(Estado.PARCIAL, f"{total - len(sin)} de {cuantos(total, 'usuario tiene', 'usuarios tienen')} MFA"
                      f"{'' if exigido else ', pero no es obligatorio'}.", detalles, evidencia)
 
 
@@ -243,10 +245,10 @@ def cuentas_inactivas(datos: DatosM365) -> Resultado | None:
     evidencia = {"cuentas_activadas": len(activos), "inactivas": len(inactivos), "dias": DIAS_INACTIVIDAD}
     detalles = [f"Sin iniciar sesión en {DIAS_INACTIVIDAD} días: {', '.join(inactivos[:20])}"] if inactivos else []
     if not inactivos:
-        return Resultado(Estado.CUMPLE, f"Ninguna de las {len(activos)} cuentas lleva más de {DIAS_INACTIVIDAD} "
-                         "días sin uso.", detalles, evidencia)
+        return Resultado(Estado.CUMPLE, todos(len(activos), f"La única cuenta no lleva más de {DIAS_INACTIVIDAD} días sin uso.",
+                         f"Ninguna de las {{n}} cuentas lleva más de {DIAS_INACTIVIDAD} días sin uso."), detalles, evidencia)
     estado = Estado.NO_CUMPLE if len(inactivos) > max(2, len(activos) // 4) else Estado.PARCIAL
-    return Resultado(estado, f"{len(inactivos)} de {len(activos)} cuentas activadas llevan más de "
+    return Resultado(estado, f"{len(inactivos)} de {cuantos(len(activos), 'cuenta activada lleva', 'cuentas activadas llevan')} más de "
                      f"{DIAS_INACTIVIDAD} días sin uso.", detalles, evidencia)
 
 
@@ -276,13 +278,14 @@ def antimalware(datos: DatosM365) -> Resultado | None:
     evidencia = {"equipos_windows": len(windows), "leidos": leidos, "con_problemas": len(mal)}
     detalles = [f"Protección desactivada o firmas atrasadas: {', '.join(mal[:20])}"] if mal else []
     if sin_dato:
-        detalles.append(f"{sin_dato} equipos sin estado de protección disponible.")
+        detalles.append(f"{cuantos(sin_dato, 'equipo', 'equipos')} sin estado de protección disponible.")
     if not mal and not sin_dato:
-        return Resultado(Estado.CUMPLE, f"Los {leidos} equipos Windows tienen la protección activa y al día.",
+        return Resultado(Estado.CUMPLE, todos(leidos, "El único equipo Windows tiene la protección activa y al día.",
+                                                "Los {n} equipos Windows tienen la protección activa y al día."),
                          detalles, evidencia)
     if len(mal) == leidos:
         return Resultado(Estado.NO_CUMPLE, "Ningún equipo tiene la protección activa y al día.", detalles, evidencia)
-    return Resultado(Estado.PARCIAL, f"{len(mal)} de {leidos} equipos con la protección desactivada o atrasada.",
+    return Resultado(Estado.PARCIAL, f"{len(mal)} de {cuantos(leidos, 'equipo', 'equipos')} con la protección desactivada o atrasada.",
                      detalles, evidencia)
 
 
@@ -326,11 +329,11 @@ def sistemas_soportados(datos: DatosM365) -> Resultado | None:
     detalles = [f"Fuera de soporte (salvo licencias Enterprise/Education o ESU): {', '.join(fuera[:20])}"] \
         if fuera else []
     if desconocidos:
-        detalles.append(f"{desconocidos} equipos sin versión conocida.")
+        detalles.append(f"{cuantos(desconocidos, 'equipo', 'equipos')} sin versión conocida.")
     if not fuera:
-        return Resultado(Estado.CUMPLE, f"Los {len(windows) - desconocidos} equipos Windows tienen una versión "
-                         "con soporte.", detalles, evidencia)
-    return Resultado(Estado.NO_CUMPLE, f"{len(fuera)} de {len(windows)} equipos Windows con versión sin soporte.",
+        return Resultado(Estado.CUMPLE, todos(len(windows) - desconocidos, "El único equipo Windows tiene una versión con soporte.",
+                         "Los {n} equipos Windows tienen una versión con soporte."), detalles, evidencia)
+    return Resultado(Estado.NO_CUMPLE, f"{len(fuera)} de {cuantos(len(windows), 'equipo Windows', 'equipos Windows')} con versión sin soporte.",
                      detalles, evidencia)
 
 
